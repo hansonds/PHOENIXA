@@ -18,10 +18,11 @@ Built for the couch: big artwork, calm navigation, and a player that plays your 
 ### Download
 
 <a href="https://play.google.com/store/apps/details?id=org.phoenicx.nova"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80" /></a>
+<a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/badge-amazon.svg" alt="Available at Amazon Appstore" height="56" /></a>
 
 <a href="https://github.com/hansonds/PHOENIXA/releases/latest/download/PHOENIXA.apk"><img src="https://img.shields.io/badge/Download%20APK-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Download the APK from GitHub" height="48" /></a>
 
-**Google Play** for Android TV, Google TV and phones · **APK** for Fire TV, Android boxes and phones (Downloader code **`4563854`**)
+**Google Play** for Android TV, Google TV and phones · **Amazon Appstore** for Fire TV · **APK** for Android boxes and sideloading (Downloader code **`4563854`**)
 
 </div>
 
@@ -122,7 +123,25 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 
 Install from Google Play and updates come automatically.
 
-### Fire TV / Fire TV Stick
+### Amazon Appstore (Fire TV)
+<a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/badge-amazon.svg" alt="Available at Amazon Appstore" height="48" /></a>
+
+On your Fire TV, search for **PHOENIXA** in the Appstore (or open the link above and send it to your device), then **Get / Download**. Updates come automatically.
+
+**Supported Fire TV devices** (Fire OS 6 or newer):
+
+| Device | Supported |
+|---|---|
+| Fire TV Stick 4K Max (1st and 2nd gen) | ✅ |
+| Fire TV Stick 4K (1st and 2nd gen) | ✅ |
+| Fire TV Stick (3rd gen) and Fire TV Stick Lite | ✅ |
+| Fire TV Stick (2nd gen, with Alexa voice remote) | ✅ |
+| Fire TV Cube (1st, 2nd and 3rd gen) | ✅ |
+| Fire TV smart TVs (Omni, 4-Series, 2-Series, Fire TV Edition) | ✅ |
+| Fire TV Stick (1st gen, 2014) and older Fire TV boxes on Fire OS 5 | ❌ too old (Android 5) |
+| New devices with **Vega OS** (e.g. Fire TV Stick 4K Select) | ❌ Vega OS can't run Android apps |
+
+### Fire TV / Fire TV Stick (APK, without the Appstore)
 1. On your Fire TV, go to **Settings → My Fire TV → Developer options** and allow **Apps from Unknown Sources** (or allow the *Downloader* app).
 2. Install **Downloader** from the Amazon Appstore.
 3. Open Downloader and enter the code **`4563854`**
