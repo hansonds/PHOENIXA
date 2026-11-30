@@ -71,6 +71,8 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
         }.getOrDefault(false)
     }
     val version = remember { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "" }
+    @Suppress("DEPRECATION")
+    val build = remember { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionCode }.getOrNull() ?: 0 }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
@@ -203,6 +205,21 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                             )
                         }
                     }
+                }
+            }
+
+            // About: always reachable with the remote (TV) and visible on phones
+            SectionLabel("About")
+            SettingRow(
+                "PHOENIXA version",
+                "Build $build · made with ❤️ by Hanson · phoenicx.org",
+                version.ifEmpty { "?" },
+            ) {
+                if (!app.isTv) runCatching {
+                    app.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://phoenicx.org"))
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
                 }
             }
 
