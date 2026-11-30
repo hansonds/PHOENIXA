@@ -212,8 +212,8 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             SectionLabel("About")
             SettingRow(
                 "PHOENIXA version",
-                "Build $build · made with ❤️ by Hanson · phoenicx.org",
-                version.ifEmpty { "?" },
+                "made with ❤️ by Hanson\n🌐 phoenicx.org",
+                version.ifEmpty { "?" } + " ($build)",
             ) {
                 if (!app.isTv) runCatching {
                     app.startActivity(
