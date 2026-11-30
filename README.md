@@ -135,7 +135,7 @@ On your Fire TV, search for **PHOENIXA** in the Appstore (or open the link above
 | Fire TV Stick 4K Max (1st and 2nd gen) | ✅ |
 | Fire TV Stick 4K (1st and 2nd gen) | ✅ |
 | Fire TV Stick (3rd gen) and Fire TV Stick Lite | ✅ |
-| Fire TV Stick (2nd gen, with Alexa voice remote) | ✅ |
+| Fire TV Stick (2nd gen) | ⚠️ only if it shows Fire OS 6 or newer (Settings → My Fire TV → About) |
 | Fire TV Cube (1st, 2nd and 3rd gen) | ✅ |
 | Fire TV smart TVs (Omni, 4-Series, 2-Series, Fire TV Edition) | ✅ |
 | Fire TV Stick (1st gen, 2014) and older Fire TV boxes on Fire OS 5 | ❌ too old (Android 5) |
