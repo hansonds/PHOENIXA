@@ -18,7 +18,7 @@ Built for the couch: big artwork, calm navigation, and a player that plays your 
 ### Download
 
 <a href="https://play.google.com/store/apps/details?id=org.phoenicx.nova"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80" /></a>
-<a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/badge-amazon.svg" alt="Available at Amazon Appstore" height="56" /></a>
+<a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/badge-amazon.svg" alt="Available at Amazon Appstore" height="80" /></a>
 
 <a href="https://github.com/hansonds/PHOENIXA/releases/latest/download/PHOENIXA.apk"><img src="https://img.shields.io/badge/Download%20APK-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Download the APK from GitHub" height="48" /></a>
 
@@ -124,7 +124,7 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 Install from Google Play and updates come automatically.
 
 ### Amazon Appstore (Fire TV)
-<a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/badge-amazon.svg" alt="Available at Amazon Appstore" height="48" /></a>
+<a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/badge-amazon.svg" alt="Available at Amazon Appstore" height="60" /></a>
 
 On your Fire TV, search for **PHOENIXA** in the Appstore (or open the link above and send it to your device), then **Get / Download**. Updates come automatically.
 
