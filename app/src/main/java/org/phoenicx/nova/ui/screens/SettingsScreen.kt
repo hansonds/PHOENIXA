@@ -212,8 +212,9 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             SectionLabel("About")
             SettingRow(
                 "PHOENIXA version",
-                "made with ❤️ by Hanson\n🌐 phoenicx.org",
+                "Made with ❤️ by Hanson\n🌐 phoenicx.org",
                 version.ifEmpty { "?" } + " ($build)",
+                subCentered = true,
             ) {
                 if (!app.isTv) runCatching {
                     app.startActivity(
@@ -226,26 +227,6 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             SectionLabel("Account")
             NovaButton("Sign out", Icons.Outlined.Logout) { onSignOut() }
 
-            // About
-            Spacer(Modifier.height(18.dp))
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("PHOENIXA $version", style = NovaType.Label, color = Nova.TextDim)
-                Spacer(Modifier.height(4.dp))
-                Text("Made with ❤️ by Hanson", style = NovaType.Label, color = Nova.TextFaint)
-                Spacer(Modifier.height(4.dp))
-                // Phones open the website; TVs usually have no browser, so it's just shown there
-                Text(
-                    "phoenicx.org", style = NovaType.Label, color = Nova.Cyan,
-                    modifier = if (app.isTv) Modifier else Modifier.clickable {
-                        runCatching {
-                            app.startActivity(
-                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://phoenicx.org"))
-                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    }.padding(6.dp),
-                )
-            }
             crash?.let { report ->
                 Spacer(Modifier.height(10.dp))
                 Text("LAST CRASH REPORT", style = NovaType.Caption, color = Nova.Rose)
@@ -318,6 +299,8 @@ private fun ProfileCard(name: String, server: String, onSwitch: () -> Unit) {
 private fun SettingRow(
     title: String, sub: String, value: String,
     requester: androidx.compose.ui.focus.FocusRequester? = null,
+    /** The small text under the title, centred (About) */
+    subCentered: Boolean = false,
     onClick: () -> Unit,
 ) {
     FocusSurface(onClick = onClick, modifier = Modifier.fillMaxWidth(), focusRequester = requester, shape = RoundedCornerShape(18.dp), focusedScale = 1.02f) { focused ->
@@ -337,8 +320,11 @@ private fun SettingRow(
                     Text(value, style = NovaType.Button, color = Nova.Cyan, maxLines = 1)
                 }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(sub, style = NovaType.Label, color = Nova.TextDim)
+            Spacer(Modifier.height(if (subCentered) 10.dp else 4.dp))
+            if (subCentered) Text(
+                sub, style = NovaType.Label, color = Nova.TextDim,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            ) else Text(sub, style = NovaType.Label, color = Nova.TextDim)
         }
     }
 }
