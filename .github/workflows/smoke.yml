@@ -50,6 +50,14 @@ jobs:
             adb exec-out screencap -p > smoke/screen2.png
             adb logcat -d > smoke/logcat.txt
             adb shell dumpsys activity activities | grep -i -A3 "phoenicx" > smoke/activities.txt || true
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml smoke/ui.xml >/dev/null 2>&1 || true
+            echo "===== START ====="; cat smoke/start.txt
+            echo "===== PID ====="; cat smoke/pid.txt || true
+            echo "===== FOCUS ====="; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+            echo "===== SCREEN TEXT ====="; grep -o 'text="[^"]*"' smoke/ui.xml | sort -u | head -60 || true
+            echo "===== CRASHES ====="; grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|Process: org.phoenicx" -A25 smoke/logcat.txt | head -150 || true
+            echo "===== APP LOG ====="; grep -i "phoenicx\|nova" smoke/logcat.txt | grep -v "^--" | tail -60 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
