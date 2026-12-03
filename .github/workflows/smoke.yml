@@ -65,9 +65,6 @@ jobs:
             echo "===== START ====="; cat smoke/start.txt
             echo "===== PID ====="; cat smoke/pid.txt || true
             echo "===== FOCUS ====="; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
-            echo "===== SCREEN COLOURS ====="; python3 -c "import struct,zlib,sys
-d=open('smoke/screen2.png','rb').read()
-print('png bytes',len(d))" || true
             echo "===== SCREEN TEXT ====="; grep -o 'text="[^"]*"' smoke/ui.xml | sort -u | head -60 || true
             echo "===== CRASHES ====="; grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|Process: org.phoenicx" -A25 smoke/logcat.txt | head -150 || true
             echo "===== APP LOG ====="; grep -i "phoenicx\|nova" smoke/logcat.txt | grep -v "^--" | tail -60 || true
