@@ -7,6 +7,15 @@ on:
       api:
         description: Android API level
         default: "34"
+      target:
+        description: System image (google_apis, android-tv, google_atv)
+        default: google_apis
+      arch:
+        description: CPU
+        default: x86_64
+      profile:
+        description: Device profile
+        default: pixel_6
 
 jobs:
   smoke:
@@ -32,13 +41,14 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ github.event.inputs.api }}
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
+          target: ${{ github.event.inputs.target }}
+          arch: ${{ github.event.inputs.arch }}
+          profile: ${{ github.event.inputs.profile }}
           disable-animations: true
           script: |
             mkdir -p smoke
             adb install -r app/build/outputs/apk/release/app-release.apk
+            adb shell settings put secure immersive_mode_confirmations confirmed || true
             adb logcat -c
             adb shell am start -W -n org.phoenicx.nova/.MainActivity | tee smoke/start.txt
             sleep 25
@@ -55,11 +65,14 @@ jobs:
             echo "===== START ====="; cat smoke/start.txt
             echo "===== PID ====="; cat smoke/pid.txt || true
             echo "===== FOCUS ====="; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+            echo "===== SCREEN COLOURS ====="; python3 -c "import struct,zlib,sys
+d=open('smoke/screen2.png','rb').read()
+print('png bytes',len(d))" || true
             echo "===== SCREEN TEXT ====="; grep -o 'text="[^"]*"' smoke/ui.xml | sort -u | head -60 || true
             echo "===== CRASHES ====="; grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|Process: org.phoenicx" -A25 smoke/logcat.txt | head -150 || true
             echo "===== APP LOG ====="; grep -i "phoenicx\|nova" smoke/logcat.txt | grep -v "^--" | tail -60 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-api${{ github.event.inputs.api }}
+          name: smoke-${{ github.event.inputs.target }}-api${{ github.event.inputs.api }}
           path: smoke/
