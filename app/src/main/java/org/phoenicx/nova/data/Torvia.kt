@@ -146,7 +146,25 @@ data class TorviaUser(val id: String, val name: String, val count: Int)
 data class TorviaAdds(val isAdmin: Boolean, val items: List<TorviaAdd>, val users: List<TorviaUser>)
 
 /** Result of an add or a remove: shown to the user as is */
-data class TorviaResult(val ok: Boolean, val message: String, val remainingToday: Int? = null, val downloading: Boolean = false)
+data class TorviaResult(
+    val ok: Boolean,
+    val message: String,
+    val remainingToday: Int? = null,
+    val downloading: Boolean = false,
+    /** It was already in TorBox / already added (Torvia's alreadyInTorBox): nothing new was added */
+    val alreadyAdded: Boolean = false,
+    val recordId: String? = null,
+) {
+    companion object {
+        /** An add got no answer (timeout or the connection dropped). It's never sent again by itself. */
+        fun failed(e: Throwable) = TorviaResult(
+            false,
+            if (e is java.io.InterruptedIOException || e is java.io.IOException)
+                "No answer from the server. It may still have been added: check My adds before pressing Add again."
+            else e.message ?: "Couldn't add it.",
+        )
+    }
+}
 
 class TorviaException(message: String) : Exception(message)
 
@@ -253,10 +271,18 @@ class TorviaApi(private val api: JellyfinApi) {
     suspend fun add(hash: String, tag: String?): TorviaResult {
         val body = JSONObject().put("hash", hash)
         if (!tag.isNullOrBlank()) body.put("tag", tag)
-        val (code, text) = api.raw("POST", "/TorviaSearch/Add", body)
+        // Sent once only: no automatic retry (a retry would add it twice)
+        val (code, text) = api.raw("POST", "/TorviaSearch/Add", body, once = true)
         val o = runCatching { JSONObject(text) }.getOrNull()
         if (code in 200..299) {
-            return TorviaResult(true, o?.strOrNull("message") ?: "Added.", o?.intOrNull("remainingToday"))
+            return TorviaResult(
+                ok = o?.optBoolean("ok", true) ?: true,
+                message = o?.strOrNull("message") ?: "Added.",
+                remainingToday = o?.intOrNull("remainingToday"),
+                downloading = o?.optBoolean("downloading") ?: false,
+                alreadyAdded = o?.optBoolean("alreadyInTorBox") ?: false,
+                recordId = o?.strOrNull("recordId"),
+            )
         }
         if (code == 400 && o != null) return TorviaResult(false, o.strOrNull("message") ?: o.strOrNull("error") ?: "Couldn't add it.")
         fail(code, text)
@@ -270,7 +296,8 @@ class TorviaApi(private val api: JellyfinApi) {
         val body = JSONObject().put("type", type).put("tmdbId", tmdbId)
         if (!magnet.isNullOrBlank()) body.put("magnet", magnet.trim()) else body.put("file", fileBase64 ?: "")
         if (!tag.isNullOrBlank()) body.put("tag", tag)
-        val (code, text) = api.raw("POST", "/TorviaSearch/AddOwn", body)
+        // Sent once only: no automatic retry (a retry would add it twice)
+        val (code, text) = api.raw("POST", "/TorviaSearch/AddOwn", body, once = true)
         val o = runCatching { JSONObject(text) }.getOrNull()
         if (code in 200..299 && o != null) {
             return TorviaResult(
@@ -278,6 +305,8 @@ class TorviaApi(private val api: JellyfinApi) {
                 message = o.strOrNull("message") ?: "Added.",
                 remainingToday = o.intOrNull("remainingToday"),
                 downloading = o.optBoolean("downloading"),
+                alreadyAdded = o.optBoolean("alreadyInTorBox"),
+                recordId = o.strOrNull("recordId"),
             )
         }
         if (code == 400 && o != null) return TorviaResult(false, o.strOrNull("message") ?: o.strOrNull("error") ?: "Couldn't add it.")
@@ -310,7 +339,7 @@ class TorviaApi(private val api: JellyfinApi) {
                     downloadPercent = if (it.isNull("downloadPercent") || !it.has("downloadPercent")) null
                         else it.optDouble("downloadPercent").takeIf { p -> !p.isNaN() }?.toInt()?.coerceIn(0, 100),
                 )
-            },
+            }.filter { it.id.isNotBlank() }.distinctBy { it.id },   // the same add never shows twice
             users = o.optJSONArray("users").objects().map { TorviaUser(it.str("id"), it.str("name"), it.optInt("count")) },
         )
     }

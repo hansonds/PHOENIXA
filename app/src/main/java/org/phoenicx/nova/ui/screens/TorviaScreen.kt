@@ -405,17 +405,19 @@ private fun TorviaAddLinkTab(nav: Navigator, openMyAdds: () -> Unit) {
         } else {
             Box(Modifier.then(if (canAdd) Modifier else Modifier.graphicsLayer { alpha = 0.4f })) {
                 NovaButton("Add to TorBox", Icons.Outlined.Add, primary = true) {
+                    // Reads the live state, so a double tap / second OK press can't send it twice
+                    if (busy) return@NovaButton
                     val title = picked ?: return@NovaButton
-                    if (!canAdd) return@NovaButton
+                    if (magnet.isBlank() && fileB64 == null) return@NovaButton
                     busy = true; result = null; openId = null; waiting = null
                     val link = magnet.takeIf { it.isNotBlank() }
                     val file = if (link == null) fileB64 else null
                     scope.launch {
                         val res = runCatching { torvia.addOwn(link, file, title.type, title.tmdbId, tag.ifBlank { null }) }
-                            .getOrElse { org.phoenicx.nova.data.TorviaResult(false, it.message ?: "Couldn't add it.") }
+                            .getOrElse { org.phoenicx.nova.data.TorviaResult.failed(it) }
                         busy = false
                         result = res
-                        if (res.ok) {
+                        if (res.ok && !res.alreadyAdded) {
                             magnet = ""; fileName = null; fileB64 = null   // ready for another one; keep the title
                             nav.refreshTorvia()
                             if (!res.downloading) waiting = title
@@ -798,13 +800,15 @@ fun TorviaTitleScreen(nav: Navigator, type: String, tmdbId: Int, name: String) {
                 allowance = allowanceText(nav),
                 busy = adding,
                 onAdd = { tag ->
+                    // Reads the live state, so a double tap / second OK press can't send it twice
+                    if (adding) return@AddDialog
                     adding = true
                     scope.launch {
-                        val res = runCatching { torvia.add(r.hash, tag) }.getOrElse { org.phoenicx.nova.data.TorviaResult(false, it.message ?: "Couldn't add it.") }
+                        val res = runCatching { torvia.add(r.hash, tag) }.getOrElse { org.phoenicx.nova.data.TorviaResult.failed(it) }
                         adding = false
                         picked = null
                         result = res.message
-                        if (res.ok) {
+                        if (res.ok && !res.alreadyAdded) {
                             nav.refreshTorvia()
                             if (inLibraryId == null) waiting = true
                         }

@@ -90,7 +90,7 @@ class JellyfinApi(private val prefs: Prefs) {
     }
 
     /** Raw call for plugin APIs: returns the HTTP status and body instead of throwing on errors */
-    suspend fun raw(method: String, path: String, body: JSONObject? = null): Pair<Int, String> = withContext(Dispatchers.IO) {
+    suspend fun raw(method: String, path: String, body: JSONObject? = null, once: Boolean = false): Pair<Int, String> = withContext(Dispatchers.IO) {
         val rb = when {
             body != null -> body.toString().toRequestBody(json)
             method == "POST" || method == "DELETE" -> "".toRequestBody(json)
@@ -103,7 +103,20 @@ class JellyfinApi(private val prefs: Prefs) {
             .header("Accept", "application/json")
             .method(method, if (method == "GET") null else rb)
             .build()
-        slowHttp.newCall(req).execute().use { resp -> resp.code to (resp.body?.string() ?: "") }
+        (if (once) onceHttp else slowHttp).newCall(req).execute().use { resp -> resp.code to (resp.body?.string() ?: "") }
+    }
+
+    /**
+     * For calls that must reach the server exactly once (Torvia "Add"): long waits allowed,
+     * and OkHttp never sends the request a second time by itself.
+     */
+    private val onceHttp by lazy {
+        http.newBuilder()
+            .retryOnConnectionFailure(false)
+            .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
     }
 
     /** Plugin calls can take up to ~25 s (adding waits for TorBox) */
