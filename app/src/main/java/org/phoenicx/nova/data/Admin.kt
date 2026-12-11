@@ -41,6 +41,7 @@ data class TorviaAdminInfo(
     val installedVersion: String?,
     val latestVersion: String?,
     val updateFrom: String?,
+    val packageName: String = "Torvia",
     val lastSync: String?,
     val pushEnabled: Boolean,
     val pushReady: Boolean,
@@ -80,9 +81,10 @@ class AdminApi(private val api: JellyfinApi) {
     }
 
     /** True when the signed-in user is an administrator of this server */
-    suspend fun isAdmin(): Boolean = runCatching {
+    /** null when the server couldn't be asked (no internet): then the last known answer is kept */
+    suspend fun isAdmin(): Boolean? = runCatching {
         JSONObject(get("/Users/Me")).optJSONObject("Policy")?.optBoolean("IsAdministrator") == true
-    }.getOrDefault(false)
+    }.getOrNull()
 
     // ---------- Now playing ----------
 
@@ -144,7 +146,8 @@ class AdminApi(private val api: JellyfinApi) {
 
     /** Gives a device its own name on the server; blank = back to its own name */
     suspend fun renameDevice(id: String, name: String) {
-        send("POST", "/Devices/Options?id=${enc(id)}", JSONObject().put("Id", id).put("DeviceId", id).put("CustomName", name.trim()))
+        // (The body's "Id" is a number on the server, so only DeviceId and CustomName are sent)
+        send("POST", "/Devices/Options?id=${enc(id)}", JSONObject().put("DeviceId", id).put("CustomName", name.trim()))
     }
 
     // ---------- Server ----------
@@ -170,8 +173,10 @@ class AdminApi(private val api: JellyfinApi) {
         // Newest version offered by the plugin repositories
         var latest: String? = null
         var repo: String? = null
+        var pkgName = p.s("Name").ifBlank { "Torvia" }
         runCatching {
-            val pkg = JSONObject(get("/Packages/${enc(p.s("Name").ifBlank { "Torvia" })}?assemblyGuid=$torviaId"))
+            val pkg = JSONObject(get("/Packages/${enc(pkgName)}?assemblyGuid=$torviaId"))
+            pkg.optString("name").takeIf { it.isNotBlank() }?.let { pkgName = it }
             pkg.optJSONArray("versions").objects().maxWithOrNull { a, b -> compareVersions(a.s("version"), b.s("version")) }?.let {
                 latest = it.s("version").ifBlank { null }
                 repo = it.s("repositoryUrl").ifBlank { null }
@@ -197,6 +202,7 @@ class AdminApi(private val api: JellyfinApi) {
             installedVersion = installed,
             latestVersion = latest,
             updateFrom = repo,
+            packageName = pkgName,
             lastSync = last,
             pushEnabled = push?.optBoolean("enabled") == true,
             pushReady = push?.optBoolean("ready") == true,
@@ -205,8 +211,8 @@ class AdminApi(private val api: JellyfinApi) {
     }
 
     /** Installs the newest Torvia; the server needs a restart afterwards */
-    suspend fun updateTorvia(version: String, repositoryUrl: String?) {
-        val q = StringBuilder("/Packages/Installed/Torvia?assemblyGuid=$torviaId&version=${enc(version)}")
+    suspend fun updateTorvia(version: String, repositoryUrl: String?, packageName: String = "Torvia") {
+        val q = StringBuilder("/Packages/Installed/${enc(packageName)}?assemblyGuid=$torviaId&version=${enc(version)}")
         if (!repositoryUrl.isNullOrBlank()) q.append("&repositoryUrl=${enc(repositoryUrl)}")
         send("POST", q.toString())
     }

@@ -551,7 +551,7 @@ private fun TorviaTab(t: TorviaAdminInfo, reload: () -> Unit) {
                         needsRestart -> NovaButton("Restart server", Icons.Outlined.RestartAlt, primary = true) { confirmRestart = true }
                         newer -> NovaButton("Update to ${t.latestVersion}", Icons.Outlined.SystemUpdate, primary = true) {
                             run("Torvia ${t.latestVersion} is installed. Restart the server to finish.", after = { needsRestart = true }) {
-                                admin.updateTorvia(t.latestVersion!!, t.updateFrom)
+                                admin.updateTorvia(t.latestVersion!!, t.updateFrom, t.packageName)
                             }
                         }
                         else -> NovaButton("Check again", Icons.Outlined.Refresh) { notice = null; reload() }

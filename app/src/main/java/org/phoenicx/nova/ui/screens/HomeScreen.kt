@@ -462,8 +462,8 @@ private fun HeroInfo(item: Item) {
         transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(200)) },
         label = "hero",
     ) { it ->
-        // Phones and tablets: the text sits on a dark glass panel, so it stays readable on bright pictures
-        val glass = !org.phoenicx.nova.NovaApp.instance.isTv
+        // The text sits on a dark glass panel (phones, tablets and TVs), so it stays readable on bright pictures
+        val glass = true
         Column(Modifier.widthIn(max = 620.dp)) {
             Text(
                 if (it.isSeries) "✦  FEATURED SERIES" else "✦  FEATURED FILM",

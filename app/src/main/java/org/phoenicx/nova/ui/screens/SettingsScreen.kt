@@ -89,8 +89,7 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             // Server admins: who's watching, devices, library scan, restart, Torvia
             var isAdmin by remember { mutableStateOf(prefs.lastAdmin) }
             androidx.compose.runtime.LaunchedEffect(prefs.userId) {
-                isAdmin = org.phoenicx.nova.data.AdminApi(app.api).isAdmin()
-                prefs.lastAdmin = isAdmin
+                org.phoenicx.nova.data.AdminApi(app.api).isAdmin()?.let { isAdmin = it; prefs.lastAdmin = it }
             }
             if (isAdmin) {
                 SettingRow("Dashboard", "Who's watching now, activity, devices, library scan, restart and Torvia", "Open") {
