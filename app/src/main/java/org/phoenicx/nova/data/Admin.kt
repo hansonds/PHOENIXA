@@ -249,6 +249,27 @@ class AdminApi(private val api: JellyfinApi) {
             }
         }
 
+        /** The exact time in this phone's time zone: "Today, 10:42 AM", "Yesterday, 9:05 PM", "8 Dec, 7:30 PM" */
+        fun exact(iso: String): String {
+            val t = parseUtc(iso) ?: return ""
+            val loc = java.util.Locale.getDefault()
+            val time = java.text.SimpleDateFormat("h:mm a", loc).format(java.util.Date(t))
+            fun dayStart(ms: Long) = java.util.Calendar.getInstance().apply {
+                timeInMillis = ms; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val today = dayStart(System.currentTimeMillis())
+            val day = dayStart(t)
+            val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+            val year = java.util.Calendar.getInstance().apply { timeInMillis = t }.get(java.util.Calendar.YEAR)
+            return when {
+                day == today -> "Today, $time"
+                today - day in 1L..(26 * 3_600_000L) -> "Yesterday, $time"
+                year == thisYear -> java.text.SimpleDateFormat("d MMM", loc).format(java.util.Date(t)) + ", $time"
+                else -> java.text.SimpleDateFormat("d MMM yyyy", loc).format(java.util.Date(t)) + ", $time"
+            }
+        }
+
         fun parseUtc(iso: String): Long? = runCatching {
             val base = iso.substringBefore('.').substringBefore('Z').substringBefore('+').take(19)
             val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)

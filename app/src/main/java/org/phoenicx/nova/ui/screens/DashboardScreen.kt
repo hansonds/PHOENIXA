@@ -272,7 +272,7 @@ private fun ActivityTab() {
                             if (a.overview.isNotBlank()) Text(a.overview, style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(AdminApi.ago(a.date), style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint)
+                        Text(AdminApi.exact(a.date), style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1)
                     }
                 }
             }
@@ -301,30 +301,10 @@ private fun DevicesTab() {
         when {
             error != null && l == null -> CenterMessage("Couldn't load", error)
             l == null -> NovaLoader()
-            else -> LazyColumn(contentPadding = listPadding(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+            else -> LazyColumn(contentPadding = listPadding(), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) {
                 item { Note(notice?.first, notice?.second ?: true) }
                 items(l, key = { it.id }) { d ->
-                    val mine = d.id == myId
-                    Panel {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(deviceIcon(d.app, d.name), null, tint = Nova.Text, modifier = Modifier.size(28.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(d.customName.ifBlank { d.name } + if (mine) "  (this device)" else "",
-                                    style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(listOf(d.app, d.appVersion).filter { it.isNotBlank() }.joinToString(" "),
-                                    style = NovaType.Label, color = Nova.TextDim, maxLines = 1)
-                                Text(listOf(d.userName, AdminApi.ago(d.lastActive)).filter { it.isNotBlank() }.joinToString(" · "),
-                                    style = NovaType.Label, color = Nova.TextFaint, maxLines = 1)
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NovaButton("Rename", Icons.Outlined.Edit, compact = true) { renaming = d }
-                            // Signing out the device you're using would sign you out of PHOENIXA
-                            if (!mine) NovaButton("Remove", Icons.Outlined.DeleteOutline, compact = true) { removing = d }
-                        }
-                    }
+                    DeviceRow(d, mine = d.id == myId, onRename = { renaming = d }, onRemove = { removing = d })
                 }
             }
         }
@@ -354,6 +334,50 @@ private fun DevicesTab() {
                     reload++
                 }
             }
+        }
+    }
+}
+
+/** One device in a slim row: icon, name, app and who used it when, with small Rename / Remove buttons */
+@Composable
+private fun DeviceRow(d: DeviceEntry, mine: Boolean, onRename: () -> Unit, onRemove: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(if (mine) Nova.Cyan.copy(alpha = 0.10f) else Color(0x14FFFFFF))
+            .border(1.dp, if (mine) Nova.Cyan.copy(alpha = 0.35f) else Nova.Stroke, RoundedCornerShape(14.dp))
+            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) {
+            Icon(deviceIcon(d.app, d.name), null, tint = if (mine) Nova.Cyan else Nova.Text, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(d.customName.ifBlank { d.name }, style = NovaType.Button, color = Nova.Text, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (mine) {
+                    Spacer(Modifier.width(6.dp))
+                    Text("THIS DEVICE", style = NovaType.Caption.copy(fontSize = 10.sp), color = Nova.Cyan)
+                }
+            }
+            Text(
+                listOf(listOf(d.app, d.appVersion).filter { it.isNotBlank() }.joinToString(" "), d.userName, AdminApi.exact(d.lastActive))
+                    .filter { it.isNotBlank() }.joinToString("  ·  "),
+                style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        SmallIconButton(Icons.Outlined.Edit, onRename)
+        // Signing out the device you're using would sign you out of PHOENIXA
+        if (!mine) SmallIconButton(Icons.Outlined.DeleteOutline, onRemove)
+    }
+}
+
+@Composable
+private fun SmallIconButton(icon: ImageVector, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, shape = RoundedCornerShape(12.dp), focusedScale = 1.1f, borderWidth = 0.dp, glow = false) { focused ->
+        Box(Modifier.size(40.dp).background(if (focused) Nova.Focus else Color.Transparent), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (focused) Nova.OnFocus else Nova.TextDim, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -479,6 +503,29 @@ private fun TorviaTab(t: TorviaAdminInfo, reload: () -> Unit) {
             Label("Torvia")
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Sync, null, tint = Nova.Cyan, modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Sync with TorBox", style = NovaType.Section, color = Nova.Text)
+                        Text(t.lastSync?.let { "Last sync: $it" } ?: "Brings in what's new in your TorBox", style = NovaType.Label, color = Nova.TextDim)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                NovaButton("Sync now", Icons.Outlined.Sync, primary = true) {
+                    run("Sync started. It runs on the server; new titles show up when it's done.") { admin.syncTorvia() }
+                }
+            }
+
+            if (busy) Box(Modifier.size(56.dp)) { NovaLoader() }
+            Note(notice?.first, notice?.second ?: true)
+
+            if (t.pushEnabled) {
+                Label("Send a message")
+                MessageComposer(t)
+            }
+            Label("Version")
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.SystemUpdate, null, tint = Nova.Cyan, modifier = Modifier.size(26.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -508,28 +555,6 @@ private fun TorviaTab(t: TorviaAdminInfo, reload: () -> Unit) {
                 }
             }
 
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Sync, null, tint = Nova.Cyan, modifier = Modifier.size(26.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Sync with TorBox", style = NovaType.Section, color = Nova.Text)
-                        Text(t.lastSync?.let { "Last sync: $it" } ?: "Brings in what's new in your TorBox", style = NovaType.Label, color = Nova.TextDim)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                NovaButton("Sync now", Icons.Outlined.Sync, primary = true) {
-                    run("Sync started. It runs on the server; new titles show up when it's done.") { admin.syncTorvia() }
-                }
-            }
-
-            if (busy) Box(Modifier.size(56.dp)) { NovaLoader() }
-            Note(notice?.first, notice?.second ?: true)
-
-            if (t.pushEnabled) {
-                Label("Send a message")
-                MessageComposer(t)
-            }
             Spacer(Modifier.height(60.dp))
         }
 
@@ -551,7 +576,7 @@ private fun MessageComposer(t: TorviaAdminInfo) {
     var title by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var users by remember { mutableStateOf<List<ServerUser>>(emptyList()) }
-    var to by remember { mutableStateOf<String?>(null) }   // null = everyone
+    var to by remember { mutableStateOf<Set<String>>(emptySet()) }   // empty = everyone
     var sending by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     LaunchedEffect(Unit) { users = runCatching { admin.users() }.getOrDefault(emptyList()) }
@@ -570,9 +595,15 @@ private fun MessageComposer(t: TorviaAdminInfo) {
         Text("SEND TO", style = NovaType.Caption, color = Nova.TextFaint)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SortChip("Everyone", to == null) { to = null }
-            users.forEach { u -> SortChip(u.name, to == u.id) { to = u.id } }
+            SortChip("Everyone", to.isEmpty()) { to = emptySet() }
+            // Pick as many people as you like; press a name again to take it off
+            users.forEach { u -> SortChip((if (u.id in to) "✓ " else "") + u.name, u.id in to) { to = if (u.id in to) to - u.id else to + u.id } }
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (to.isEmpty()) "Goes to everyone" else "Goes to " + users.filter { it.id in to }.joinToString(", ") { it.name },
+            style = NovaType.Label, color = Nova.TextDim,
+        )
         Spacer(Modifier.height(14.dp))
         if (sending) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp)) { NovaLoader() }
@@ -583,7 +614,7 @@ private fun MessageComposer(t: TorviaAdminInfo) {
             if (message.isBlank()) { result = "Write a message first." to false; return@NovaButton }
             sending = true; result = null
             scope.launch {
-                result = runCatching { admin.sendMessage(title, message, listOfNotNull(to)) }
+                result = runCatching { admin.sendMessage(title, message, to.toList()) }
                     .fold({ it to true }, { (it.message ?: "Couldn't send it.") to false })
                 if (result?.second == true) { title = ""; message = "" }
                 sending = false
