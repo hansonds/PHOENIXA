@@ -64,7 +64,18 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
         if (refocusTheme > 0) { kotlinx.coroutines.delay(80); runCatching { themeRowRequester.requestFocus() } }
     }
     val app = NovaApp.instance
-    var crash by remember { mutableStateOf(runCatching { app.crashFile().takeIf { it.exists() }?.readText() }.getOrNull()) }
+    // The last crash, only if it happened in this version (a crash from before an update is already fixed)
+    var crash by remember {
+        mutableStateOf(runCatching {
+            val f = app.crashFile()
+            val updated = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
+            when {
+                !f.exists() -> null
+                f.lastModified() < updated -> { f.delete(); null }
+                else -> f.readText()
+            }
+        }.getOrNull())
+    }
     // Was this copy installed from Google Play?
     val fromPlayStore = remember {
         runCatching {
@@ -249,7 +260,8 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             SectionLabel("Account")
             NovaButton("Sign out", Icons.Outlined.Logout) { onSignOut() }
 
-            crash?.let { report ->
+            // Only server admins see the crash report (to send it to the developer)
+            if (isAdmin) crash?.let { report ->
                 Spacer(Modifier.height(10.dp))
                 Text("LAST CRASH REPORT", style = NovaType.Caption, color = Nova.Rose)
                 Text(report.lines().take(14).joinToString("\n"), style = NovaType.Label, color = Nova.TextDim)
