@@ -249,6 +249,23 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
 
             override fun onPlayerError(e: PlaybackException) {
                 val pos = player.currentPosition.coerceAtLeast(0)
+                // A download plays only from this phone: never fall back to the server (the title may
+                // be gone from the server or TorBox, and there may be no internet)
+                if (offline) {
+                    val rec = currentId?.let { org.phoenicx.nova.download.Downloads.playable(it) }
+                    if (!preferExtensions && rec != null && isDecoderCrash(e)) {
+                        lastErrors += "Download: ${e.errorCodeName} (retrying with app decoders)"
+                        runCatching { player.release() }
+                        this@PlayerController.preferExtensions = true
+                        replacePlayer(buildPlayer(preferExtensions = true))
+                        player.setPlaybackSpeed(speed)
+                        loadLocal(rec, pos)
+                        return
+                    }
+                    lastErrors += "Download: ${e.errorCodeName} ${e.cause?.message?.take(80) ?: ""}"
+                    error = lastErrors.joinToString("\n")
+                    return
+                }
                 // Some devices (e.g. Fire TV Stick 3rd gen) have a hardware decoder that crashes on
                 // certain files (Dolby Digital Plus, ...). Like the official Jellyfin app: rebuild the
                 // player once with the app's own decoders preferred and continue at the same spot.
@@ -361,6 +378,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     ) {
         // While switching videos, don't save progress (it could land on the wrong episode)
         progressJob?.cancel()
+        offline = false   // streaming from the server (a download goes through loadLocal)
         currentId = itemId
         lastPos = startTicks / 10_000
         selection = sel

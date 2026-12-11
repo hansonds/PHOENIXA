@@ -150,6 +150,21 @@ class AdminApi(private val api: JellyfinApi) {
         send("POST", "/Devices/Options?id=${enc(id)}", JSONObject().put("DeviceId", id).put("CustomName", name.trim()))
     }
 
+    // ---------- Quick Connect ----------
+
+    /** Signs in the device showing [code] as [userId] (yourself when null) */
+    suspend fun authorizeQuickConnect(code: String, userId: String?) {
+        val q = "/QuickConnect/Authorize?code=${enc(code)}" + (userId?.takeIf { it.isNotBlank() }?.let { "&userId=${enc(it)}" } ?: "")
+        val (c, body) = api.raw("POST", q, null, once = true)
+        when {
+            c in 200..299 && body.trim() != "false" -> return
+            c in 200..299 || c == 404 || c == 400 -> throw AdminException("That code wasn't found or has expired. Check the code on the other device and try again.")
+            c == 401 -> throw AdminException("Quick Connect is turned off on the server (Dashboard → General → Quick Connect).")
+            c == 403 -> throw AdminException("You can't sign in as that user.")
+            else -> fail(c, body)
+        }
+    }
+
     // ---------- Server ----------
 
     suspend fun scanAllLibraries() { send("POST", "/Library/Refresh") }

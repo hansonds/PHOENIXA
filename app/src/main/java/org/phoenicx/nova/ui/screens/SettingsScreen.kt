@@ -22,7 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Login
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material3.Text
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -97,6 +100,27 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 }
             }
 
+            // Admins on phones / tablets: sign in a TV (or another device) by typing the code it shows
+            var quickConnect by remember { mutableStateOf(false) }
+            if (isAdmin && !app.isTv) {
+                SettingRow("Quick Connect", "Sign in another device: type the code it shows on its sign-in screen", "Enter code") {
+                    quickConnect = true
+                }
+            }
+            if (quickConnect) QuickConnectDialog(onDismiss = { quickConnect = false })
+
+            // Phones and tablets: what's downloaded for offline viewing (shown up top, it's used a lot)
+            if (!app.isTv) {
+                @Suppress("UNUSED_VARIABLE") val dlAll by org.phoenicx.nova.download.Downloads.all
+                val mine = org.phoenicx.nova.download.Downloads.mine()
+                DownloadsCard(
+                    if (mine.isEmpty()) "Movies and episodes you download to watch without internet"
+                    else "${mine.count { it.done }} ready to watch offline" +
+                        (mine.count { !it.done }.takeIf { it > 0 }?.let { " · $it downloading" } ?: ""),
+                    org.phoenicx.nova.download.formatSize(org.phoenicx.nova.download.Downloads.usedBytes()),
+                ) { nav.push(Screen.Downloads) }
+            }
+
             SectionLabel("Playback")
             SettingRow(
                 "Direct play only",
@@ -129,20 +153,6 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             ) { UiScale.set((UiScale.cardSizeIndex + 1) % 3) }
             SettingRow("Rotate featured carousel", "Cycle the home banner automatically", if (heroRotate) "On" else "Off") {
                 heroRotate = !heroRotate; prefs.heroAutoRotate = heroRotate
-            }
-
-            // Phones and tablets: what's downloaded for offline viewing
-            if (!app.isTv) {
-                @Suppress("UNUSED_VARIABLE") val dlAll by org.phoenicx.nova.download.Downloads.all
-                val mine = org.phoenicx.nova.download.Downloads.mine()
-                SectionLabel("Downloads")
-                SettingRow(
-                    "Downloads",
-                    if (mine.isEmpty()) "Movies and episodes you download to watch without internet"
-                    else "${mine.count { it.done }} ready to watch offline" +
-                        (mine.count { !it.done }.takeIf { it > 0 }?.let { " · $it downloading" } ?: ""),
-                    org.phoenicx.nova.download.formatSize(org.phoenicx.nova.download.Downloads.usedBytes()),
-                ) { nav.push(Screen.Downloads) }
             }
 
             // Phones and tablets only
@@ -270,6 +280,104 @@ private fun SectionLabel(text: String) {
 }
 
 /** Your picture, name and server, with a Switch button */
+/** Downloads, highlighted: a card with an icon, under the profile card */
+@Composable
+private fun DownloadsCard(sub: String, size: String, onClick: () -> Unit) {
+    FocusSurface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), focusedScale = 1.02f) { focused ->
+        Row(
+            Modifier.fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(Nova.Gold.copy(alpha = if (focused) 0.32f else 0.20f), Color(0x14FFFFFF))
+                    )
+                )
+                .border(1.dp, Nova.Gold.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Nova.Gold.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(
+                    Icons.Outlined.DownloadForOffline, null,
+                    tint = Nova.Gold, modifier = Modifier.size(28.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Downloads", style = NovaType.Section, color = Nova.Text)
+                Text(sub, style = NovaType.Label, color = Nova.TextDim, maxLines = 2)
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(18.dp)).background(if (focused) Nova.Focus else Color(0x22FFFFFF))
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(size, style = NovaType.Button, color = if (focused) Nova.OnFocus else Nova.Text, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Quick Connect: type the 6-character code another device shows, pick who it signs in as */
+@Composable
+private fun QuickConnectDialog(onDismiss: () -> Unit) {
+    val app = NovaApp.instance
+    val admin = remember { org.phoenicx.nova.data.AdminApi(app.api) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var users by remember { mutableStateOf<List<org.phoenicx.nova.data.ServerUser>>(emptyList()) }
+    var who by remember { mutableStateOf(app.prefs.userId) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val req = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(120); runCatching { req.requestFocus() }
+        users = runCatching { admin.users() }.getOrDefault(emptyList())
+    }
+    fun go() {
+        if (busy) return
+        val c = code.trim()
+        if (c.length < 4) { result = "Type the code shown on the other device." to false; return }
+        busy = true; result = null
+        scope.launch {
+            result = runCatching { admin.authorizeQuickConnect(c, who) }
+                .fold({ "Done. The other device is signing in now." to true }, { (it.message ?: "It didn't work.") to false })
+            if (result?.second == true) code = ""
+            busy = false
+        }
+    }
+    androidx.activity.compose.BackHandler { onDismiss() }
+    DialogFrame(onDismiss) {
+        Text("Quick Connect", style = NovaType.Title, color = Nova.Text)
+        Spacer(Modifier.height(6.dp))
+        Text("On the TV or other device, choose Quick Connect on the sign-in screen. Type the code it shows here.",
+            style = NovaType.Label, color = Nova.TextDim)
+        Spacer(Modifier.height(14.dp))
+        org.phoenicx.nova.ui.components.NovaTextField(
+            code, { v -> code = v.filter { it.isLetterOrDigit() }.take(10).uppercase() }, "Code",
+            placeholder = "123456", focusRequester = req,
+            imeAction = androidx.compose.ui.text.input.ImeAction.Done, onDone = { go() },
+        )
+        if (users.size > 1) {
+            Spacer(Modifier.height(12.dp))
+            Text("SIGN IN AS", style = NovaType.Caption, color = Nova.TextFaint)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                users.forEach { u -> SortChip(u.name, who == u.id) { who = u.id } }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (busy) Box(Modifier.size(48.dp)) { org.phoenicx.nova.ui.components.NovaLoader() }
+        else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NovaButton("Sign in", Icons.Outlined.Login, primary = true) { go() }
+            NovaButton("Close", onClick = onDismiss)
+        }
+        result?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(it.first, style = NovaType.Body, color = if (it.second) Nova.Cyan else Nova.Rose)
+        }
+    }
+}
+
 @Composable
 private fun ProfileCard(name: String, server: String, onSwitch: () -> Unit) {
     val api = NovaApp.instance.api
