@@ -202,7 +202,7 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                 CenterMessage("Can't reach the server", state.error) {
                     NovaButton("Try again", primary = true, onClick = { scope.launch { state.load(true); nav.libraries.value = state.libsCache } })
                     // No internet (travelling)? Your downloads still play
-                    if (!NovaApp.instance.isTv && org.phoenicx.nova.download.Downloads.mine().any { it.done }) {
+                    if (!NovaApp.instance.isTv && org.phoenicx.nova.download.Downloads.mine().any { it.done && !org.phoenicx.nova.download.Downloads.removedByAndroid(it) }) {
                         androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
                         NovaButton("Watch downloads", Icons.Outlined.DownloadForOffline) { nav.push(Screen.Downloads) }
                     }

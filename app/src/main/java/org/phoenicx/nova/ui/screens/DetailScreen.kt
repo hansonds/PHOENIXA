@@ -689,11 +689,13 @@ private fun DownloadButton(item: Item, nextUp: Item?, seasonEpisodes: List<Item>
         rec.state == "downloading" -> "${rec.percent}%"
         else -> "…"
     }
-    NovaButton(label, if (rec?.done == true) Icons.Outlined.DownloadDone else Icons.Outlined.Download) {
+    NovaButton(label, if (rec?.done == true && !org.phoenicx.nova.download.Downloads.removedByAndroid(rec)) Icons.Outlined.DownloadDone else Icons.Outlined.Download) {
         if (busy) return@NovaButton
         if (rec == null) { start(listOf(item)); return@NovaButton }
+        val removed = org.phoenicx.nova.download.Downloads.removedByAndroid(rec)
         val opts = buildList {
-            if (rec.done) add("Play offline" to "play")
+            if (removed) add("Download again" to "retry")
+            else if (rec.done) add("Play offline" to "play")
             if (rec.state == "failed") add("Try again" to "retry")
             add((if (rec.done) "Delete download" else "Stop and delete") to "delete")
         }
@@ -702,8 +704,8 @@ private fun DownloadButton(item: Item, nextUp: Item?, seasonEpisodes: List<Item>
                 title = rec.name,
                 options = opts.map { (l, k) ->
                     SheetOption(l, when (k) {
-                        "delete" -> if (rec.doneBytes > 0) "Frees ${org.phoenicx.nova.download.formatSize(rec.doneBytes)}" else ""
-                        "retry" -> rec.error ?: ""
+                        "delete" -> if (rec.doneBytes > 0 && !removed) "Frees ${org.phoenicx.nova.download.formatSize(rec.doneBytes)}" else ""
+                        "retry" -> if (removed) "Android removed it to free up space" else rec.error ?: ""
                         else -> "No internet needed"
                     }, false)
                 },

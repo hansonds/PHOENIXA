@@ -98,8 +98,10 @@ data class DownloadRec(
 /**
  * Downloads for watching offline (phones and tablets).
  *
- * Files go into PHOENIXA's private storage, which other apps and file managers can't open,
- * and they're left out of backups. They play only inside PHOENIXA.
+ * The videos go into PHOENIXA's private cache, which other apps and file managers can't open,
+ * and they're left out of backups. They play only inside PHOENIXA. Being cache, Android may
+ * remove them when the phone runs out of space (so the phone always stays usable); the list
+ * itself is kept, so such a title shows "removed to free up space" with "Download again".
  */
 object Downloads {
     private const val CHANNEL = "downloads"
@@ -109,9 +111,34 @@ object Downloads {
     private var loaded = false
 
     private fun app() = NovaApp.instance
-    fun root(ctx: Context = app()): File = File(ctx.filesDir, "downloads").apply { mkdirs() }
+    /** The list of downloads (small, kept safe in the app's own storage) */
+    private fun listRoot(ctx: Context = app()): File = File(ctx.filesDir, "downloads").apply { mkdirs() }
+    /** The videos themselves: the app's private cache */
+    fun root(ctx: Context = app()): File = File(ctx.cacheDir, "downloads").apply { mkdirs() }
     fun dir(id: String): File = File(root(), id)
-    private fun index() = File(root(), "index.json")
+    private fun index() = File(listRoot(), "index.json")
+
+    /** Makes one title's folder: when Android frees up space, it removes the whole title at once, never half a file */
+    fun makeDir(id: String): File = dir(id).apply {
+        mkdirs()
+        if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
+            app().getSystemService(android.os.storage.StorageManager::class.java)?.setCacheBehaviorGroup(this, true)
+        }
+    }
+
+    /** Finished, but Android has removed the file to free up space */
+    fun removedByAndroid(r: DownloadRec): Boolean = r.done && (r.videoFile == null || !File(dir(r.id), r.videoFile).exists())
+
+    /** Downloads made by older versions were kept in the app's own storage: move them to the cache */
+    private fun moveOldDownloads() {
+        val old = listRoot().listFiles()?.filter { it.isDirectory } ?: return
+        old.forEach { d ->
+            val to = dir(d.name)
+            if (to.exists()) { d.deleteRecursively(); return@forEach }
+            if (!d.renameTo(to)) runCatching { d.copyRecursively(to, overwrite = true); d.deleteRecursively() }
+            makeDir(d.name)
+        }
+    }
 
     fun mine(): List<DownloadRec> {
         ensureLoaded()
@@ -126,6 +153,7 @@ object Downloads {
     fun ensureLoaded() {
         if (loaded) return
         loaded = true
+        runCatching { moveOldDownloads() }
         all.value = runCatching {
             val a = JSONArray(index().readText())
             (0 until a.length()).mapNotNull { runCatching { DownloadRec.parse(a.getJSONObject(it)) }.getOrNull() }
@@ -137,7 +165,7 @@ object Downloads {
         runCatching {
             val a = JSONArray()
             all.value.forEach { a.put(it.toJson()) }
-            val tmp = File(root(), "index.tmp")
+            val tmp = File(listRoot(), "index.tmp")
             tmp.writeText(a.toString())
             tmp.renameTo(index())
         }
@@ -152,7 +180,7 @@ object Downloads {
 
     /** Space left on the phone, in bytes */
     fun freeBytes(): Long = runCatching { StatFs(root().path).availableBytes }.getOrDefault(0L)
-    fun usedBytes(): Long = mine().sumOf { it.doneBytes }
+    fun usedBytes(): Long = mine().filterNot { removedByAndroid(it) }.sumOf { it.doneBytes }
 
     /**
      * Start downloading a movie or episode. Returns an error message, or null when it started.
@@ -181,7 +209,7 @@ object Downloads {
             audioIndex = sel?.audioIndex, subtitleIndex = sel?.subtitleIndex,
             totalBytes = size, doneBytes = 0, state = "queued",
         )
-        dir(full.id).mkdirs()
+        makeDir(full.id)
         // Poster, for the Downloads page (works offline)
         val poster = File(dir(full.id), "poster.jpg")
         runCatching { download(api.image(full.id, "Primary", null, 400)!!, poster) }
@@ -207,8 +235,13 @@ object Downloads {
         if (all.value.any { it.state == "queued" || it.state == "downloading" }) enqueue()
     }
 
+    /** Try again after a failure, or download again a title Android removed to free up space */
     fun retry(id: String) {
-        update(id) { it.copy(state = "queued", error = null) }
+        val r = get(id)
+        if (r != null && removedByAndroid(r)) {
+            dir(id).deleteRecursively()
+            update(id) { it.copy(state = "queued", error = null, doneBytes = 0, videoFile = null) }
+        } else update(id) { it.copy(state = "queued", error = null) }
         enqueue(id)
     }
 
@@ -377,7 +410,11 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             Downloads.update(id) { it.copy(state = "failed", error = "This video can't be downloaded as it is") }
             return
         }
-        val dir = Downloads.dir(id).apply { mkdirs() }
+        val dir = Downloads.makeDir(id)
+        // The poster again, if Android removed it to free up space
+        val poster = File(dir, "poster.jpg")
+        if (!poster.exists()) runCatching { Downloads.download(api.image(id, "Primary", null, 400)!!, poster) }
+            .onFailure { rec.seriesId?.let { sid -> runCatching { Downloads.download(api.image(sid, "Primary", null, 400)!!, poster) } } }
         val ext = src.url.substringBefore('?').substringAfterLast('.', "").takeIf { it.length in 2..4 && it != "stream" } ?: "mkv"
         val part = File(dir, "video.part")
         val final = File(dir, "video.$ext")

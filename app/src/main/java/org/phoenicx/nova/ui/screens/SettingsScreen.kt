@@ -115,7 +115,7 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 val mine = org.phoenicx.nova.download.Downloads.mine()
                 DownloadsCard(
                     if (mine.isEmpty()) "Movies and episodes you download to watch without internet"
-                    else "${mine.count { it.done }} ready to watch offline" +
+                    else "${mine.count { it.done && !org.phoenicx.nova.download.Downloads.removedByAndroid(it) }} ready to watch offline" +
                         (mine.count { !it.done }.takeIf { it > 0 }?.let { " · $it downloading" } ?: ""),
                     org.phoenicx.nova.download.formatSize(org.phoenicx.nova.download.Downloads.usedBytes()),
                 ) { nav.push(Screen.Downloads) }

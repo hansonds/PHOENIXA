@@ -69,7 +69,7 @@ fun DownloadsScreen(nav: Navigator) {
         TopNav(nav, Screen.Settings)
         PageHeader(
             "Downloads",
-            "${list.count { it.done }} ready · ${formatSize(Downloads.usedBytes())} used · ${formatSize(Downloads.freeBytes())} free on this device",
+            "${list.count { it.done && !Downloads.removedByAndroid(it) }} ready · ${formatSize(Downloads.usedBytes())} used · ${formatSize(Downloads.freeBytes())} free on this device",
         ) {}
         LazyColumn(
             contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 8.dp, bottom = 120.dp),
@@ -84,7 +84,7 @@ fun DownloadsScreen(nav: Navigator) {
                     Icon(Icons.Outlined.Lock, null, tint = Nova.Cyan, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        "Downloads are kept privately inside PHOENIXA and play only here, also without internet.",
+                        "Downloads are kept privately inside PHOENIXA and play only here, also without internet. If your phone runs out of space, Android may remove them to keep the phone working; you can download them again.",
                         style = NovaType.Label.copy(fontSize = 13.sp), color = Nova.TextDim,
                     )
                 }
@@ -135,6 +135,7 @@ private fun DownloadRow(r: DownloadRec, onPlay: () -> Unit, onRetry: () -> Unit,
             val poster = File(Downloads.dir(r.id), "poster.jpg")
             if (poster.exists()) AsyncImage(poster, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
+        val removed = Downloads.removedByAndroid(r)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             if (r.type == "Episode" && r.seriesName != null) {
@@ -147,7 +148,7 @@ private fun DownloadRow(r: DownloadRec, onPlay: () -> Unit, onRetry: () -> Unit,
                 Text(r.name + (r.year?.let { " ($it)" } ?: ""), style = NovaType.Button, color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(4.dp))
-            val status = when (r.state) {
+            val status = if (removed) "Removed by Android to free up space · download again to watch" else when (r.state) {
                 "done" -> formatSize(r.doneBytes) + (if (r.resumeMs > 0 && r.runTimeTicks > 0)
                     " · ${((r.resumeMs * 10_000 * 100) / r.runTimeTicks).coerceIn(0, 99)}% watched" else " · Ready offline")
                 "downloading" -> "Downloading ${r.percent}% · ${formatSize(r.doneBytes)} of ${formatSize(r.totalBytes)}"
@@ -155,7 +156,7 @@ private fun DownloadRow(r: DownloadRec, onPlay: () -> Unit, onRetry: () -> Unit,
                 else -> "Failed: " + (r.error ?: "try again")
             }
             Text(status, style = NovaType.Label.copy(fontSize = 12.sp),
-                color = if (r.state == "failed") Nova.Gold else Nova.TextDim, maxLines = 2)
+                color = if (r.state == "failed" || removed) Nova.Gold else Nova.TextDim, maxLines = 2)
             if (!r.done) {
                 Spacer(Modifier.height(8.dp))
                 ProgressBar(r.percent / 100f, Modifier.fillMaxWidth())
@@ -164,6 +165,7 @@ private fun DownloadRow(r: DownloadRec, onPlay: () -> Unit, onRetry: () -> Unit,
         Spacer(Modifier.width(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
+                removed -> NovaButton("", Icons.Outlined.Refresh, primary = true) { onRetry() }
                 r.done -> NovaButton("", Icons.Filled.PlayArrow, primary = true) { onPlay() }
                 r.state == "failed" -> NovaButton("", Icons.Outlined.Refresh) { onRetry() }
             }
