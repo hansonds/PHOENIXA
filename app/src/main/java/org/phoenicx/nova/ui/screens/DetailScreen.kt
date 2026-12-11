@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -195,7 +196,14 @@ fun DetailScreen(nav: Navigator, itemId: String) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val headerH = maxHeight - 96.dp
-        BackdropLayer(api.backdrop(it) ?: api.landscape(it, 1280), kenBurns = true, dim = 0f)
+        BackdropLayer(
+            api.backdrop(it) ?: api.landscape(it, 1280), kenBurns = true, dim = 0f,
+            // Phone: the picture scrolls up together with the text (and the dark shade under it),
+            // so the text never slides over the picture and stays readable
+            modifier = if (Lay.phone) Modifier.graphicsLayer {
+                translationY = if (listState.firstVisibleItemIndex == 0) -listState.firstVisibleItemScrollOffset.toFloat() else -size.height
+            } else Modifier,
+        )
 
         val density = LocalDensity.current
         EdgeScroll(70.dp, 40.dp) {

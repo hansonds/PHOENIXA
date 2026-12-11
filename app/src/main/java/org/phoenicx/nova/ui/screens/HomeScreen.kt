@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Text
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -460,27 +462,37 @@ private fun HeroInfo(item: Item) {
         transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(200)) },
         label = "hero",
     ) { it ->
+        // Phones and tablets: the text sits on a dark glass panel, so it stays readable on bright pictures
+        val glass = !org.phoenicx.nova.NovaApp.instance.isTv
         Column(Modifier.widthIn(max = 620.dp)) {
             Text(
                 if (it.isSeries) "✦  FEATURED SERIES" else "✦  FEATURED FILM",
                 style = NovaType.Caption, color = Nova.Cyan,
+                modifier = if (glass) Modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp) else Modifier,
             )
             Spacer(Modifier.height(10.dp))
             TitleOrLogo(it, maxLogoH = if (Lay.phone) 58.dp else 88.dp, maxLogoW = if (Lay.phone) 210.dp else 340.dp, big = true)
-            Spacer(Modifier.height(14.dp))
-            MetaRow(it)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                listOfNotNull(
-                    it.genres.take(3).joinToString(" • ").takeIf { g -> g.isNotEmpty() },
-                ).joinToString() ,
-                style = NovaType.Label, color = Nova.Text,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                it.overview, style = NovaType.Body, color = Nova.TextDim,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+            Spacer(Modifier.height(if (glass) 10.dp else 14.dp))
+            Column(
+                if (glass) Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.62f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                else Modifier
+            ) {
+                MetaRow(it)
+                Spacer(Modifier.height(if (glass) 6.dp else 10.dp))
+                Text(
+                    it.genres.take(3).joinToString(" • "),
+                    style = NovaType.Label, color = Nova.Text,
+                )
+                Spacer(Modifier.height(if (glass) 4.dp else 8.dp))
+                Text(
+                    it.overview, style = NovaType.Body, color = if (glass) Color.White.copy(alpha = 0.88f) else Nova.TextDim,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

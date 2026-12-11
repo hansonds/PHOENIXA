@@ -362,9 +362,13 @@ private fun DeviceRow(d: DeviceEntry, mine: Boolean, onRename: () -> Unit, onRem
                 }
             }
             Text(
-                listOf(listOf(d.app, d.appVersion).filter { it.isNotBlank() }.joinToString(" "), d.userName, AdminApi.exact(d.lastActive))
-                    .filter { it.isNotBlank() }.joinToString("  ·  "),
+                listOf(d.app, d.appVersion).filter { it.isNotBlank() }.joinToString(" "),
                 style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            // Who used it and when, on its own line so it's never cut off
+            Text(
+                listOf(d.userName, AdminApi.exact(d.lastActive)).filter { it.isNotBlank() }.joinToString("  ·  "),
+                style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         SmallIconButton(Icons.Outlined.Edit, onRename)
