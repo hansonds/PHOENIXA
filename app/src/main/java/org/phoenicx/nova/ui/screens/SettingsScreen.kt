@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Login
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material3.Text
 import androidx.compose.foundation.horizontalScroll
@@ -328,6 +329,7 @@ private fun QuickConnectDialog(onDismiss: () -> Unit) {
     var who by remember { mutableStateOf(app.prefs.userId) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var pickUser by remember { mutableStateOf(false) }
     val req = remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(120); runCatching { req.requestFocus() }
@@ -361,8 +363,16 @@ private fun QuickConnectDialog(onDismiss: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Text("SIGN IN AS", style = NovaType.Caption, color = Nova.TextFaint)
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                users.forEach { u -> SortChip(u.name, who == u.id) { who = u.id } }
+            // A drop-down: shows who's chosen, tap to pick another user
+            FocusSurface(onClick = { pickUser = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), focusedScale = 1.02f) { focused ->
+                Row(
+                    Modifier.fillMaxWidth().background(if (focused) Color(0x33FFFFFF) else Color(0x1FFFFFFF))
+                        .border(1.dp, Nova.Stroke, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(users.firstOrNull { it.id == who }?.name ?: "Me", style = NovaType.Button, color = Nova.Text, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Icon(Icons.Outlined.ArrowDropDown, null, tint = Nova.TextDim)
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -376,6 +386,12 @@ private fun QuickConnectDialog(onDismiss: () -> Unit) {
             Text(it.first, style = NovaType.Body, color = if (it.second) Nova.Cyan else Nova.Rose)
         }
     }
+    if (pickUser) org.phoenicx.nova.ui.components.OptionSheet(
+        "Sign in as",
+        users.map { u -> org.phoenicx.nova.ui.components.SheetOption(u.name, if (u.id == app.prefs.userId) "You" else "", u.id == who) },
+        onSelect = { n -> users.getOrNull(n)?.let { who = it.id }; pickUser = false },
+        onDismiss = { pickUser = false },
+    )
 }
 
 @Composable
