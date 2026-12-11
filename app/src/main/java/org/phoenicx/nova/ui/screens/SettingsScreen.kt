@@ -78,6 +78,8 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
     @Suppress("DEPRECATION")
     val build = remember { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionCode }.getOrNull() ?: 0 }
 
+    var quickConnect by remember { mutableStateOf(false) }
+
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         TopNav(nav, Screen.Settings)
@@ -102,13 +104,11 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             }
 
             // Admins on phones / tablets: sign in a TV (or another device) by typing the code it shows
-            var quickConnect by remember { mutableStateOf(false) }
             if (isAdmin && !app.isTv) {
                 SettingRow("Quick Connect", "Sign in another device: type the code it shows on its sign-in screen", "Enter code") {
                     quickConnect = true
                 }
             }
-            if (quickConnect) QuickConnectDialog(onDismiss = { quickConnect = false })
 
             // Phones and tablets: what's downloaded for offline viewing (shown up top, it's used a lot)
             if (!app.isTv) {
@@ -269,6 +269,8 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             onDismiss = { showThemes = false; refocusTheme++ },
         )
     }
+    // Drawn over the whole page (not inside the scrolling list, where its user list couldn't be measured)
+    if (quickConnect) QuickConnectDialog(onDismiss = { quickConnect = false })
     }
 }
 
