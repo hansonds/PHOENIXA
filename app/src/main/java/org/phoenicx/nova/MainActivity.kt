@@ -240,6 +240,7 @@ fun NovaRoot() {
             })
             is Screen.Detail -> DetailScreen(nav, screen.itemId)
             Screen.Downloads -> org.phoenicx.nova.ui.screens.DownloadsScreen(nav)
+            Screen.Dashboard -> org.phoenicx.nova.ui.screens.DashboardScreen(nav)
             is Screen.Person -> PersonScreen(nav, screen.id, screen.name)
             Screen.Torvia -> org.phoenicx.nova.ui.screens.TorviaScreen(nav)
             is Screen.TorviaTitle -> org.phoenicx.nova.ui.screens.TorviaTitleScreen(nav, screen.type, screen.tmdbId, screen.name)

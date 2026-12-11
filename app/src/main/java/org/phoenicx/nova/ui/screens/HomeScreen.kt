@@ -186,10 +186,11 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
         org.phoenicx.nova.tv.WatchNext.sync(context)
     }
     LifecycleResumeEffect(Unit) {
-        if (state.loaded && System.currentTimeMillis() - state.lastRefresh > 4000) {
-            scope.launch { state.load(full = false) }
-        }
-        onPauseOrDispose { }
+        val job = if (state.loaded && System.currentTimeMillis() - state.lastRefresh > 4000) {
+            // Again a moment later, once the server has the position the player sent while closing
+            scope.launch { state.load(full = false); delay(2500); state.load(full = false) }
+        } else null
+        onPauseOrDispose { job?.cancel() }
     }
 
     if (!state.loaded) {

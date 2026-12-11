@@ -45,6 +45,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoPlayNext", true)
         set(v) = sp.edit().putBoolean("autoPlayNext", v).apply()
 
+    /** Whether the signed-in user was a server admin last time (shows the Dashboard row at once) */
+    var lastAdmin: Boolean
+        get() = sp.getBoolean("admin_${userId ?: ""}", false)
+        set(v) = sp.edit().putBoolean("admin_${userId ?: ""}", v).apply()
+
     var heroAutoRotate: Boolean
         get() = sp.getBoolean("heroAutoRotate", true)
         set(v) = sp.edit().putBoolean("heroAutoRotate", v).apply()

@@ -149,8 +149,9 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     LaunchedEffect(itemId) { load() }
     LifecycleResumeEffect(itemId) {
         // refresh progress after returning from the player
-        if (item != null) scope.launch { load() }
-        onPauseOrDispose { }
+        // (again a moment later: the player tells the server its last position while closing)
+        val job = if (item != null) scope.launch { load(); delay(2500); load() } else null
+        onPauseOrDispose { job?.cancel() }
     }
     LaunchedEffect(selectedSeason?.id) {
         val s = selectedSeason ?: return@LaunchedEffect

@@ -422,6 +422,13 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 val it = itemD.await()
                 item = it
                 if (!pendingApplied && !player.currentTracks.isEmpty) applySelection()
+                // Watching a finished title again: take the "watched" tick off first, so the new
+                // progress is saved and it shows under Continue watching (newer Jellyfin servers
+                // no longer do this by themselves when playback starts)
+                if (!offline && it.played) {
+                    runCatching { api.setPlayed(itemId, false) }
+                    item = it.copy(played = false)
+                }
                 api.reportStart(itemId, src, startTicks)
                 startProgressLoop()
                 nextEpisode = null

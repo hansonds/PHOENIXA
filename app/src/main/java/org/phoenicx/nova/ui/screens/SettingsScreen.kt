@@ -86,6 +86,18 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             // Who's signed in, with a quick way to switch
             ProfileCard(prefs.userName ?: "—", prefs.server) { nav.push(Screen.Profiles) }
 
+            // Server admins: who's watching, devices, library scan, restart, Torvia
+            var isAdmin by remember { mutableStateOf(prefs.lastAdmin) }
+            androidx.compose.runtime.LaunchedEffect(prefs.userId) {
+                isAdmin = org.phoenicx.nova.data.AdminApi(app.api).isAdmin()
+                prefs.lastAdmin = isAdmin
+            }
+            if (isAdmin) {
+                SettingRow("Dashboard", "Who's watching now, activity, devices, library scan, restart and Torvia", "Open") {
+                    nav.push(Screen.Dashboard)
+                }
+            }
+
             SectionLabel("Playback")
             SettingRow(
                 "Direct play only",

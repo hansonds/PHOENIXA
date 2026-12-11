@@ -1055,7 +1055,10 @@ private fun AddDialog(
 }
 
 @Composable
-private fun ConfirmDialog(title: String, body: String, confirmText: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDialog(
+    title: String, body: String, confirmText: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Delete,
+) {
     val cancelReq = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(100); runCatching { cancelReq.requestFocus() } }
     BackHandler { onDismiss() }
@@ -1066,7 +1069,7 @@ private fun ConfirmDialog(title: String, body: String, confirmText: String, onCo
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             NovaButton("Cancel", focusRequester = cancelReq, onClick = onDismiss)
-            NovaButton(confirmText, Icons.Outlined.Delete, primary = true, onClick = onConfirm)
+            NovaButton(confirmText, icon, primary = true, onClick = onConfirm)
         }
     }
 }
@@ -1074,7 +1077,7 @@ private fun ConfirmDialog(title: String, body: String, confirmText: String, onCo
 /** A centred panel over a dimmed screen; tap outside (touch) closes it */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun DialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun DialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxSize()
             .background(Nova.BgDeep.copy(alpha = 0.78f))
@@ -1097,5 +1100,5 @@ private fun DialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) 
     }
 }
 
-private fun Modifier.pointerInputTapOutside(onTap: () -> Unit): Modifier =
+internal fun Modifier.pointerInputTapOutside(onTap: () -> Unit): Modifier =
     this.pointerInput(onTap) { detectTapGestures { onTap() } }
