@@ -101,10 +101,11 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(org.phoenicx.nova.R.drawable.logo_text),
+                // The phoenix together with the name (one logo)
+                painter = androidx.compose.ui.res.painterResource(org.phoenicx.nova.R.drawable.logo_horizontal),
                 contentDescription = "PHOENIXA",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.height(15.dp),
+                modifier = Modifier.height(24.dp),
             )
             Spacer(Modifier.weight(1f))
             // Small and neat: time, then the battery
