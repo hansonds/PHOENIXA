@@ -159,15 +159,20 @@ private fun TorviaSearchTab(nav: Navigator) {
         loading = false
     }
 
-    NovaTextField(
-        query, { query = it }, label = "",
-        placeholder = "Movie or show name, TMDB or IMDb link…",
-        icon = Icons.Outlined.Search,
-        imeAction = ImeAction.Search,
-        focusRequester = fieldRequester,
-        onDone = { runs++ },
-        modifier = Modifier.padding(horizontal = Lay.side).then(if (Lay.phone) Modifier.fillMaxWidth() else Modifier.width(620.dp)),
-    )
+    Row(Modifier.padding(horizontal = Lay.side), verticalAlignment = Alignment.CenterVertically) {
+        NovaTextField(
+            query, { query = it }, label = "",
+            placeholder = "Movie or show name, TMDB or IMDb link…",
+            icon = Icons.Outlined.Search,
+            imeAction = ImeAction.Search,
+            focusRequester = fieldRequester,
+            onDone = { runs++ },
+            modifier = if (Lay.phone) Modifier.weight(1f) else Modifier.width(620.dp),
+        )
+        // Say the name instead of typing it
+        Spacer(Modifier.width(12.dp))
+        org.phoenicx.nova.search.VoiceMicButton(if (org.phoenicx.nova.NovaApp.instance.isTv) "Voice" else "") { said -> query = said; runs++ }
+    }
     when {
         loading && results.isEmpty() -> org.phoenicx.nova.ui.components.SkeletonGrid()
         error != null -> CenterMessage("Couldn't search", error)
@@ -359,13 +364,18 @@ private fun TorviaAddLinkTab(nav: Navigator, openMyAdds: () -> Unit) {
                 NovaButton("Change") { picked = null; openId = null; waiting = null }
             }
         } else {
-            NovaTextField(
-                query, { query = it }, label = "",
-                placeholder = "Name, TMDB or IMDb link…",
-                icon = Icons.Outlined.Search,
-                imeAction = ImeAction.Search,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NovaTextField(
+                    query, { query = it }, label = "",
+                    placeholder = "Name, TMDB or IMDb link…",
+                    icon = Icons.Outlined.Search,
+                    imeAction = ImeAction.Search,
+                    modifier = Modifier.weight(1f),
+                )
+                // Say the name instead of typing it
+                Spacer(Modifier.width(12.dp))
+                org.phoenicx.nova.search.VoiceMicButton { said -> query = said }
+            }
             Spacer(Modifier.height(10.dp))
             when {
                 searching && results.isEmpty() -> Box(Modifier.fillMaxWidth().height(90.dp)) { NovaLoader() }

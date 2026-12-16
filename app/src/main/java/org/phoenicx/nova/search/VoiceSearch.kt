@@ -7,6 +7,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.phoenicx.nova.MainActivity
 
 /**
@@ -62,5 +65,31 @@ class SearchEntryActivity : Activity() {
             ?: intent?.getStringExtra(SearchManager.USER_QUERY)
         VoiceSearch.open(this, q?.take(120))
         finish()
+    }
+}
+
+/**
+ * A mic button for any search box: listens and gives back what was said.
+ * Shown only where the device can turn speech into text (not on Fire TV, whose keyboard has its own mic).
+ */
+@androidx.compose.runtime.Composable
+fun VoiceMicButton(label: String = "", onHeard: (String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val can = androidx.compose.runtime.remember { VoiceSearch.canListen(ctx) }
+    if (!can) return
+    var listening by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        listening = false
+        res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            ?.trim()?.takeIf { it.isNotEmpty() }?.let(onHeard)
+    }
+    org.phoenicx.nova.ui.components.NovaButton(
+        label, androidx.compose.material.icons.Icons.Outlined.Mic, primary = listening,
+    ) {
+        if (listening) return@NovaButton
+        listening = true
+        runCatching { launcher.launch(VoiceSearch.listenIntent()) }.onFailure { listening = false }
     }
 }
