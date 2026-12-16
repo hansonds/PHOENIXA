@@ -209,6 +209,11 @@ class PlayerActivity : ComponentActivity() {
 
     // Media keys always work, even when nothing on screen has the highlight
     override fun dispatchKeyEvent(event: AKeyEvent): Boolean {
+        // The remote's Search / mic key while watching: PHOENIXA's Search (the video pauses behind it)
+        if (org.phoenicx.nova.search.VoiceSearch.isSearchKey(event.keyCode)) {
+            if (event.action == AKeyEvent.ACTION_UP) org.phoenicx.nova.search.VoiceSearch.open(this)
+            return true
+        }
         if (event.keyCode in mediaCodes) {
             if (event.action == AKeyEvent.ACTION_DOWN) mediaKeys?.invoke(event.keyCode, event.repeatCount)
             return true

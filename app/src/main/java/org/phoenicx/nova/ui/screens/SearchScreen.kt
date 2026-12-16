@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +49,32 @@ fun SearchScreen(nav: Navigator) {
     val gf = org.phoenicx.nova.ui.components.rememberGridFocus(nav, "search", firstOnOpen = false)
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Voice: the device's own speech-to-text (Android TV, Google TV, phones). Fire TV: its keyboard has a mic.
+    val canListen = remember { org.phoenicx.nova.search.VoiceSearch.canListen(context) }
+    var listening by remember { mutableStateOf(false) }
+    val listen = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        listening = false
+        val said = res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!said.isNullOrBlank()) query = said.trim()
+    }
+    fun startListening() {
+        if (!canListen) { runCatching { fieldRequester.requestFocus() }; return }
+        if (listening) return
+        listening = true
+        runCatching { listen.launch(org.phoenicx.nova.search.VoiceSearch.listenIntent()) }.onFailure { listening = false }
+    }
+    // Asked by the remote's mic key or the TV assistant
+    val ask = org.phoenicx.nova.search.VoiceSearch.pending.value
+    LaunchedEffect(ask) {
+        val a = ask ?: return@LaunchedEffect
+        org.phoenicx.nova.search.VoiceSearch.pending.value = null
+        if (a.query != null) query = a.query
+        if (a.listen) { delay(150); startListening() }
+    }
+
     val fromNav = remember { nav.focusNavOnEnter }
     // Opened fresh: the search box. Back from a title: that result (see GridFocusEffect below).
     LaunchedEffect(Unit) { if (!fromNav && gf.target < 0) { delay(120); runCatching { fieldRequester.requestFocus() } } }
@@ -65,14 +92,27 @@ fun SearchScreen(nav: Navigator) {
 
     Column(Modifier.fillMaxSize()) {
         TopNav(nav, Screen.Search)
-        NovaTextField(
-            query, { query = it }, label = "",
-            placeholder = "Search movies, shows, episodes…",
-            icon = Icons.Outlined.Search,
-            imeAction = ImeAction.Search,
-            focusRequester = fieldRequester,
-            modifier = Modifier.padding(horizontal = Lay.side).then(if (Lay.phone) Modifier.fillMaxWidth() else Modifier.width(620.dp)),
-        )
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(horizontal = Lay.side),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            NovaTextField(
+                query, { query = it }, label = "",
+                placeholder = if (canListen) "Search or press the mic…" else "Search movies, shows, episodes…",
+                icon = Icons.Outlined.Search,
+                imeAction = ImeAction.Search,
+                focusRequester = fieldRequester,
+                modifier = if (Lay.phone) Modifier.weight(1f) else Modifier.width(620.dp),
+            )
+            // Voice search button
+            if (canListen) {
+                androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                org.phoenicx.nova.ui.components.NovaButton(
+                    if (org.phoenicx.nova.NovaApp.instance.isTv) "Voice" else "",
+                    androidx.compose.material.icons.Icons.Outlined.Mic, primary = listening,
+                ) { startListening() }
+            }
+        }
         when {
             loading && results.isEmpty() -> org.phoenicx.nova.ui.components.SkeletonGrid()
             query.trim().length >= 2 && results.isEmpty() && !loading -> CenterMessage("No results", "Try a different title")

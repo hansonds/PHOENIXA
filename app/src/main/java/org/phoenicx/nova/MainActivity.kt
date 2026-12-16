@@ -125,6 +125,22 @@ class MainActivity : ComponentActivity() {
         org.phoenicx.nova.player.PlayerActivity.start(this, id, ticks)
     }
 
+    /** The remote's Search / mic key, anywhere in PHOENIXA: PHOENIXA's own Search, listening */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (org.phoenicx.nova.search.VoiceSearch.isSearchKey(event.keyCode)) {
+            if (event.action == android.view.KeyEvent.ACTION_UP && NovaApp.instance.api.isLoggedIn) {
+                org.phoenicx.nova.search.VoiceSearch.open(this)
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onSearchRequested(): Boolean {
+        if (NovaApp.instance.api.isLoggedIn) org.phoenicx.nova.search.VoiceSearch.open(this)
+        return true
+    }
+
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         org.phoenicx.nova.ui.theme.Lay.update(newConfig)
@@ -176,6 +192,15 @@ fun NovaRoot() {
         if (nav.current == Screen.Login || nav.current == Screen.Profiles) return@LaunchedEffect
         MainActivity.pendingOpen.value = null
         nav.push(if (id == MainActivity.DOWNLOADS) Screen.Downloads else Screen.Detail(id))
+    }
+
+    // Voice search (remote mic / assistant): go to the Search page, which then listens or searches
+    val voiceAsk = org.phoenicx.nova.search.VoiceSearch.pending.value
+    androidx.compose.runtime.LaunchedEffect(voiceAsk, nav.current) {
+        val ask = voiceAsk ?: return@LaunchedEffect
+        if (nav.current == Screen.Login || nav.current == Screen.Profiles) return@LaunchedEffect
+        ask.query?.let { nav.searchQuery = it }
+        if (nav.current != Screen.Search) nav.push(Screen.Search)
     }
 
     // Phones: a bottom bar (Home · Movies · Shows · Search · Profile) on the main pages
