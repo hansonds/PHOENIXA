@@ -109,6 +109,13 @@ class MainActivity : ComponentActivity() {
         runCatching { notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
     }
 
+    /** Starting a download (Android 13+): notifications must be allowed to see its progress */
+    fun askNotifyForDownloads() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        runCatching { notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    }
+
     companion object {
         /** A title to open as soon as the app is showing (from a notification) */
         val pendingOpen = androidx.compose.runtime.mutableStateOf<String?>(null)

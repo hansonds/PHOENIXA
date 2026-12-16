@@ -39,7 +39,9 @@ object VoiceSearch {
 
     /** Opens PHOENIXA's Search (bringing the app to the front if needed) */
     fun open(from: Context, query: String? = null, listen: Boolean = query.isNullOrBlank()) {
-        pending.value = Ask(query?.trim()?.takeIf { it.isNotEmpty() }, listen)
+        // Signed out: just open PHOENIXA (the search would otherwise pop up later, right after signing in)
+        pending.value = if (org.phoenicx.nova.NovaApp.instance.api.isLoggedIn)
+            Ask(query?.trim()?.takeIf { it.isNotEmpty() }, listen) else null
         if (from !is MainActivity) {
             from.startActivity(
                 Intent(from, MainActivity::class.java)

@@ -332,15 +332,18 @@ object Downloads {
         }
     }
 
-    internal fun notification(ctx: Context, title: String, text: String, percent: Int, ongoing: Boolean) =
+    internal fun notification(ctx: Context, title: String, text: String, percent: Int, ongoing: Boolean, indeterminate: Boolean = percent == 0) =
         NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOnlyAlertOnce(true)
             .setOngoing(ongoing)
             .setSilent(true)
-            .apply { if (ongoing) setProgress(100, percent, percent == 0) }
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .apply { if (ongoing) setProgress(100, percent.coerceIn(0, 100), indeterminate) }
             .setContentIntent(
                 android.app.PendingIntent.getActivity(
                     ctx, 4242, android.content.Intent(ctx, org.phoenicx.nova.MainActivity::class.java)
@@ -367,9 +370,9 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
     override suspend fun getForegroundInfo(): ForegroundInfo = info("Preparing download…", 0)
 
-    private fun info(text: String, percent: Int): ForegroundInfo {
+    private fun info(text: String, percent: Int, indeterminate: Boolean = percent == 0): ForegroundInfo {
         Downloads.channel(applicationContext)
-        val n = Downloads.notification(applicationContext, currentTitle, text, percent, ongoing = true)
+        val n = Downloads.notification(applicationContext, "Downloading · $currentTitle", text, percent, ongoing = true, indeterminate = indeterminate)
         return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else ForegroundInfo(notifId, n)
     }
@@ -394,6 +397,12 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                     return@withContext Result.retry()
                 }
                 Downloads.update(next.id) { it.copy(state = "failed", error = e.message ?: "Download failed") }
+                runCatching {
+                    androidx.core.app.NotificationManagerCompat.from(applicationContext).notify(
+                        ("done" + next.id).hashCode(),
+                        Downloads.notification(applicationContext, "Download failed", next.title + " · tap to try again in Downloads", 0, ongoing = false),
+                    )
+                }
             }
         }
         Result.success()
@@ -451,7 +460,13 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                             if (save) lastSave = now
                             Downloads.update(id, persist = save) { it.copy(doneBytes = have) }
                             val pct = if (total > 0) ((have * 100) / total).toInt() else 0
-                            runCatching { setForeground(info("$pct% · ${formatSize(have)} of ${formatSize(total)} · ${formatSize(speed)}/s", pct)) }
+                            val waiting = Downloads.all.value.count { r -> r.id != id && (r.state == "queued" || r.state == "downloading") }
+                            val text = buildString {
+                                append(if (total > 0) "$pct% · ${formatSize(have)} of ${formatSize(total)}" else formatSize(have))
+                                append(" · ${formatSize(speed)}/s")
+                                if (waiting > 0) append(" · $waiting more waiting")
+                            }
+                            runCatching { setForeground(info(text, pct, indeterminate = total <= 0)) }
                         }
                     }
                 }

@@ -659,6 +659,8 @@ private fun DownloadButton(item: Item, nextUp: Item?, seasonEpisodes: List<Item>
     fun toast(msg: String) = android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
     fun start(list: List<Item>) {
         busy = true
+        // So the download's progress can show in the notifications (Android 13+ asks once)
+        (context as? org.phoenicx.nova.MainActivity)?.askNotifyForDownloads()
         scope.launch {
             for (e in list) {
                 val err = org.phoenicx.nova.download.Downloads.start(e, null)
