@@ -155,6 +155,24 @@ class HomeState {
                 }
                 upsert("resume", "Continue Watching", r, 0)
                 upsert("next", "Next Up", n, if (updated.firstOrNull()?.key == "resume") 1 else 0)
+                // The other rows: fresh watched ticks and progress, and the current favourites
+                runCatching {
+                    val others = updated.filter { it.key != "resume" && it.key != "next" && it.key != "fav" }
+                    val fresh = api.itemsByIds(others.flatMap { row -> row.items.map { it.id } }.take(300)).associateBy { it.id }
+                    for (i in updated.indices) {
+                        val row = updated[i]
+                        if (row.key == "resume" || row.key == "next" || row.key == "fav") continue
+                        updated[i] = row.copy(items = row.items.map { fresh[it.id] ?: it })
+                    }
+                }
+                runCatching { api.favorites() }.onSuccess { favs ->
+                    val i = updated.indexOfFirst { it.key == "fav" }
+                    when {
+                        favs.isEmpty() -> if (i >= 0) updated.removeAt(i)
+                        i >= 0 -> updated[i] = updated[i].copy(items = favs)
+                        else -> updated.add(HomeRow("fav", "My Favorites", favs, landscape = false, playOnClick = false))
+                    }
+                }
                 rows = updated
             }
             loaded = true

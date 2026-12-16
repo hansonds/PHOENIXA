@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,6 +99,8 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
     var selectedSeason by remember { mutableStateOf<Item?>(null) }
     var episodes by remember { mutableStateOf<List<Item>>(emptyList()) }
+    // Goes up on every reload, so the episode list is fetched again too (fresh ticks and progress)
+    var refreshTick by remember { mutableIntStateOf(0) }
     var similar by remember { mutableStateOf<List<Item>>(emptyList()) }
     var children by remember { mutableStateOf<List<Item>>(emptyList()) }
     var extras by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -139,6 +142,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 }
             }
             if (it.isCollection) children = runCatching { api.children(it.id) }.getOrDefault(emptyList())
+            refreshTick++
             similar = if (it.isCollection) emptyList() else simD.await()
             extras = extD.await()
         } catch (e: Exception) {
@@ -154,9 +158,11 @@ fun DetailScreen(nav: Navigator, itemId: String) {
         val job = if (item != null) scope.launch { load(); delay(2500); load() } else null
         onPauseOrDispose { job?.cancel() }
     }
-    LaunchedEffect(selectedSeason?.id) {
+    LaunchedEffect(selectedSeason?.id, refreshTick) {
         val s = selectedSeason ?: return@LaunchedEffect
-        episodes = runCatching { api.episodes(item!!.id, s.id) }.getOrDefault(emptyList())
+        val seriesId = item?.id ?: return@LaunchedEffect
+        // Keeps the current list on screen if the reload fails (no flicker, no empty row)
+        runCatching { api.episodes(seriesId, s.id) }.onSuccess { episodes = it }
     }
     LaunchedEffect(item != null, similar.size, children.size, extras.size) {
         val cur = item ?: return@LaunchedEffect
@@ -256,6 +262,11 @@ fun DetailScreen(nav: Navigator, itemId: String) {
 
                             Spacer(Modifier.height(24.dp))
                             ActionRow(it, nextUp, playRequester,
+                                // Watched pressed: show it on the episodes at once, then reload everything from the server
+                                onPlayedSet = { v ->
+                                    if (it.isSeries) episodes = episodes.map { e -> e.copy(played = v, playbackPositionTicks = 0, playedPercentage = null) }
+                                },
+                                onReload = { scope.launch { load() } },
                                 seasonEpisodes = episodes, seasonName = selectedSeason?.name,
                                 // No trailer on the server but one on the web (YouTube): open it there
                                 onTrailer = if (extras.none { e -> e.extraType == "Trailer" } && it.remoteTrailers.isNotEmpty()) ({
@@ -544,6 +555,8 @@ private fun ActionRow(
     onTrailer: (() -> Unit)? = null,
     seasonEpisodes: List<Item> = emptyList(),
     seasonName: String? = null,
+    onPlayedSet: (Boolean) -> Unit = {},
+    onReload: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val tv = org.phoenicx.nova.NovaApp.instance.isTv
@@ -585,7 +598,8 @@ private fun ActionRow(
         NovaButton(if (tv) "Watched" else "", if (item.played) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle, compact = tv) {
             val v = !item.played
             onChanged(item.copy(played = v, playbackPositionTicks = if (v) 0 else item.playbackPositionTicks, playedPercentage = null))
-            scope.launch { runCatching { api.setPlayed(item.id, v) } }
+            onPlayedSet(v)
+            scope.launch { runCatching { api.setPlayed(item.id, v) }; onReload() }
         }
         NovaButton(if (tv) "Favourite" else "", if (item.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, compact = tv) {
             val v = !item.isFavorite

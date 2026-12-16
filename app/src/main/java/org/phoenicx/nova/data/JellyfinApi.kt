@@ -306,6 +306,11 @@ class JellyfinApi(private val prefs: Prefs) {
         "/Users/$userId/Items?Filters=IsFavorite&IncludeItemTypes=$types&Recursive=true&SortBy=SortName&Limit=$limit&Fields=$fields$imgParams"
     )
 
+    /** Fresh copies of these titles (watched tick, progress, favourite), for updating lists in place */
+    suspend fun itemsByIds(ids: List<String>): List<Item> = ids.distinct().chunked(60).flatMap { part ->
+        getItems("/Users/$userId/Items?Ids=${part.joinToString(",")}&Fields=$fields$imgParams")
+    }
+
     suspend fun item(id: String): Item = Item.parse(
         getObj("/Users/$userId/Items/$id?Fields=$fields,People,Taglines,Studios,MediaSources")
     )

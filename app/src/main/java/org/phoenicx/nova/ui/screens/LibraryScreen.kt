@@ -50,6 +50,7 @@ import org.phoenicx.nova.ui.theme.Nova
 import org.phoenicx.nova.ui.theme.NovaType
 import org.phoenicx.nova.ui.theme.UiScale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class SortOpt(val label: String, val by: String, val order: String)
 
@@ -75,6 +76,7 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val grid = rememberLazyGridState()
+    val scope2 = androidx.compose.runtime.rememberCoroutineScope()
 
     suspend fun loadMore(reset: Boolean) {
         if (loading) return
@@ -110,6 +112,18 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
             runCatching { restoreRequester.requestFocus() }
             restoreIndex = -1
         }
+    }
+    // Coming back to this page (from the player or another app): fresh watched ticks and progress, same place
+    var resumedOnce by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(lib.id) {
+        val job = if (resumedOnce && items.isNotEmpty()) scope2.launch {
+            runCatching { api.itemsByIds(items.map { it.id }.take(400)) }.onSuccess { list ->
+                val fresh = list.associateBy { it.id }
+                items = items.map { fresh[it.id] ?: it }
+            }
+        } else null
+        resumedOnce = true
+        onPauseOrDispose { job?.cancel() }
     }
     LaunchedEffect(grid) {
         snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
