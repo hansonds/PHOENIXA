@@ -1,6 +1,9 @@
 package org.phoenicx.nova.player
 
+import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaCodecList
+import android.os.Build
+import android.view.Display
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,6 +17,43 @@ object DeviceProfile {
     } catch (e: Exception) {
         false
     }
+
+    /** True when a decoder for [mime] can play one of [profiles] (e.g. 10-bit HEVC for HDR). */
+    private fun hasProfile(mime: String, vararg profiles: Int): Boolean = try {
+        MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals(mime, true) } &&
+                runCatching { info.getCapabilitiesForType(mime).profileLevels.any { it.profile in profiles } }.getOrDefault(false)
+        }
+    } catch (e: Exception) {
+        false
+    }
+
+    /** HDR formats the screen (TV, or the phone's own display) says it can show. */
+    private fun screenHdr(): Set<Int> = try {
+        val dm = org.phoenicx.nova.NovaApp.instance
+            .getSystemService(android.hardware.display.DisplayManager::class.java)
+        val d = dm.getDisplay(Display.DEFAULT_DISPLAY)
+        val out = mutableSetOf<Int>()
+        @Suppress("DEPRECATION")
+        d?.hdrCapabilities?.supportedHdrTypes?.let { out += it.toList() }
+        if (Build.VERSION.SDK_INT >= 34) d?.mode?.supportedHdrTypes?.let { out += it.toList() }
+        out
+    } catch (e: Exception) {
+        emptySet()
+    }
+
+    /** What this device can do with HDR, worked out once (shown nowhere, used for the server profile). */
+    data class Hdr(val hevc10: Boolean, val dvDecoder: Boolean, val screen: Set<Int>) {
+        val screenHdr10 get() = Display.HdrCapabilities.HDR_TYPE_HDR10 in screen
+        val screenDv get() = Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in screen
+    }
+
+    fun hdr(): Hdr = Hdr(
+        hevc10 = hasProfile("video/hevc", CodecProfileLevel.HEVCProfileMain10, CodecProfileLevel.HEVCProfileMain10HDR10,
+            CodecProfileLevel.HEVCProfileMain10HDR10Plus),
+        dvDecoder = hasDecoder("video/dolby-vision"),
+        screen = screenHdr(),
+    )
 
     @Volatile private var cached: JSONObject? = null
     @Volatile private var cachedProgressive: JSONObject? = null
@@ -78,6 +118,33 @@ object DeviceProfile {
             subs.put(JSONObject().put("Format", it).put("Method", "External"))
         }
 
+        // HDR: tell the server which kinds of HDR this device plays as they are, so HDR10 / HDR10+ /
+        // HLG / Dolby Vision files go straight to the player (the TV switches into HDR by itself) and
+        // only the kinds it can't show are converted by the server.
+        val h = hdr()
+        val hevcRanges = buildList {
+            add("SDR")
+            if (h.hevc10) {
+                addAll(listOf("HDR10", "HDR10Plus", "HLG"))
+                // Dolby Vision with an HDR10 / HLG / SDR base: phones and TVs without Dolby Vision
+                // simply play the base picture
+                addAll(listOf("DOVIWithHDR10", "DOVIWithHDR10Plus", "DOVIWithHLG", "DOVIWithSDR", "DOVIWithEL", "DOVIWithELHDR10Plus"))
+            }
+            // Dolby Vision only (profile 5) shows wrong colours (green / purple) without a Dolby Vision decoder
+            if (h.dvDecoder) add("DOVI")
+        }.joinToString("|")
+        val tenBitRanges = "SDR|HDR10|HDR10Plus|HLG"
+        val codecProfiles = JSONArray()
+            .put(JSONObject().put("Type", "Video").put("Codec", "hevc,h265").put("Conditions", JSONArray().apply {
+                put(JSONObject().put("Condition", "EqualsAny").put("Property", "VideoRangeType")
+                    .put("Value", hevcRanges).put("IsRequired", false))
+                if (!h.hevc10) put(JSONObject().put("Condition", "LessThanEqual").put("Property", "VideoBitDepth")
+                    .put("Value", "8").put("IsRequired", false))
+            }))
+            .put(JSONObject().put("Type", "Video").put("Codec", "av1,vp9").put("Conditions", JSONArray()
+                .put(JSONObject().put("Condition", "EqualsAny").put("Property", "VideoRangeType")
+                    .put("Value", tenBitRanges).put("IsRequired", false))))
+
         return JSONObject()
             .put("Name", "PHOENIXA")
             .put("MaxStreamingBitrate", 200_000_000)
@@ -87,6 +154,6 @@ object DeviceProfile {
             .put("TranscodingProfiles", transcoding)
             .put("SubtitleProfiles", subs)
             .put("ContainerProfiles", JSONArray())
-            .put("CodecProfiles", JSONArray())
+            .put("CodecProfiles", codecProfiles)
     }
 }

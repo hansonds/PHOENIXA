@@ -201,15 +201,8 @@ fun DetailScreen(nav: Navigator, itemId: String) {
         return
     }
 
-    // The page's own colours, from its picture: a deep tint under the text and a bright accent for Play
-    val pageColors = org.phoenicx.nova.ui.components.rememberPageColors(api.backdrop(it) ?: api.poster(it, 360))
-    val tint by androidx.compose.animation.animateColorAsState(pageColors?.tint ?: Color.Transparent, androidx.compose.animation.core.tween(600), label = "tint")
-    org.phoenicx.nova.ui.components.ProvidePageAccent(itemId, pageColors?.accent)
-
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val headerH = maxHeight - 96.dp
-        // Deep tint of the poster's colour over the whole page, strongest below the picture
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to tint.copy(alpha = tint.alpha * 0.55f), 0.5f to tint.copy(alpha = tint.alpha * 0.85f), 1f to tint.copy(alpha = tint.alpha * 0.6f))))
         BackdropLayer(
             api.backdrop(it) ?: api.landscape(it, 1280), kenBurns = true, dim = 0f,
             // Phone: the picture scrolls up together with the text (and the dark shade under it),

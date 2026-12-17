@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -61,8 +62,15 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
 
     // A floating bar of frosted glass: the page shows through it, blurred (Android 12+; older phones get a tinted bar)
     val shape = RoundedCornerShape(26.dp)
+    // The strip around and below the bar swallows taps, so a thumb that just misses a button
+    // never opens the poster behind it
+    Box(
+        modifier.fillMaxWidth().pointerInput(Unit) {
+            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+        }
+    ) {
     Row(
-        modifier
+        Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
             .fillMaxWidth()
@@ -92,6 +100,7 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
             Tab("Add", Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, inAdd) { if (current != Screen.Torvia) nav.tab(Screen.Torvia) }
         }
         ProfileTab(current == Screen.Settings || current == Screen.Profiles) { if (current != Screen.Settings) nav.tab(Screen.Settings) }
+    }
     }
 }
 

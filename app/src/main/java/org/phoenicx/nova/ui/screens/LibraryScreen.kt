@@ -62,6 +62,12 @@ private val sorts = listOf(
     SortOpt("Random", "Random", "Ascending"),
 )
 
+/** The last posters shown for each library, kept while the app runs */
+private object LibCache {
+    class Entry(val sortIdx: Int, val items: List<Item>, val total: Int, val first: Int, val offset: Int)
+    val map = mutableMapOf<String, Entry>()
+}
+
 @Composable
 fun LibraryScreen(nav: Navigator, lib: Library) {
     val fromNav = remember { nav.focusNavOnEnter }
@@ -71,11 +77,21 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
     // Back: the poster you opened. Opened from the Library page: the first poster. From the top bar: stay up there.
     val restoreTarget = remember { saved?.second ?: if (fromNav) -1 else 0 }
     var restoreIndex by remember { mutableIntStateOf(restoreTarget) }
-    var items by remember { mutableStateOf<List<Item>>(emptyList()) }
-    var total by remember { mutableIntStateOf(-1) }
+    // Back from a title: the same posters, at once and in the same place (no reload), so the
+    // title page can shrink back into its poster
+    val cached = remember { if (saved != null) LibCache.map[lib.id]?.takeIf { it.sortIdx == saved.first } else null }
+    val useCache = remember { booleanArrayOf(cached != null) }
+    var items by remember { mutableStateOf(cached?.items ?: emptyList()) }
+    var total by remember { mutableIntStateOf(cached?.total ?: -1) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val grid = rememberLazyGridState()
+    val grid = rememberLazyGridState(cached?.first ?: 0, cached?.offset ?: 0)
+    androidx.compose.runtime.DisposableEffect(lib.id) {
+        onDispose {
+            if (items.isNotEmpty()) LibCache.map[lib.id] =
+                LibCache.Entry(sortIdx, items, total, grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
+        }
+    }
     val scope2 = androidx.compose.runtime.rememberCoroutineScope()
 
     suspend fun loadMore(reset: Boolean) {
@@ -96,6 +112,20 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
     }
 
     LaunchedEffect(lib.id, sortIdx) {
+        if (useCache[0]) {
+            useCache[0] = false
+            if (restoreIndex >= 0) {
+                delay(80)
+                runCatching { restoreRequester.requestFocus() }
+                restoreIndex = -1
+            }
+            // Fresh watched ticks and progress, quietly
+            runCatching { api.itemsByIds(items.map { it.id }.take(400)) }.onSuccess { list ->
+                val fresh = list.associateBy { it.id }
+                items = items.map { fresh[it.id] ?: it }
+            }
+            return@LaunchedEffect
+        }
         items = emptyList(); total = -1
         loadMore(reset = true)
         val target = restoreIndex

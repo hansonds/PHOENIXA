@@ -6,6 +6,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import org.phoenicx.nova.ui.theme.Lay
  * place when you go back. Only the tapped title takes part (the same title can be in several rows).
  */
 object SharedPoster {
+    /** "itemId#slot": the title, and which card on the page was tapped */
     var key by mutableStateOf<String?>(null)
 }
 
@@ -25,12 +27,22 @@ object SharedPoster {
 val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalAnimScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
+/** A card's place on its page: the same on the way back, so the page shrinks into the very card tapped */
+@Composable
+fun posterSlot(id: String): String = "$id#${currentCompositeKeyHash}"
+
+/**
+ * [slot] = the card's [posterSlot]; null for the title page's picture (it matches whichever card of
+ * that title was tapped). The same title can be on a page more than once (Continue watching and
+ * Latest): only the tapped card takes part, or the animation has two places to go and does nothing.
+ */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.sharedPoster(id: String): Modifier {
+fun Modifier.sharedPoster(id: String, slot: String? = null): Modifier {
     val shared = LocalSharedScope.current ?: return this
     val anim = LocalAnimScope.current ?: return this
-    if (!Lay.phone || SharedPoster.key != id) return this
+    val key = SharedPoster.key ?: return this
+    if (!Lay.phone || (if (slot != null) key != slot else !key.startsWith("$id#"))) return this
     return with(shared) {
         this@sharedPoster.sharedBounds(
             rememberSharedContentState("poster-$id"),

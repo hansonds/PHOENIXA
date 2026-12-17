@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -83,18 +82,12 @@ fun NovaButton(
         focusRequester = focusRequester,
         onFocused = onFocused,
     ) { focused ->
-        val accent = if (primary) PageAccent.accent else null
         val bg: Brush = when {
             focused -> Brush.horizontalGradient(listOf(Nova.Focus, Nova.Focus))
-            accent != null -> Brush.horizontalGradient(listOf(accent, accent))
             primary -> Brush.horizontalGradient(listOf(Color(0x40FFFFFF), Color(0x26FFFFFF)))
             else -> Brush.horizontalGradient(listOf(Color(0x24FFFFFF), Color(0x14FFFFFF)))
         }
-        val fg = when {
-            focused -> Nova.OnFocus
-            accent != null -> if (accent.luminance() > 0.45f) Color(0xFF14100E) else Color.White
-            else -> Nova.Text
-        }
+        val fg = if (focused) Nova.OnFocus else Nova.Text
         Row(
             Modifier
                 .fillMaxHeight()
@@ -162,24 +155,12 @@ fun QualityChips(item: Item, modifier: Modifier = Modifier) {
     val quality = item.qualityBadges
     val langs = item.audioLanguages
     if (quality.isEmpty() && langs.isEmpty()) return
-    val accent = PageAccent.accent ?: Nova.Cyan
     androidx.compose.foundation.layout.FlowRow(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        quality.forEachIndexed { i, q ->
-            val first = i == 0 && (q == "4K" || q == "HD")
-            Box(
-                Modifier.clip(RoundedCornerShape(8.dp))
-                    .background(if (first) accent else Color(0x1FFFFFFF))
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-            ) {
-                Text(q, style = NovaType.Label.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
-                    color = if (first) (if (accent.luminance() > 0.45f) Color(0xFF14100E) else Color.White) else Nova.Text,
-                    maxLines = 1, softWrap = false)
-            }
-        }
+        quality.forEach { GlassChip(it, accent = Nova.Cyan) }
         langs.take(6).forEach { l ->
             Box(
                 Modifier.clip(RoundedCornerShape(8.dp))
@@ -347,10 +328,11 @@ fun PosterCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null,
 ) {
+    val slot = posterSlot(item.id)
     Column(modifier.width(width.dp)) {
         FocusSurface(
-            onClick = { SharedPoster.key = item.id; onClick() },
-            modifier = Modifier.size(width.dp, (width * 1.5f).dp).sharedPoster(item.id),
+            onClick = { SharedPoster.key = slot; onClick() },
+            modifier = Modifier.size(width.dp, (width * 1.5f).dp).sharedPoster(item.id, slot),
             focusRequester = focusRequester,
             onFocused = onFocused,
         ) { focused ->
@@ -398,9 +380,10 @@ fun LandscapeCard(
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null,
 ) {
+    val slot = posterSlot(item.id)
     FocusSurface(
-        onClick = { SharedPoster.key = item.id; onClick() },
-        modifier = modifier.size(width.dp, (width * 9f / 16f).dp).sharedPoster(item.id),
+        onClick = { SharedPoster.key = slot; onClick() },
+        modifier = modifier.size(width.dp, (width * 9f / 16f).dp).sharedPoster(item.id, slot),
         focusRequester = focusRequester,
         onFocused = onFocused,
     ) { focused ->
