@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +61,7 @@ import org.phoenicx.nova.ui.theme.NovaType
 
 val api: org.phoenicx.nova.data.JellyfinApi get() = NovaApp.instance.api
 
+
 @Composable
 fun NovaButton(
     text: String,
@@ -81,12 +83,18 @@ fun NovaButton(
         focusRequester = focusRequester,
         onFocused = onFocused,
     ) { focused ->
+        val accent = if (primary) PageAccent.accent else null
         val bg: Brush = when {
             focused -> Brush.horizontalGradient(listOf(Nova.Focus, Nova.Focus))
+            accent != null -> Brush.horizontalGradient(listOf(accent, accent))
             primary -> Brush.horizontalGradient(listOf(Color(0x40FFFFFF), Color(0x26FFFFFF)))
             else -> Brush.horizontalGradient(listOf(Color(0x24FFFFFF), Color(0x14FFFFFF)))
         }
-        val fg = if (focused) Nova.OnFocus else Nova.Text
+        val fg = when {
+            focused -> Nova.OnFocus
+            accent != null -> if (accent.luminance() > 0.45f) Color(0xFF14100E) else Color.White
+            else -> Nova.Text
+        }
         Row(
             Modifier
                 .fillMaxHeight()
@@ -118,7 +126,7 @@ fun GlassChip(text: String, modifier: Modifier = Modifier, accent: Color? = null
 
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun MetaRow(item: Item, modifier: Modifier = Modifier, showEpisode: Boolean = true) {
+fun MetaRow(item: Item, modifier: Modifier = Modifier, showEpisode: Boolean = true, showQuality: Boolean = true) {
     // Phones: tags that don't fit move to a second line instead of being squeezed
     androidx.compose.foundation.layout.FlowRow(
         modifier,
@@ -143,7 +151,42 @@ fun MetaRow(item: Item, modifier: Modifier = Modifier, showEpisode: Boolean = tr
             item.runtimeMinutes > 0 -> Text(formatRuntime(item.runtimeMinutes), modifier = Modifier.align(Alignment.CenterVertically), style = NovaType.Label, color = Nova.TextDim)
         }
         item.officialRating?.let { GlassChip(it, Modifier.align(Alignment.CenterVertically)) }
-        item.qualityBadges.forEach { GlassChip(it, Modifier.align(Alignment.CenterVertically), accent = Nova.Cyan) }
+        if (showQuality) item.qualityBadges.forEach { GlassChip(it, Modifier.align(Alignment.CenterVertically), accent = Nova.Cyan) }
+    }
+}
+
+/** Title page: picture and sound quality, then the spoken languages (4K · HDR10 · Atmos · 5.1 · Malayalam · Tamil) */
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+fun QualityChips(item: Item, modifier: Modifier = Modifier) {
+    val quality = item.qualityBadges
+    val langs = item.audioLanguages
+    if (quality.isEmpty() && langs.isEmpty()) return
+    val accent = PageAccent.accent ?: Nova.Cyan
+    androidx.compose.foundation.layout.FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        quality.forEachIndexed { i, q ->
+            val first = i == 0 && (q == "4K" || q == "HD")
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(if (first) accent else Color(0x1FFFFFFF))
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Text(q, style = NovaType.Label.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
+                    color = if (first) (if (accent.luminance() > 0.45f) Color(0xFF14100E) else Color.White) else Nova.Text,
+                    maxLines = 1, softWrap = false)
+            }
+        }
+        langs.take(6).forEach { l ->
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) { Text(l, style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.Text, maxLines = 1, softWrap = false) }
+        }
     }
 }
 
@@ -306,8 +349,8 @@ fun PosterCard(
 ) {
     Column(modifier.width(width.dp)) {
         FocusSurface(
-            onClick = onClick,
-            modifier = Modifier.size(width.dp, (width * 1.5f).dp),
+            onClick = { SharedPoster.key = item.id; onClick() },
+            modifier = Modifier.size(width.dp, (width * 1.5f).dp).sharedPoster(item.id),
             focusRequester = focusRequester,
             onFocused = onFocused,
         ) { focused ->
@@ -356,8 +399,8 @@ fun LandscapeCard(
     onFocused: (() -> Unit)? = null,
 ) {
     FocusSurface(
-        onClick = onClick,
-        modifier = modifier.size(width.dp, (width * 9f / 16f).dp),
+        onClick = { SharedPoster.key = item.id; onClick() },
+        modifier = modifier.size(width.dp, (width * 9f / 16f).dp).sharedPoster(item.id),
         focusRequester = focusRequester,
         onFocused = onFocused,
     ) { focused ->

@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.components
 
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,18 +53,30 @@ import org.phoenicx.nova.ui.theme.NovaType
 
 /** Phones (portrait): Home · Library · Search · Add · Profile at the bottom, easy to reach with a thumb */
 @Composable
-fun BottomNav(nav: Navigator) {
+fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modifier: Modifier = Modifier) {
     val current = nav.current
     val torvia = nav.torvia.value
     val inLibrary = current == Screen.Libraries || current is Screen.Lib || current == Screen.Favorites
     val inAdd = current == Screen.Torvia || current is Screen.TorviaTitle
 
+    // A floating bar of frosted glass: the page shows through it, blurred (Android 12+; older phones get a tinted bar)
+    val shape = RoundedCornerShape(26.dp)
     Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Nova.BgDeep.copy(alpha = 0.97f))
+        modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .height(64.dp)
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            .fillMaxWidth()
+            .height(66.dp)
+            .clip(shape)
+            .then(
+                if (haze != null) Modifier.hazeEffect(haze, style = dev.chrisbanes.haze.HazeStyle(
+                    backgroundColor = Nova.BgDeep,
+                    tint = dev.chrisbanes.haze.HazeTint(Nova.BgDeep.copy(alpha = 0.55f)),
+                    blurRadius = 24.dp,
+                    noiseFactor = 0f,
+                )) else Modifier.background(Nova.BgDeep.copy(alpha = 0.97f))
+            )
+            .border(1.dp, Color(0x1FFFFFFF), shape)
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,

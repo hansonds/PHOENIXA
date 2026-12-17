@@ -181,7 +181,7 @@ private fun TorviaSearchTab(nav: Navigator) {
         else -> LazyVerticalGrid(
             state = grid,
             columns = GridCells.Adaptive(UiScale.posterWidth.dp),
-            contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 24.dp, bottom = 60.dp),
+            contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 24.dp, bottom = Lay.listBottom(60.dp)),
             horizontalArrangement = Arrangement.spacedBy(if (Lay.phone) 12.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
             modifier = Modifier.fillMaxSize().wrapRowFocus(),
@@ -302,7 +302,7 @@ private fun TorviaAddLinkTab(nav: Navigator, openMyAdds: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = Lay.side, end = Lay.side, bottom = 60.dp)
+            .padding(start = Lay.side, end = Lay.side, bottom = Lay.listBottom(60.dp))
             .widthIn(max = 760.dp),
     ) {
         Text("Add your own magnet link or .torrent file to TorBox.", style = NovaType.Body, color = Nova.TextDim)
@@ -550,7 +550,7 @@ private fun TorviaAddsTab(nav: Navigator) {
                 d == null -> NovaLoader()
                 d.items.isEmpty() -> CenterMessage("Nothing added yet", "Titles you add from Search appear here")
                 else -> LazyColumn(
-                    contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 6.dp, bottom = 60.dp),
+                    contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 6.dp, bottom = Lay.listBottom(60.dp)),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -744,7 +744,7 @@ fun TorviaTitleScreen(nav: Navigator, type: String, tmdbId: Int, name: String) {
     TopNav(nav, Screen.Torvia)
     Box(Modifier.fillMaxSize()) {
         val d = details
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 60.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = Lay.listBottom(60.dp))) {
             if (d == null) {
                 item { if (error != null) CenterMessage("Couldn't open $name", error) else NovaLoader() }
                 return@LazyColumn

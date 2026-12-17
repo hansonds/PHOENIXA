@@ -1,5 +1,7 @@
 package org.phoenicx.nova.ui.theme
 
+import androidx.compose.ui.unit.dp
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +41,10 @@ object Lay {
     fun update(config: android.content.res.Configuration) {
         phone = !NovaApp.instance.isTv && config.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
     }
+
+    /** Space to leave at the end of a list: phones keep it clear of the floating glass menu bar */
+    fun listBottom(tv: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+        if (phone) androidx.compose.ui.unit.max(tv, 124.dp) else tv
 
     /** Space between the screen edge and the content */
     val side: androidx.compose.ui.unit.Dp get() = when {

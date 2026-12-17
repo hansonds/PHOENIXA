@@ -16,8 +16,8 @@ android {
         applicationId = "org.phoenicx.nova"
         minSdk = 24
         targetSdk = 36
-        versionCode = 118
-        versionName = "2.2.8"
+        versionCode = 119
+        versionName = "2.3.0"
         // One app for TV and phone: "leanback" (TV) is not required, so phones and tablets can install it too.
         manifestPlaceholders["leanbackRequired"] = "false"
     }
@@ -86,6 +86,9 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // New look: colours taken from each poster, and frosted-glass bars
+    implementation("androidx.palette:palette-ktx:1.0.0")
+    implementation("dev.chrisbanes.haze:haze:1.2.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     val media3 = "1.9.0"

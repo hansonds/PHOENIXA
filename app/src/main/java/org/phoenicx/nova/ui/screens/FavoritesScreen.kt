@@ -72,7 +72,7 @@ fun FavoritesScreen(nav: Navigator) {
             else -> LazyVerticalGrid(
                 state = grid,
                 columns = GridCells.Adaptive(UiScale.posterWidth.dp),
-                contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 18.dp, bottom = 60.dp),
+                contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 18.dp, bottom = Lay.listBottom(60.dp)),
                 horizontalArrangement = Arrangement.spacedBy(if (Lay.phone) 12.dp else 20.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
                 modifier = Modifier.fillMaxSize().wrapRowFocus(),

@@ -188,6 +188,15 @@ data class Item(
             else -> 0f
         }
 
+    /** Spoken languages of this title, by name (Malayalam, Tamil…) */
+    val audioLanguages: List<String>
+        get() = streams.filter { it.type == "Audio" }.mapNotNull { s ->
+            val code = s.language?.trim()?.takeIf { it.isNotEmpty() && !it.equals("und", true) } ?: return@mapNotNull null
+            runCatching { java.util.Locale(code).getDisplayLanguage(java.util.Locale.ENGLISH) }.getOrNull()
+                ?.takeIf { it.isNotBlank() && !it.equals(code, true) }
+                ?.replaceFirstChar { it.uppercase() } ?: code.uppercase()
+        }.distinct()
+
     val qualityBadges: List<String>
         get() {
             val v = streams.firstOrNull { it.type == "Video" } ?: return emptyList()

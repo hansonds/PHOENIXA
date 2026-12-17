@@ -26,7 +26,7 @@ import org.phoenicx.nova.ui.theme.Nova
 
 /** Full-bleed cinematic backdrop with slow Ken Burns drift and layered scrims. */
 @Composable
-fun BackdropLayer(url: String?, kenBurns: Boolean, dim: Float, modifier: Modifier = Modifier) {
+fun BackdropLayer(url: String?, kenBurns: Boolean, dim: Float, modifier: Modifier = Modifier, pictureModifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "kb")
     val drift by t.animateFloat(
         1.0f, 1.09f,
@@ -39,7 +39,7 @@ fun BackdropLayer(url: String?, kenBurns: Boolean, dim: Float, modifier: Modifie
         // Portrait phone: the wide artwork sits at the top and fades into the page
         Box(modifier.fillMaxSize()) {
             Box(
-                Modifier.fillMaxWidth().fillMaxHeight(0.5f)
+                pictureModifier.fillMaxWidth().fillMaxHeight(0.5f)
                     // Fade the picture to see-through at the bottom, so it melts into the page behind it
                     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                     .drawWithContent {

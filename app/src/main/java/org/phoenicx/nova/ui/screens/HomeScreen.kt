@@ -307,7 +307,7 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                                 true
                             } else false
                         },
-                    contentPadding = PaddingValues(bottom = 120.dp),
+                    contentPadding = PaddingValues(bottom = Lay.listBottom(120.dp)),
                 ) {
                     item(key = "hero") {
                         if (heroItem != null) {

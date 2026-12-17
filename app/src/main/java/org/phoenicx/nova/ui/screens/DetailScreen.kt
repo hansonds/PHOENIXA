@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.screens
 
+import org.phoenicx.nova.ui.components.sharedPoster
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.foundation.background
@@ -200,8 +201,15 @@ fun DetailScreen(nav: Navigator, itemId: String) {
         return
     }
 
+    // The page's own colours, from its picture: a deep tint under the text and a bright accent for Play
+    val pageColors = org.phoenicx.nova.ui.components.rememberPageColors(api.backdrop(it) ?: api.poster(it, 360))
+    val tint by androidx.compose.animation.animateColorAsState(pageColors?.tint ?: Color.Transparent, androidx.compose.animation.core.tween(600), label = "tint")
+    org.phoenicx.nova.ui.components.ProvidePageAccent(itemId, pageColors?.accent)
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val headerH = maxHeight - 96.dp
+        // Deep tint of the poster's colour over the whole page, strongest below the picture
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to tint.copy(alpha = tint.alpha * 0.55f), 0.5f to tint.copy(alpha = tint.alpha * 0.85f), 1f to tint.copy(alpha = tint.alpha * 0.6f))))
         BackdropLayer(
             api.backdrop(it) ?: api.landscape(it, 1280), kenBurns = true, dim = 0f,
             // Phone: the picture scrolls up together with the text (and the dark shade under it),
@@ -209,11 +217,13 @@ fun DetailScreen(nav: Navigator, itemId: String) {
             modifier = if (Lay.phone) Modifier.graphicsLayer {
                 translationY = if (listState.firstVisibleItemIndex == 0) -listState.firstVisibleItemScrollOffset.toFloat() else -size.height
             } else Modifier,
+            // The tapped poster grows into this picture
+            pictureModifier = Modifier.sharedPoster(itemId),
         )
 
         val density = LocalDensity.current
         EdgeScroll(70.dp, 40.dp) {
-            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 80.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = Lay.listBottom(80.dp))) {
                 item("header") {
                     // TV: the header fills the screen above the rows. Phone: it starts below the artwork and grows with its content.
                     // (TV: at least the screen height, but it grows if the text is long, so nothing at the bottom gets squashed)
@@ -233,7 +243,9 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                 Text(listOfNotNull(it.episodeLabel, it.name).joinToString("  ·  "), style = NovaType.Section, color = Nova.Text)
                             }
                             Spacer(Modifier.height(16.dp))
-                            MetaRow(it, showEpisode = false)
+                            MetaRow(it, showEpisode = false, showQuality = false)
+                            Spacer(Modifier.height(10.dp))
+                            org.phoenicx.nova.ui.components.QualityChips(it)
                             if (it.genres.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
                                 Row(Modifier.phoneScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { it.genres.take(5).forEach { g -> GlassChip(g) } }

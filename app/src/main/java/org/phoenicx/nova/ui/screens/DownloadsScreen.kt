@@ -72,7 +72,7 @@ fun DownloadsScreen(nav: Navigator) {
             "${list.count { it.done && !Downloads.removedByAndroid(it) }} ready · ${formatSize(Downloads.usedBytes())} used · ${formatSize(Downloads.freeBytes())} free on this device",
         ) {}
         LazyColumn(
-            contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 8.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 8.dp, bottom = Lay.listBottom(120.dp)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

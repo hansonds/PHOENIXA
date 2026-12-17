@@ -159,7 +159,7 @@ private fun Note(text: String?, ok: Boolean = true) {
     Text(text, style = NovaType.Body, color = if (ok) Nova.Cyan else Nova.Rose, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
 }
 
-private fun listPadding() = PaddingValues(start = Lay.side, end = Lay.side, top = 6.dp, bottom = 80.dp)
+private fun listPadding() = PaddingValues(start = Lay.side, end = Lay.side, top = 6.dp, bottom = Lay.listBottom(80.dp))
 
 private fun deviceIcon(app: String, device: String): ImageVector {
     val t = (app + " " + device).lowercase()
@@ -458,7 +458,7 @@ private fun ServerTab() {
             }
             if (busy) Box(Modifier.size(56.dp)) { NovaLoader() }
             Note(notice?.first, notice?.second ?: true)
-            Spacer(Modifier.height(60.dp))
+            Spacer(Modifier.height(Lay.listBottom(60.dp)))
         }
 
         when (confirm) {
@@ -559,7 +559,7 @@ private fun TorviaTab(t: TorviaAdminInfo, reload: () -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(60.dp))
+            Spacer(Modifier.height(Lay.listBottom(60.dp)))
         }
 
         if (confirmRestart) ConfirmDialog(

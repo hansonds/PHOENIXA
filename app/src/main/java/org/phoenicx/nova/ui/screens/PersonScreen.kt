@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.screens
 
+import org.phoenicx.nova.ui.theme.Lay
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -187,7 +188,7 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
     if (org.phoenicx.nova.ui.theme.Lay.phone) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(UiScale.posterWidth.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 60.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = Lay.listBottom(60.dp)),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
             modifier = Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout),
@@ -226,7 +227,7 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(UiScale.posterWidth.dp),
-                    contentPadding = PaddingValues(start = 4.dp, end = 56.dp, top = 16.dp, bottom = 60.dp),
+                    contentPadding = PaddingValues(start = 4.dp, end = 56.dp, top = 16.dp, bottom = Lay.listBottom(60.dp)),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                     modifier = Modifier.fillMaxSize(),

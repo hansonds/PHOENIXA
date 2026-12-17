@@ -126,7 +126,15 @@ object Nova {
 }
 
 object NovaType {
-    private val family = FontFamily.SansSerif
+    /** Outfit: a clean, cinematic font (other alphabets such as Malayalam fall back to the phone's own) */
+    val family = FontFamily(
+        androidx.compose.ui.text.font.Font(org.phoenicx.nova.R.font.outfit_regular, FontWeight.Normal),
+        androidx.compose.ui.text.font.Font(org.phoenicx.nova.R.font.outfit_medium, FontWeight.Medium),
+        androidx.compose.ui.text.font.Font(org.phoenicx.nova.R.font.outfit_semibold, FontWeight.SemiBold),
+        androidx.compose.ui.text.font.Font(org.phoenicx.nova.R.font.outfit_bold, FontWeight.Bold),
+        androidx.compose.ui.text.font.Font(org.phoenicx.nova.R.font.outfit_extrabold, FontWeight.ExtraBold),
+        androidx.compose.ui.text.font.Font(org.phoenicx.nova.R.font.outfit_extrabold, FontWeight.Black),
+    )
     val Display = TextStyle(fontFamily = family, fontWeight = FontWeight.Black, fontSize = 52.sp, letterSpacing = (-1).sp, lineHeight = 56.sp)
     val Title = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 30.sp, letterSpacing = (-0.5).sp)
     val Section = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = 0.2.sp)

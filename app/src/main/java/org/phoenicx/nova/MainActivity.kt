@@ -1,5 +1,6 @@
 package org.phoenicx.nova
 
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -231,16 +232,23 @@ fun NovaRoot() {
     // (Android TV's default keeps the highlight pinned a third of the way down, so the whole screen
     // jumped on every move.) Home and movie pages set their own margins on top of this.
     org.phoenicx.nova.ui.components.EdgeScroll(48.dp, 48.dp) {
+    // Phones: the menu bar floats over the page as frosted glass (the page shows through, blurred)
+    val haze = remember { dev.chrisbanes.haze.HazeState() }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+    @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+    androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(org.phoenicx.nova.ui.components.LocalSharedScope provides this) {
     AnimatedContent(
         targetState = nav.current,
         transitionSpec = {
-            fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+            // Phones: a little longer, so a tapped poster can grow smoothly into its page
+            if (org.phoenicx.nova.ui.theme.Lay.phone) fadeIn(tween(320)) togetherWith fadeOut(tween(260))
+            else fadeIn(tween(180)) togetherWith fadeOut(tween(120))
         },
         label = "screens",
-        modifier = Modifier.weight(1f).fillMaxSize(),
+        modifier = Modifier.fillMaxSize().then(if (showBottom) Modifier.hazeSource(haze) else Modifier),
     ) { screen ->
+        androidx.compose.runtime.CompositionLocalProvider(org.phoenicx.nova.ui.components.LocalAnimScope provides this) {
         when (screen) {
             Screen.Login -> LoginScreen(
                 onLoggedIn = { freshSession(); nav.reset(Screen.Home) },
@@ -284,9 +292,11 @@ fun NovaRoot() {
             Screen.Torvia -> org.phoenicx.nova.ui.screens.TorviaScreen(nav)
             is Screen.TorviaTitle -> org.phoenicx.nova.ui.screens.TorviaTitleScreen(nav, screen.type, screen.tmdbId, screen.name)
         }
+        }
     }
-    if (showBottom) org.phoenicx.nova.ui.components.BottomNav(nav)
     }
+    }
+    if (showBottom) org.phoenicx.nova.ui.components.BottomNav(nav, haze, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
     if (app.isTv) GlassLayer(glass)
     }
     }

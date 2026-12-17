@@ -267,7 +267,7 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 Text(report.lines().take(14).joinToString("\n"), style = NovaType.Label, color = Nova.TextDim)
                 NovaButton("Clear crash report") { runCatching { app.crashFile().delete() }; crash = null }
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(org.phoenicx.nova.ui.theme.Lay.listBottom(40.dp)))
         }
     }
     if (showThemes) {
