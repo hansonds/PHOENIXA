@@ -202,6 +202,13 @@ fun NovaRoot() {
     }
 
     // Voice search (remote mic / assistant): go to the Search page, which then listens or searches
+    // Search & Add (Torvia) status as soon as someone is signed in, whatever page opens first
+    // (a notification can open a title directly, before Home ever loads)
+    val onAppPage = nav.current != Screen.Login && nav.current != Screen.Profiles
+    androidx.compose.runtime.LaunchedEffect(prefs.activeKey, onAppPage) {
+        if (onAppPage && app.api.isLoggedIn && nav.torvia.value == null) nav.refreshTorvia()
+    }
+
     val voiceAsk = org.phoenicx.nova.search.VoiceSearch.pending.value
     androidx.compose.runtime.LaunchedEffect(voiceAsk, nav.current) {
         val ask = voiceAsk ?: return@LaunchedEffect
