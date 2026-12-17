@@ -62,13 +62,13 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
 
     // A floating bar of frosted glass: the page shows through it, blurred (Android 12+; older phones get a tinted bar)
     val shape = RoundedCornerShape(26.dp)
-    // The strip around and below the bar swallows taps, so a thumb that just misses a button
-    // never opens the poster behind it
-    Box(
-        modifier.fillMaxWidth().pointerInput(Unit) {
-            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-        }
-    ) {
+    Box(modifier.fillMaxWidth()) {
+    // A layer under the bar (not around it): taps beside or below the bar stop here and never reach
+    // the page behind; taps on the bar go to its buttons as usual. Nothing is consumed, so the
+    // buttons' own taps are never cancelled.
+    Box(Modifier.matchParentSize().pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent() }
+    })
     Row(
         Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
