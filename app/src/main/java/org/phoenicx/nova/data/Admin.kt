@@ -180,6 +180,13 @@ class AdminApi(private val api: JellyfinApi) {
     private fun sameId(a: String, b: String) = a.replace("-", "").equals(b.replace("-", ""), true)
 
     /** null when the server doesn't have Torvia */
+    /** Is the Torvia plugin on the server? Version when it is, "" when not; null = couldn't check */
+    suspend fun torviaVersion(): String? = runCatching {
+        val plugins = JSONArray(get("/Plugins")).objects()
+        val p = plugins.firstOrNull { sameId(it.s("Id"), torviaId) || it.s("Name").equals("Torvia", true) }
+        p?.s("Version")?.ifBlank { "?" } ?: ""
+    }.getOrNull()
+
     suspend fun torvia(): TorviaAdminInfo? {
         val plugins = runCatching { JSONArray(get("/Plugins")).objects() }.getOrNull() ?: return null
         val p = plugins.firstOrNull { sameId(it.s("Id"), torviaId) || it.s("Name").equals("Torvia", true) } ?: return null

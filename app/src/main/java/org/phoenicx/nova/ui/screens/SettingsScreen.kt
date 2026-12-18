@@ -25,6 +25,8 @@ import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
@@ -241,6 +243,24 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 }
             }
 
+            // Server admins only: the Torvia server plugin. Without it: what it adds, and where to get it.
+            // With it: a small "installed" line.
+            if (isAdmin) {
+                var torviaVer by remember { mutableStateOf<String?>(null) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { torviaVer = org.phoenicx.nova.data.AdminApi(app.api).torviaVersion() }
+                torviaVer?.let { v ->
+                    SectionLabel("Server plugin")
+                    TorviaCard(installed = v.ifEmpty { null }) {
+                        if (!app.isTv) runCatching {
+                            app.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(TORVIA_URL))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                }
+            }
+
             // About: always reachable with the remote (TV) and visible on phones
             SectionLabel("About")
             SettingRow(
@@ -292,6 +312,81 @@ private fun SectionLabel(text: String) {
         text.uppercase(), style = NovaType.Caption, color = Nova.TextFaint,
         modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 2.dp),
     )
+}
+
+private const val TORVIA_URL = "https://github.com/hansonds/Torvia-Jellyfin"
+
+/**
+ * Admins: the Torvia plugin for their Jellyfin server. [installed] = its version when the server has
+ * it (a slim "active" card), null = not installed (what it unlocks, and the link to get it).
+ */
+@Composable
+private fun TorviaCard(installed: String?, onClick: () -> Unit) {
+    val accent = Nova.Cyan
+    FocusSurface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), focusedScale = 1.02f) { focused ->
+        Column(
+            Modifier.fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(accent.copy(alpha = if (focused) 0.30f else 0.18f), Color(0x10FFFFFF), Nova.Gold.copy(alpha = 0.10f))
+                    )
+                )
+                .border(1.dp, accent.copy(alpha = 0.40f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(
+                        if (installed != null) Icons.Outlined.CheckCircle else Icons.Outlined.Extension, null,
+                        tint = accent, modifier = Modifier.size(26.dp),
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (installed != null) "Torvia is active" else "Unlock the full power of PHOENIXA",
+                        style = NovaType.Section, color = Nova.Text,
+                    )
+                    Text(
+                        if (installed != null) "Torvia server plugin · version $installed" else "with the free Torvia plugin for your Jellyfin server",
+                        style = NovaType.Label, color = Nova.TextDim,
+                    )
+                }
+            }
+            if (installed == null) {
+                Spacer(Modifier.height(12.dp))
+                listOf(
+                    "Search for movies and shows and add them to your server, right from the app",
+                    "Your TorBox cloud library in Jellyfin, ready to play in seconds",
+                    "Send notifications to everyone on your server",
+                    "Open source, made for PHOENIXA",
+                ).forEach { line ->
+                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+                        Text("✦", style = NovaType.Label, color = accent)
+                        Spacer(Modifier.width(10.dp))
+                        Text(line, style = NovaType.Label, color = Nova.Text)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            } else Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "github.com/hansonds/Torvia-Jellyfin",
+                    style = NovaType.Label, color = Nova.TextFaint, maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                if (installed == null) {
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(18.dp)).background(if (focused) Nova.Focus else accent.copy(alpha = 0.85f))
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text("Get Torvia", style = NovaType.Button, color = if (focused) Nova.OnFocus else Color(0xFF0B1418), maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Your picture, name and server, with a Switch button */
