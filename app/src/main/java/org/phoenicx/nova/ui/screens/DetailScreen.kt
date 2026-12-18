@@ -248,7 +248,9 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                 Text("“$tag”", style = NovaType.Body.copy(fontSize = 16.sp), color = Nova.Text)
                             }
                             Spacer(Modifier.height(12.dp))
-                            Text(it.overview, style = NovaType.Body, color = Nova.TextDim, maxLines = if (Lay.phone) 4 else 3, overflow = TextOverflow.Ellipsis)
+                            // Phone: a small arrow opens the whole story in place (and folds it back)
+                            if (Lay.phone) org.phoenicx.nova.ui.components.ExpandableText(it.overview, NovaType.Body, Nova.TextDim, lines = 4)
+                            else Text(it.overview, style = NovaType.Body, color = Nova.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
 
                             val credits = buildList {
                                 it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }

@@ -11,7 +11,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -21,7 +27,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.launch
-import org.phoenicx.nova.ui.components.NovaButton
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,6 +138,14 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
     val p = person
     val birth = parseDate(p?.premiereDate)
     val death = parseDate(p?.endDate)
+    val nShows = list.count { it.isSeries }
+    val nMovies = list.size - nShows
+    val years = list.mapNotNull { it.year }.filter { it > 1880 }
+    val span = if (years.isEmpty()) null else if (years.min() == years.max()) "${years.min()}" else "${years.min()}–${years.max()}"
+    val bio = p?.overview?.takeIf { it.isNotBlank() }
+    val photo = api.image(personId, "Primary", p?.primaryTag, 500)
+    var filter by remember { mutableStateOf(0) } // 0 all · 1 movies · 2 shows
+    val shown = when (filter) { 1 -> list.filter { !it.isSeries }; 2 -> list.filter { it.isSeries }; else -> list }
 
     Box(Modifier.fillMaxSize()) {
     // Fixed info panel on the left (never scrolls away) + movies grid on the right
@@ -173,39 +186,77 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
                 Text("Born in $place", style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
             }
-            val bio = p?.overview?.takeIf { it.isNotBlank() }
+            Stats(nMovies, nShows, span)
+            Spacer(Modifier.height(14.dp))
             Text(
                 bio ?: "No biography available.",
                 style = NovaType.Label.copy(fontSize = 13.sp, lineHeight = 19.sp), color = Nova.TextDim,
                 maxLines = 6, overflow = TextOverflow.Ellipsis,
             )
             if (bio != null && bio.length > 260) {
-                Spacer(Modifier.height(12.dp))
-                NovaButton("Read more", Icons.Outlined.MenuBook, focusRequester = readMoreReq) { showBio = true }
+                Spacer(Modifier.height(10.dp))
+                // A small round arrow (not a big button): opens the whole biography
+                org.phoenicx.nova.ui.components.FocusSurface(
+                    onClick = { showBio = true }, shape = androidx.compose.foundation.shape.CircleShape,
+                    focusedScale = 1.12f, focusRequester = readMoreReq,
+                ) { focused ->
+                    Box(
+                        Modifier.size(36.dp).background(if (focused) Nova.Focus else Color(0x1FFFFFFF)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, "Read the whole biography",
+                            tint = if (focused) Nova.OnFocus else Nova.Text, modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
             }
     }
 
     if (org.phoenicx.nova.ui.theme.Lay.phone) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(UiScale.posterWidth.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = Lay.listBottom(60.dp)),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = Lay.listBottom(60.dp)),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
+                PhoneHeader(p?.name ?: name, photo, birth, death, p?.locations?.firstOrNull(), nMovies, nShows, span)
+            }
+            if (bio != null) item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(Color(0x12FFFFFF))
+                        .border(1.dp, Nova.Stroke, RoundedCornerShape(20.dp))
+                        .padding(16.dp)
+                ) {
+                    Text("BIOGRAPHY", style = NovaType.Caption, color = Nova.Cyan)
+                    Spacer(Modifier.height(8.dp))
+                    org.phoenicx.nova.ui.components.ExpandableText(
+                        bio, NovaType.Body.copy(fontSize = 14.sp, lineHeight = 22.sp), Nova.TextDim, lines = 5,
+                    )
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    infoPanel()
-                    Spacer(Modifier.height(22.dp))
                     SectionTitle("Movies & Shows · ${list.size}")
+                    if (nMovies > 0 && nShows > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterPill("All", list.size, filter == 0) { filter = 0 }
+                            FilterPill("Movies", nMovies, filter == 1) { filter = 1 }
+                            FilterPill("Shows", nShows, filter == 2) { filter = 2 }
+                        }
+                    }
                     if (list.isEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Text("Nothing on your server with this person yet.", style = NovaType.Body, color = Nova.TextDim)
                     }
                 }
             }
-            items(list.size, key = { list[it].id }) { i ->
-                val item = list[i]
+            items(shown.size, key = { shown[it].id }) { i ->
+                val item = shown[i]
                 PosterCard(item, onClick = { nav.push(Screen.Detail(item.id)) }, width = UiScale.posterWidth, showTitle = true)
             }
         }
@@ -248,6 +299,97 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
     }
     }
     if (showBio) BioOverlay(p?.name ?: name, p?.overview ?: "", onClose = { showBio = false })
+    }
+}
+
+/** Phone: the person's photo large and soft behind them, a clear portrait, name, dates and numbers */
+@Composable
+private fun PhoneHeader(
+    name: String, photo: String?, birth: Calendar?, death: Calendar?, place: String?,
+    nMovies: Int, nShows: Int, span: String?,
+) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))) {
+        // The photo again, big, blurred and faded into the page (blur on Android 12+)
+        AsyncImage(
+            model = photo, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize().blur(28.dp).graphicsLayer { alpha = 0.55f },
+        )
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Nova.Bg.copy(alpha = 0.25f), Nova.Bg.copy(alpha = 0.75f), Nova.Bg))))
+        Column(
+            Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(width = 150.dp, height = 200.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Nova.SurfaceHi)
+                    .border(1.5.dp, Color(0x40FFFFFF), RoundedCornerShape(22.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(name.take(1), style = NovaType.Display, color = Nova.TextDim)
+                AsyncImage(photo, name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(name, style = NovaType.Title.copy(fontSize = 26.sp), color = Nova.Text, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            if (place != null) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Outlined.Place, null, tint = Nova.TextFaint, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(place, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (birth != null || death != null) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (birth != null) GlassChip("Born ${prettyDate(birth)}")
+                    if (birth != null && death == null) GlassChip("Age ${ageBetween(birth, Calendar.getInstance())}", accent = Nova.Cyan)
+                    if (death != null) GlassChip("Died ${prettyDate(death)}" + (birth?.let { " · ${ageBetween(it, death)}" } ?: ""))
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Stats(nMovies, nShows, span, center = true)
+        }
+    }
+}
+
+/** Movies · Shows · Years active, as three small numbers */
+@Composable
+private fun Stats(nMovies: Int, nShows: Int, span: String?, center: Boolean = false) {
+    val cells = buildList {
+        if (nMovies > 0) add("$nMovies" to if (nMovies == 1) "Movie" else "Movies")
+        if (nShows > 0) add("$nShows" to if (nShows == 1) "Show" else "Shows")
+        if (span != null) add(span to "Years")
+    }
+    if (cells.isEmpty()) return
+    Row(
+        Modifier.then(if (center) Modifier.fillMaxWidth() else Modifier)
+            .clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF))
+            .border(1.dp, Nova.Stroke, RoundedCornerShape(16.dp))
+            .padding(vertical = 10.dp, horizontal = 6.dp),
+        horizontalArrangement = if (center) Arrangement.SpaceEvenly else Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        cells.forEach { (v, l) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text(v, style = NovaType.Title.copy(fontSize = 18.sp), color = Nova.Text, maxLines = 1)
+                Text(l.uppercase(), style = NovaType.Caption.copy(fontSize = 10.sp), color = Nova.TextFaint, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterPill(label: String, count: Int, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(18.dp))
+            .background(if (on) Nova.Cyan.copy(alpha = 0.18f) else Color(0x14FFFFFF))
+            .border(1.dp, if (on) Nova.Cyan.copy(alpha = 0.6f) else Nova.Stroke, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text("$label  $count", style = NovaType.Label, color = if (on) Nova.Text else Nova.TextDim, maxLines = 1)
     }
 }
 
