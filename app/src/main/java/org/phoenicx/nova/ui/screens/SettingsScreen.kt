@@ -369,20 +369,38 @@ private fun TorviaCard(installed: String?, onClick: () -> Unit) {
                 }
                 Spacer(Modifier.height(14.dp))
             } else Spacer(Modifier.height(10.dp))
+            // The link, a button, and a QR code to scan with a phone (handy on TV)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "github.com/hansonds/Torvia-Jellyfin",
-                    style = NovaType.Label, color = Nova.TextFaint, maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
-                if (installed == null) {
-                    Spacer(Modifier.width(10.dp))
-                    Box(
-                        Modifier.clip(RoundedCornerShape(18.dp)).background(if (focused) Nova.Focus else accent.copy(alpha = 0.85f))
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text("Get Torvia", style = NovaType.Button, color = if (focused) Nova.OnFocus else Color(0xFF0B1418), maxLines = 1)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (installed == null) "Scan the code or tap to get it" else "Plugin page",
+                        style = NovaType.Label, color = Nova.TextDim,
+                    )
+                    Text(
+                        "github.com/hansonds/Torvia-Jellyfin",
+                        style = NovaType.Label, color = Nova.TextFaint, maxLines = 2,
+                    )
+                    if (installed == null) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            Modifier.clip(RoundedCornerShape(18.dp)).background(if (focused) Nova.Focus else accent.copy(alpha = 0.85f))
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text("Get Torvia", style = NovaType.Button, color = if (focused) Nova.OnFocus else Color(0xFF0B1418), maxLines = 1)
+                        }
                     }
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier.size(if (installed == null) 108.dp else 76.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp)
+                ) {
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(org.phoenicx.nova.R.drawable.qr_torvia),
+                        "QR code: Torvia on GitHub",
+                        modifier = Modifier.fillMaxSize(),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                    )
                 }
             }
         }
