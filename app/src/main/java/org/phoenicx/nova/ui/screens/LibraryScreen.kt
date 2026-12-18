@@ -64,7 +64,8 @@ private val sorts = listOf(
 
 /** The last posters shown for each library, kept while the app runs */
 private object LibCache {
-    class Entry(val sortIdx: Int, val items: List<Item>, val total: Int, val first: Int, val offset: Int)
+    class Entry(val sortIdx: Int, val items: List<Item>, val total: Int, val first: Int, val offset: Int,
+                val at: Long = System.currentTimeMillis())
     val map = mutableMapOf<String, Entry>()
 }
 
@@ -79,7 +80,7 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
     var restoreIndex by remember { mutableIntStateOf(restoreTarget) }
     // Back from a title: the same posters, at once and in the same place (no reload), so the
     // title page can shrink back into its poster
-    val cached = remember { if (saved != null) LibCache.map[lib.id]?.takeIf { it.sortIdx == saved.first } else null }
+    val cached = remember { if (saved != null) LibCache.map[lib.id]?.takeIf { it.sortIdx == saved.first && System.currentTimeMillis() - it.at < 30 * 60_000L } else null }
     val useCache = remember { booleanArrayOf(cached != null) }
     var items by remember { mutableStateOf(cached?.items ?: emptyList()) }
     var total by remember { mutableIntStateOf(cached?.total ?: -1) }
@@ -118,6 +119,21 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
                 delay(80)
                 runCatching { restoreRequester.requestFocus() }
                 restoreIndex = -1
+            }
+            // Titles added or removed since: load the library again, at the same place
+            val st = sorts[sortIdx]
+            val nowTotal = runCatching { api.libraryItems(lib, st.by, st.order, 0, 1).second }.getOrNull()
+            if (nowTotal != null && nowTotal != total) {
+                val keep = grid.firstVisibleItemIndex
+                items = emptyList(); total = -1
+                loadMore(reset = true)
+                while (items.size <= keep && (total < 0 || items.size < total)) {
+                    val before = items.size
+                    loadMore(reset = false)
+                    if (items.size == before) break
+                }
+                grid.scrollToItem(keep.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+                return@LaunchedEffect
             }
             // Fresh watched ticks and progress, quietly
             runCatching { api.itemsByIds(items.map { it.id }.take(400)) }.onSuccess { list ->

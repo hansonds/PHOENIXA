@@ -337,12 +337,16 @@ private fun PhoneHeader(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(Icons.Outlined.Place, null, tint = Nova.TextFaint, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(place, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(place, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
             }
             if (birth != null || death != null) {
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (birth != null) GlassChip("Born ${prettyDate(birth)}")
                     if (birth != null && death == null) GlassChip("Age ${ageBetween(birth, Calendar.getInstance())}", accent = Nova.Cyan)
                     if (death != null) GlassChip("Died ${prettyDate(death)}" + (birth?.let { " · ${ageBetween(it, death)}" } ?: ""))

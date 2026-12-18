@@ -21,6 +21,15 @@ import org.phoenicx.nova.ui.theme.Lay
 object SharedPoster {
     /** "itemId#slot": the title, and which card on the page was tapped */
     var key by mutableStateOf<String?>(null)
+    /** When a card was last tapped: a title page opened some other way (banner, notification) must not grow out of an old card */
+    var tappedAt = 0L
+
+    fun tap(slot: String) { key = slot; tappedAt = android.os.SystemClock.uptimeMillis() }
+
+    /** For a title page that is just opening: the tapped card's slot, if it was this title, tapped just now */
+    fun claim(id: String): String? = key?.takeIf {
+        it.startsWith("$id#") && android.os.SystemClock.uptimeMillis() - tappedAt < 1500
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

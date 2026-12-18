@@ -95,6 +95,8 @@ import java.util.Locale
 fun DetailScreen(nav: Navigator, itemId: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Opened by tapping a poster just now: the poster grows into this page (and shrinks back on Back)
+    val sharedSlot = remember(itemId) { org.phoenicx.nova.ui.components.SharedPoster.claim(itemId) }
     var item by remember { mutableStateOf<Item?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -211,7 +213,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 translationY = if (listState.firstVisibleItemIndex == 0) -listState.firstVisibleItemScrollOffset.toFloat() else -size.height
             } else Modifier,
             // The tapped poster grows into this picture
-            pictureModifier = Modifier.sharedPoster(itemId),
+            pictureModifier = sharedSlot?.let { slot -> Modifier.sharedPoster(itemId, slot) } ?: Modifier,
         )
 
         val density = LocalDensity.current

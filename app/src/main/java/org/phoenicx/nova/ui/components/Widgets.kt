@@ -331,7 +331,7 @@ fun PosterCard(
     val slot = posterSlot(item.id)
     Column(modifier.width(width.dp)) {
         FocusSurface(
-            onClick = { SharedPoster.key = slot; onClick() },
+            onClick = { SharedPoster.tap(slot); onClick() },
             modifier = Modifier.size(width.dp, (width * 1.5f).dp).sharedPoster(item.id, slot),
             focusRequester = focusRequester,
             onFocused = onFocused,
@@ -382,7 +382,7 @@ fun LandscapeCard(
 ) {
     val slot = posterSlot(item.id)
     FocusSurface(
-        onClick = { SharedPoster.key = slot; onClick() },
+        onClick = { SharedPoster.tap(slot); onClick() },
         modifier = modifier.size(width.dp, (width * 9f / 16f).dp).sharedPoster(item.id, slot),
         focusRequester = focusRequester,
         onFocused = onFocused,
