@@ -150,67 +150,81 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
     Box(Modifier.fillMaxSize()) {
     // Fixed info panel on the left (never scrolls away) + movies grid on the right
     // Photo, dates and biography (TV: fixed panel on the left; phone: on top of the list)
+    // TV: a compact top (photo beside name, dates and numbers) so the biography gets the room.
+    // The biography sits on a glass card; the whole card takes the remote's highlight and OK opens
+    // it in full.
     val infoPanel: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
-                    .size(width = 170.dp, height = 220.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .size(width = 124.dp, height = 164.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Nova.SurfaceHi)
-                    .border(1.dp, Nova.Stroke, RoundedCornerShape(20.dp)),
+                    .border(1.dp, Nova.Stroke, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(name.take(1), style = NovaType.Display, color = Nova.TextDim)
                 AsyncImage(
-                    model = api.image(personId, "Primary", p?.primaryTag, 500),
-                    contentDescription = name,
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                    modifier = Modifier.fillMaxSize(),
+                    model = photo, contentDescription = name, contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize(),
                 )
             }
-            Spacer(Modifier.height(16.dp))
-            Text(p?.name ?: name, style = NovaType.Title, color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(10.dp))
-            if (birth != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassChip("Born ${prettyDate(birth)}")
-                    if (death == null) GlassChip("Age ${ageBetween(birth, Calendar.getInstance())}", accent = Nova.Cyan)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(p?.name ?: name, style = NovaType.Title.copy(fontSize = 24.sp), color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                if (birth != null) {
+                    Text("Born ${prettyDate(birth)}", style = NovaType.Label, color = Nova.Text, maxLines = 1)
+                    if (death == null) Text("Age ${ageBetween(birth, Calendar.getInstance())}", style = NovaType.Label, color = Nova.Cyan, maxLines = 1)
                 }
-                Spacer(Modifier.height(8.dp))
+                if (death != null) Text("Died ${prettyDate(death)}" + (birth?.let { " · ${ageBetween(it, death)}" } ?: ""),
+                    style = NovaType.Label, color = Nova.Text, maxLines = 1)
+                p?.locations?.firstOrNull()?.let { place ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(place, style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
-            if (death != null) {
-                GlassChip("Died ${prettyDate(death)}")
-                Spacer(Modifier.height(8.dp))
-            }
-            p?.locations?.firstOrNull()?.let { place ->
-                Text("Born in $place", style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(10.dp))
-            }
-            Stats(nMovies, nShows, span)
-            Spacer(Modifier.height(14.dp))
-            Text(
-                bio ?: "No biography available.",
-                style = NovaType.Label.copy(fontSize = 13.sp, lineHeight = 19.sp), color = Nova.TextDim,
-                maxLines = 6, overflow = TextOverflow.Ellipsis,
-            )
-            if (bio != null && bio.length > 260) {
-                Spacer(Modifier.height(10.dp))
-                // A small round arrow (not a big button): opens the whole biography
-                org.phoenicx.nova.ui.components.FocusSurface(
-                    onClick = { showBio = true }, shape = androidx.compose.foundation.shape.CircleShape,
-                    focusedScale = 1.12f, focusRequester = readMoreReq,
-                ) { focused ->
-                    Box(
-                        Modifier.size(36.dp).background(if (focused) Nova.Focus else Color(0x1FFFFFFF)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        androidx.compose.material3.Icon(
-                            androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, "Read the whole biography",
-                            tint = if (focused) Nova.OnFocus else Nova.Text, modifier = Modifier.size(24.dp),
-                        )
+        }
+        Spacer(Modifier.height(14.dp))
+        Stats(nMovies, nShows, span, center = true)
+        Spacer(Modifier.height(14.dp))
+        if (bio == null) {
+            Text("No biography available.", style = NovaType.Label, color = Nova.TextFaint)
+        } else {
+            var more by remember(bio) { mutableStateOf(false) }
+            org.phoenicx.nova.ui.components.FocusSurface(
+                onClick = { showBio = true }, modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp), focusedScale = 1.02f, focusRequester = readMoreReq,
+            ) { focused ->
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Color.Black.copy(alpha = if (focused) 0.62f else 0.50f))
+                        .border(1.dp, Color.White.copy(alpha = if (focused) 0.0f else 0.10f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Text("BIOGRAPHY", style = NovaType.Caption, color = Nova.Cyan)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        bio,
+                        style = NovaType.Body.copy(fontSize = 14.sp, lineHeight = 21.sp), color = Color.White.copy(alpha = 0.90f),
+                        maxLines = 9, overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { more = it.hasVisualOverflow },
+                    )
+                    if (more) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, null,
+                                tint = if (focused) Nova.Cyan else Nova.TextDim, modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (focused) "Press OK to read it all" else "Read it all",
+                                style = NovaType.Label, color = if (focused) Nova.Text else Nova.TextDim)
+                        }
                     }
                 }
             }
+        }
     }
 
     if (org.phoenicx.nova.ui.theme.Lay.phone) {
@@ -262,7 +276,7 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
         }
     } else {
     Row(Modifier.fillMaxSize().padding(start = 56.dp, top = 36.dp)) {
-        Column(Modifier.width(360.dp).padding(end = 28.dp)) {
+        Column(Modifier.width(380.dp).padding(end = 28.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             infoPanel()
         }
 
@@ -399,7 +413,7 @@ private fun FilterPill(label: String, count: Int, on: Boolean, onClick: () -> Un
 
 /** Full biography, scrolled with up/down on the remote; Back closes it. */
 @Composable
-private fun BioOverlay(name: String, bio: String, onClose: () -> Unit) {
+internal fun BioOverlay(name: String, bio: String, onClose: () -> Unit) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val req = remember { FocusRequester() }

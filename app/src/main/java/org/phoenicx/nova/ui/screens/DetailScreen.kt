@@ -97,6 +97,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     val scope = rememberCoroutineScope()
     // Opened by tapping a poster just now: the poster grows into this page (and shrinks back on Back)
     val sharedSlot = remember(itemId) { org.phoenicx.nova.ui.components.SharedPoster.claim(itemId) }
+    var showStory by remember { mutableStateOf(false) }
     var item by remember { mutableStateOf<Item?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -245,30 +246,36 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                 Spacer(Modifier.height(12.dp))
                                 Row(Modifier.phoneScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { it.genres.take(5).forEach { g -> GlassChip(g) } }
                             }
-                            it.taglines.firstOrNull()?.let { tag ->
-                                Spacer(Modifier.height(14.dp))
-                                Text("“$tag”", style = NovaType.Body.copy(fontSize = 16.sp), color = Nova.Text)
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            // Phone: a small arrow opens the whole story in place (and folds it back)
-                            if (Lay.phone) org.phoenicx.nova.ui.components.ExpandableText(it.overview, NovaType.Body, Nova.TextDim, lines = 4)
-                            else Text(it.overview, style = NovaType.Body, color = Nova.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
-
-                            val credits = buildList {
-                                it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }
-                                    ?.let { l -> add("Directed by ${l.joinToString(", ")}") }
-                                it.studios.firstOrNull()?.let { s -> add(s) }
-                                if (it.runtimeMinutes > 0 && !it.isSeries) {
-                                    val remainingMs = (it.runTimeTicks - it.playbackPositionTicks) / 10_000
-                                    val ends = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + remainingMs))
-                                    add("Ends at $ends")
+                            if (Lay.phone) {
+                                it.taglines.firstOrNull()?.let { tag ->
+                                    Spacer(Modifier.height(14.dp))
+                                    Text("“$tag”", style = NovaType.Body.copy(fontSize = 16.sp), color = Nova.Text)
                                 }
-                            }
-                            if (credits.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
-                                Text(credits.joinToString("   ·   "), style = NovaType.Label, color = Nova.TextFaint)
-                            }
+                                // Phone: a small arrow opens the whole story in place (and folds it back)
+                                if (Lay.phone) org.phoenicx.nova.ui.components.ExpandableText(it.overview, NovaType.Body, Nova.TextDim, lines = 4)
+                                else Text(it.overview, style = NovaType.Body, color = Nova.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
 
+                                val credits = buildList {
+                                    it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }
+                                        ?.let { l -> add("Directed by ${l.joinToString(", ")}") }
+                                    it.studios.firstOrNull()?.let { s -> add(s) }
+                                    if (it.runtimeMinutes > 0 && !it.isSeries) {
+                                        val remainingMs = (it.runTimeTicks - it.playbackPositionTicks) / 10_000
+                                        val ends = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + remainingMs))
+                                        add("Ends at $ends")
+                                    }
+                                }
+                                if (credits.isNotEmpty()) {
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(credits.joinToString("   ·   "), style = NovaType.Label, color = Nova.TextFaint)
+                                }
+                            } else {
+                                // TV: tagline, story and credits on a dark glass card (readable on any picture).
+                                // A long story: the card takes the remote's highlight and OK opens it all.
+                                Spacer(Modifier.height(16.dp))
+                                StoryCard(it) { showStory = true }
+                            }
                             Spacer(Modifier.height(24.dp))
                             ActionRow(it, nextUp, playRequester,
                                 // Watched pressed: show it on the episodes at once, then reload everything from the server
@@ -531,6 +538,64 @@ fun DetailScreen(nav: Navigator, itemId: String) {
             }
         }
     }
+    if (showStory) BioOverlay(it.name, it.overview, onClose = { showStory = false })
+}
+
+/** TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
+ *  selectable: OK opens the whole story. */
+@Composable
+private fun StoryCard(it: Item, onOpen: () -> Unit) {
+    val credits = buildList {
+        it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }
+            ?.let { l -> add("Directed by ${l.joinToString(", ")}") }
+        it.studios.firstOrNull()?.let { s -> add(s) }
+        if (it.runtimeMinutes > 0 && !it.isSeries) {
+            val remainingMs = (it.runTimeTicks - it.playbackPositionTicks) / 10_000
+            val ends = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + remainingMs))
+            add("Ends at $ends")
+        }
+    }
+    var more by remember(it.id) { mutableStateOf(false) }
+    val body: @Composable (Boolean) -> Unit = { focused ->
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = if (focused) 0.66f else 0.52f), Color.Black.copy(alpha = if (focused) 0.72f else 0.60f))))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            it.taglines.firstOrNull()?.let { tag ->
+                Text("“$tag”", style = NovaType.Body.copy(fontSize = 16.sp), color = Color.White)
+                Spacer(Modifier.height(8.dp))
+            }
+            if (it.overview.isNotBlank()) Text(
+                it.overview, style = NovaType.Body, color = Color.White.copy(alpha = 0.90f),
+                maxLines = 4, overflow = TextOverflow.Ellipsis,
+                onTextLayout = { l -> more = l.hasVisualOverflow },
+            )
+            if (credits.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(credits.joinToString("   ·   "), style = NovaType.Label, color = Color.White.copy(alpha = 0.60f))
+            }
+            if (more) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, null,
+                        tint = if (focused) Nova.Cyan else Color.White.copy(alpha = 0.6f), modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (focused) "Press OK to read it all" else "Read it all",
+                        style = NovaType.Label, color = if (focused) Color.White else Color.White.copy(alpha = 0.6f))
+                }
+            }
+        }
+    }
+    if (it.overview.isBlank() && it.taglines.isEmpty() && credits.isEmpty()) return
+    if (more) org.phoenicx.nova.ui.components.FocusSurface(
+        onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), focusedScale = 1.02f,
+    ) { focused -> body(focused) }
+    else body(false)
 }
 
 @Composable
