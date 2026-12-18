@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -396,7 +397,7 @@ private fun TorviaCard(installed: String?, onClick: () -> Unit) {
                         .clip(RoundedCornerShape(12.dp)).background(Color.White).padding(5.dp)
                 ) {
                     androidx.compose.foundation.Image(
-                        androidx.compose.ui.res.painterResource(org.phoenicx.nova.R.drawable.qr_torvia),
+                        androidx.compose.ui.graphics.ImageBitmap.imageResource(org.phoenicx.nova.R.drawable.qr_torvia),
                         "QR code: Torvia on GitHub",
                         modifier = Modifier.fillMaxSize(),
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
