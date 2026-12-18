@@ -417,10 +417,24 @@ internal fun BioOverlay(name: String, bio: String, onClose: () -> Unit) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val req = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(60); runCatching { req.requestFocus() } }
+    // TV: the remote's glass highlight is drawn above everything; hide it while this panel is open
+    val glass = org.phoenicx.nova.ui.components.LocalGlass.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        glass?.hide()
+        onDispose { glass?.reveal() }
+    }
+    // Opens with a short fade and grow
+    val show = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { show.animateTo(1f, androidx.compose.animation.core.tween(220)) }
+    LaunchedEffect(Unit) {
+        // Take the remote's focus (try a few times: the panel may need a frame to appear)
+        repeat(10) { delay(40); if (runCatching { req.requestFocus() }.isSuccess) return@LaunchedEffect }
+    }
     BackHandler { onClose() }
     Box(
-        Modifier.fillMaxSize().background(Nova.BgDeep.copy(alpha = 0.90f))
+        Modifier.fillMaxSize()
+            .graphicsLayer { alpha = show.value }
+            .background(Nova.BgDeep.copy(alpha = 0.90f))
             .pointerInput(Unit) { detectTapGestures { onClose() } },
         contentAlignment = Alignment.Center,
     ) {
@@ -429,6 +443,7 @@ internal fun BioOverlay(name: String, bio: String, onClose: () -> Unit) {
                 .widthIn(max = 900.dp)
                 .fillMaxWidth(0.8f)
                 .fillMaxHeight(0.82f)
+                .graphicsLayer { val k = 0.94f + 0.06f * show.value; scaleX = k; scaleY = k }
                 .pointerInput(Unit) { detectTapGestures { } }
                 .clip(RoundedCornerShape(26.dp))
                 .background(Nova.Surface)

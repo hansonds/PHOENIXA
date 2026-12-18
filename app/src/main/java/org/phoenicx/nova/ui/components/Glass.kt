@@ -81,6 +81,20 @@ class GlassState {
         instant = true; visible = false
     }
 
+    private var stash: Any? = null
+
+    /** A full-screen panel opened over the page (biography, story): the glass must not float on top of it */
+    fun hide() {
+        if (owner != null) stash = owner
+        owner = null; waitingForPlace = false; pending = false; instant = true; visible = false
+    }
+
+    /** The panel closed: the glass comes back on the card that had it (unless another card took it meanwhile) */
+    fun reveal() {
+        val s = stash; stash = null
+        if (owner == null && s != null) { owner = s; instant = false; visible = true; moves++ }
+    }
+
     /** [gone]: the card itself was removed (a closed menu, a reloaded list): vanish at once, no fading ghost */
     fun release(token: Any, gone: Boolean = false) {
         if (owner === token) { owner = null; waitingForPlace = false; pending = false; instant = gone; visible = false }

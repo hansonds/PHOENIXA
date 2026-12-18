@@ -101,6 +101,13 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     // Opened by tapping a poster just now: the poster grows into this page (and shrinks back on Back)
     val sharedSlot = remember(itemId) { org.phoenicx.nova.ui.components.SharedPoster.claim(itemId) }
     var showStory by remember { mutableStateOf(false) }
+    val storyReq = remember { FocusRequester() }
+    val storyWasOpen = remember { booleanArrayOf(false) }
+    // The whole story closed: the remote's highlight goes back to the story card
+    LaunchedEffect(showStory) {
+        if (showStory) storyWasOpen[0] = true
+        else if (storyWasOpen[0]) { kotlinx.coroutines.delay(60); runCatching { storyReq.requestFocus() } }
+    }
     var item by remember { mutableStateOf<Item?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -277,7 +284,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                 // TV: tagline, story and credits on a dark glass card (readable on any picture).
                                 // A long story: the card takes the remote's highlight and OK opens it all.
                                 Spacer(Modifier.height(16.dp))
-                                StoryCard(it) { showStory = true }
+                                StoryCard(it, storyReq) { showStory = true }
                             }
                             Spacer(Modifier.height(24.dp))
                             ActionRow(it, nextUp, playRequester,
@@ -547,7 +554,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
 /** TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
  *  selectable: OK opens the whole story. */
 @Composable
-private fun StoryCard(it: Item, onOpen: () -> Unit) {
+private fun StoryCard(it: Item, requester: FocusRequester, onOpen: () -> Unit) {
     val credits = buildList {
         it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }
             ?.let { l -> add("Directed by ${l.joinToString(", ")}") }
@@ -597,6 +604,7 @@ private fun StoryCard(it: Item, onOpen: () -> Unit) {
     if (it.overview.isBlank() && it.taglines.isEmpty() && credits.isEmpty()) return
     if (more) org.phoenicx.nova.ui.components.FocusSurface(
         onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), focusedScale = 1.02f,
+        focusRequester = requester,
     ) { focused -> body(focused) }
     else body(false)
 }
