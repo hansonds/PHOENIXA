@@ -62,10 +62,15 @@ fun PauseScreensaver() {
     val show = remember { Animatable(0f) }
     LaunchedEffect(Unit) { show.animateTo(1f, tween(800)) }
 
+    // Smaller pictures on low-memory sticks (Fire TV Stick 3rd gen…), where the video already uses most of it
+    val width = remember {
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        if (am == null || am.isLowRamDevice || am.memoryClass <= 192) 1280 else 1920
+    }
     LaunchedEffect(Unit) {
         // Load a picture fully before showing it, so it never pops in half-drawn
         suspend fun ready(item: Item) {
-            val url = app.api.backdrop(item, 1920) ?: return
+            val url = app.api.backdrop(item, width) ?: return
             withTimeoutOrNull(6000) { ctx.imageLoader.execute(ImageRequest.Builder(ctx).data(url).build()) }
         }
         val list = runCatching { app.api.featured(40) }.getOrDefault(emptyList())
@@ -92,7 +97,7 @@ fun PauseScreensaver() {
     ) {
         if (items.isNotEmpty()) {
             Crossfade(targetState = idx, animationSpec = tween(FADE_MS), label = "saver") { k ->
-                Slide(items[k])
+                Slide(items[k], width)
             }
         }
         // Shade under PHOENIXA's logo
@@ -109,14 +114,14 @@ fun PauseScreensaver() {
 }
 
 @Composable
-private fun Slide(item: Item) {
+private fun Slide(item: Item, width: Int) {
     val app = NovaApp.instance
     // A slow drift closer (gentle "Ken Burns" motion) for as long as the picture shows
     val zoom = remember { Animatable(1f) }
     LaunchedEffect(Unit) { zoom.animateTo(1.08f, tween((HOLD_MS + FADE_MS * 2).toInt(), easing = LinearEasing)) }
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
-            model = app.api.backdrop(item, 1920), contentDescription = null,
+            model = app.api.backdrop(item, width), contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom.value; scaleY = zoom.value },
         )

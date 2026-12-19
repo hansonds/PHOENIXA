@@ -86,10 +86,18 @@ object Lang {
         else -> codec.uppercase()
     }
 
+    private val junkTitle = Regex(
+        "(?i)(www\\.|https?://|t\\.me/|telegram|@|\\.(com|net|org|in|de|me|to|cc|tv|xyz|io|co|uk|li|pw|lol|mx|ws|bz|ag|nz|sx|vip|cloud|site|club|link|one|top)\\b|tamilmv|tamilblasters|tamilrockers|tamilyogi|isaimini|moviesda|filmyzilla|hdhub|vegamovies|katmovie|rarbg|yts|psarips|pahe|mkvcinemas)"
+    )
+
+    /** A track name that is really a website / release-group ad */
+    fun isJunkTitle(t: String) = junkTitle.containsMatchIn(t)
+
     /** Title + detail line for a Jellyfin audio/subtitle stream, e.g. "Tamil" / "AC3 · 5.1 · Default" */
     fun label(s: MediaStreamInfo): Pair<String, String> {
         val lang = name(s.language)
-        val title = s.title?.trim()?.takeIf { it.isNotEmpty() }
+        // Track names that are a website or release group ad ("www.1TamilMV.de", "[t.me/...]") are dropped
+        val title = s.title?.trim()?.takeIf { it.isNotEmpty() && !junkTitle.containsMatchIn(it) }
         val main = when {
             title != null && lang != null && !title.contains(lang, true) -> "$lang · $title"
             title != null -> title
