@@ -104,7 +104,7 @@ fun PauseScreensaver() {
         Image(
             painterResource(R.drawable.logo_saver), "PHOENIXA",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 48.dp).height(150.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 26.dp).height(90.dp),
         )
     }
 }
