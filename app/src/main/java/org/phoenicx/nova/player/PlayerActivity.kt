@@ -176,6 +176,26 @@ class PlayerActivity : ComponentActivity() {
             androidx.compose.runtime.LaunchedEffect(controller.isPlaying, controller.inPip) {
                 if (controller.inPip && android.os.Build.VERSION.SDK_INT >= 26) pipParams()?.let { runCatching { setPictureInPictureParams(it) } }
             }
+            // TV screensaver: starts after a minute paused (any remote button restarts the minute)
+            androidx.compose.runtime.LaunchedEffect(controller.isPlaying, controller.buffering, controller.inPip, lastKeyAt, saverOn) {
+                if (!NovaApp.instance.isTv || saverOn) return@LaunchedEffect
+                if (controller.isPlaying || controller.buffering || controller.inPip) return@LaunchedEffect
+                kotlinx.coroutines.delay(60_000)
+                if (!controller.isPlaying && controller.error == null &&
+                    controller.player.playbackState == androidx.media3.common.Player.STATE_READY) saverOn = true
+            }
+            // The video started again (another remote, Watch together): close the screensaver
+            androidx.compose.runtime.LaunchedEffect(controller.isPlaying) { if (controller.isPlaying) saverOn = false }
+            // Keep the TV awake while the screensaver shows (30 minutes at most, then it may sleep as usual)
+            androidx.compose.runtime.LaunchedEffect(saverOn) {
+                if (saverOn) {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    kotlinx.coroutines.delay(30 * 60_000L)
+                    if (!controller.isPlaying) window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else if (!controller.isPlaying && !controller.buffering) {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
             NovaTheme {
                 androidx.compose.foundation.layout.Box {
                     PlayerScreen(controller, onExit = { finish() }, registerRescue = { rescue = it }, registerMediaKeys = { mediaKeys = it })
@@ -188,6 +208,8 @@ class PlayerActivity : ComponentActivity() {
                     }
                     // TVs: messages from the server owner appear over the film without pausing it
                     if (!controller.inPip) org.phoenicx.nova.tv.ServerMessageBanner()
+                    // TVs: paused for a minute → library pictures as a screensaver
+                    if (saverOn) PauseScreensaver()
                 }
             }
         }
@@ -207,8 +229,20 @@ class PlayerActivity : ComponentActivity() {
         AKeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD, AKeyEvent.KEYCODE_MEDIA_STEP_FORWARD, AKeyEvent.KEYCODE_MEDIA_STEP_BACKWARD,
     )
 
+    /** TV screensaver while paused */
+    private var saverOn by androidx.compose.runtime.mutableStateOf(false)
+    /** When a remote button was last pressed (restarts the screensaver's minute) */
+    private var lastKeyAt by androidx.compose.runtime.mutableLongStateOf(0L)
+
     // Media keys always work, even when nothing on screen has the highlight
     override fun dispatchKeyEvent(event: AKeyEvent): Boolean {
+        if (event.action == AKeyEvent.ACTION_DOWN) lastKeyAt = android.os.SystemClock.uptimeMillis()
+        // Screensaver showing: any button just closes it (on release), back to the paused video.
+        // The press itself does nothing else, so OK doesn't also start the film.
+        if (saverOn) {
+            if (event.action == AKeyEvent.ACTION_UP) saverOn = false
+            return true
+        }
         // The remote's Search / mic key while watching: PHOENIXA's Search (the video pauses behind it)
         if (org.phoenicx.nova.search.VoiceSearch.isSearchKey(event.keyCode)) {
             if (event.action == AKeyEvent.ACTION_UP) org.phoenicx.nova.search.VoiceSearch.open(this)
