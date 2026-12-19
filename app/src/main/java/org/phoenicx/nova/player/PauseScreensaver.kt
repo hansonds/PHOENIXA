@@ -100,15 +100,11 @@ fun PauseScreensaver() {
                 Slide(items[k], width)
             }
         }
-        // Shade under PHOENIXA's logo
-        Box(
-            Modifier.fillMaxWidth(0.5f).fillMaxHeight(0.35f).align(Alignment.TopEnd)
-                .background(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), radius = 900f))
-        )
+        // PHOENIXA's logo (bird above the name), straight on the picture: no shade behind it
         Image(
-            painterResource(R.drawable.logo_horizontal), "PHOENIXA",
+            painterResource(R.drawable.logo_saver), "PHOENIXA",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 56.dp).height(64.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 48.dp).height(150.dp),
         )
     }
 }
