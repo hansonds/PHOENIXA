@@ -42,6 +42,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.phoenicx.nova.ui.theme.Nova
 
+/** Android's OvershootInterpolator(1.6) as a Compose easing */
+private val OvershootEasing = androidx.compose.animation.core.Easing { t ->
+    val u = t - 1f
+    u * u * ((1.6f + 1f) * u + 1.6f) + 1f
+}
+
 /**
  * A remote-friendly focusable surface. When focused it lifts up smoothly (a gentle spring) and gets a
  * glassy look: a soft frosted sheen, a thin bright edge and a light glare that sweeps across once,
@@ -53,7 +59,7 @@ fun FocusSurface(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(14.dp),
-    focusedScale: Float = 1.05f,
+    focusedScale: Float = 1.10f,
     borderWidth: Dp = 2.5.dp,
     glow: Boolean = true,
     focusRequester: FocusRequester? = null,
@@ -67,9 +73,10 @@ fun FocusSurface(
     // TV: highlight follows the remote's focus. Phone: highlight while the finger is down.
     val tv = org.phoenicx.nova.NovaApp.instance.isTv
     val focused = if (tv) isFocused else pressed
+    // Highlighted: grows in 260 ms with a small overshoot (tension 1.6); back to normal in 180 ms, no overshoot
     val scale by animateFloatAsState(
         if (focused) focusedScale else 1f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 420f), label = "scale",
+        if (focused) tween(260, easing = OvershootEasing) else tween(180, easing = FastOutSlowInEasing), label = "scale",
     )
     // 0..1: how much of the glass effect is showing (fades in and out)
     val glass by animateFloatAsState(if (focused) 1f else 0f, tween(220, easing = FastOutSlowInEasing), label = "glass")

@@ -20,7 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -103,131 +103,133 @@ class GlassState {
 
 val LocalGlass = staticCompositionLocalOf<GlassState?> { null }
 
+/** The system's "remove animations" / animation scale 0: move with no bounce, done within 90 ms */
+private fun reducedMotion(): Boolean = runCatching {
+    android.provider.Settings.Global.getFloat(
+        org.phoenicx.nova.NovaApp.instance.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+    ) == 0f
+}.getOrDefault(false)
+
+/**
+ * "Liquid glass" highlight: ONE translucent pane above the screen that glides to the highlighted card.
+ *  - Glass body = the card's size × its highlight scale (×1.10 for posters), centred on it; corners × the same.
+ *  - Finish (drawn once and kept as a GPU layer; moving only changes its translation):
+ *    1. outer glow: 12 thin rings in the 6 dp around it, white 19 % at the edge fading to ~0;
+ *    2. body: white 24 % (top) → 7 % (bottom);  3. shine over the top 45 %: white 40 % → 0;
+ *    4. rim: 1.5 dp, white 80 %.  No blur: the card stays sharp under it.
+ *  - Movement: two independent springs (X and Y), stiffness 260, damping ratio 0.58, mass 1:
+ *    ~0.2 s to arrive, ~10 % overshoot, settled in ~0.45 s. A new target mid-flight keeps the current
+ *    speed (no stop, no restart), so holding an arrow key is one flowing motion. Scrolling moves it
+ *    with the content at once; the spring runs on top of that.
+ *  - First highlight: appears right on the card (fade in 180 ms). No highlight: fades out in 160 ms.
+ */
 @Composable
 fun BoxScope.GlassLayer(state: GlassState) {
     val target = state.rect ?: return
     val d = LocalDensity.current
-    val alpha by animateFloatAsState(if (state.visible) 1f else 0f, tween(if (state.visible) 120 else if (state.instant) 0 else 200), label = "glassAlpha")
-    val glare = remember { Animatable(-1f) }
+    val reduced = remember { reducedMotion() }
+    val alpha by animateFloatAsState(
+        if (state.visible) 1f else 0f,
+        tween(if (state.visible) 180 else if (state.instant) 0 else 160),
+        label = "glassAlpha",
+    )
 
-    // The card grows a little when highlighted: make the glass match that size
-    val s = state.scale
-    val tl = target.left - target.width * (s - 1) / 2
-    val tt = target.top - target.height * (s - 1) / 2
-    val tw = target.width * s
-    val th = target.height * s
-    val latest = androidx.compose.runtime.rememberUpdatedState(Rect(tl, tt, tl + tw, tt + th))
+    // Glass body: the card × its highlight scale, centred on the card's layout position (not its animated size)
+    val s = state.scale.coerceAtLeast(1f)
+    val bw = target.width * s
+    val bh = target.height * s
+    val cx = target.center.x
+    val cy = target.center.y
+    val latest = androidx.compose.runtime.rememberUpdatedState(Offset(cx, cy))
 
-    // The glass is drawn at "the card + a gap that shrinks to zero". When the page scrolls the card moves and
-    // the glass moves with it straight away (no lag); only the jump from the old card to the new one is animated.
-    val dx = remember { Animatable(0f) }
-    val dy = remember { Animatable(0f) }
-    val dw = remember { Animatable(0f) }
-    val dh = remember { Animatable(0f) }
-    val drawn = remember { arrayOfNulls<Rect>(1) }
+    // Offset of the glass from the card's centre, animated back to zero. The card's own position is applied
+    // straight away (so scrolling carries the glass with the content), the spring runs on top of it.
+    val ox = remember { Animatable(0f) }
+    val oy = remember { Animatable(0f) }
+    val drawnCenter = remember { arrayOfNulls<Offset>(1) }
 
     LaunchedEffect(state.moves) {
-        val prev = drawn[0]
+        val prev = drawnCenter[0]
         val now = latest.value
         if (prev == null || !state.visible) {
-            dx.snapTo(0f); dy.snapTo(0f); dw.snapTo(0f); dh.snapTo(0f)
-        } else coroutineScope {
-            dx.snapTo(prev.left - now.left); dy.snapTo(prev.top - now.top)
-            dw.snapTo(prev.width - now.width); dh.snapTo(prev.height - now.height)
-            // A quick glide you can still see (about a quarter of a second), settling with a tiny bounce
-            val hop = spring<Float>(dampingRatio = 0.8f, stiffness = 330f)
-            launch { dx.animateTo(0f, hop) }
-            launch { dy.animateTo(0f, hop) }
-            launch { dw.animateTo(0f, hop) }
-            launch { dh.animateTo(0f, hop) }
+            ox.snapTo(0f); oy.snapTo(0f)
+            return@LaunchedEffect
         }
-        glare.snapTo(-0.6f)
-        glare.animateTo(1.6f, tween(650, easing = FastOutSlowInEasing))
+        // Keep the speed it has right now: retarget, never restart
+        val vx = ox.velocity
+        val vy = oy.velocity
+        ox.snapTo(prev.x - now.x)
+        oy.snapTo(prev.y - now.y)
+        coroutineScope {
+            if (reduced) {
+                launch { ox.animateTo(0f, tween(90)) }
+                launch { oy.animateTo(0f, tween(90)) }
+            } else {
+                val glide = spring<Float>(dampingRatio = 0.58f, stiffness = 260f)
+                launch { ox.animateTo(0f, glide, initialVelocity = vx) }
+                launch { oy.animateTo(0f, glide, initialVelocity = vy) }
+            }
+        }
     }
-    LaunchedEffect(state.visible) { if (!state.visible) drawn[0] = null }
-
-    val gx = tl + dx.value
-    val gy = tt + dy.value
-    val gw = (tw + dw.value).coerceAtLeast(1f)
-    val gh = (th + dh.value).coerceAtLeast(1f)
-    if (state.visible) drawn[0] = Rect(gx, gy, gx + gw, gy + gh)
+    LaunchedEffect(state.visible) { if (!state.visible) drawnCenter[0] = null }
 
     if (alpha <= 0.01f || state.pending) return
-    // Google TV style: a thin frosted glass frame around the highlighted tile, tinted with the theme colour,
-    // plus a light glassy sheen over the tile itself
-    val pad = with(d) { 4.dp.toPx() }
+    val glow = with(d) { 6.dp.toPx() }
     val shape = state.shape
-    val tint = Nova.Cyan   // the theme's main colour
     Box(
         Modifier
-            .offset { IntOffset((gx - pad).roundToInt(), (gy - pad).roundToInt()) }
-            .size(with(d) { (gw + pad * 2).toDp() }, with(d) { (gh + pad * 2).toDp() })
+            .size(with(d) { (bw + glow * 2).toDp() }, with(d) { (bh + glow * 2).toDp() })
             .graphicsLayer {
+                // Only translation and opacity change while it moves: the drawing itself is cached
+                val gx = cx + ox.value
+                val gy = cy + oy.value
+                if (state.visible) drawnCenter[0] = Offset(gx, gy)
+                translationX = gx - bw / 2 - glow
+                translationY = gy - bh / 2 - glow
                 this.alpha = alpha
-                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
             }
-            .drawWithContent {
-                val inner = androidx.compose.ui.geometry.Size(size.width - pad * 2, size.height - pad * 2)
-                // The tile is shown slightly bigger while highlighted, and so are its rounded corners
-                val raw = shape.createOutline(
-                    androidx.compose.ui.geometry.Size(inner.width / s, inner.height / s), layoutDirection, this,
+            .drawWithCache {
+                // Corner radius = the card's radius × the same scale
+                val base = shape.createOutline(
+                    androidx.compose.ui.geometry.Size(bw / s, bh / s), layoutDirection, this,
                 )
-                val innerOutline: androidx.compose.ui.graphics.Outline
-                val outerOutline: androidx.compose.ui.graphics.Outline
-                if (raw is androidx.compose.ui.graphics.Outline.Rounded) {
-                    // Same curve as the tile, and the outside edge curves a little wider by the frame's width,
-                    // so the frame is the same thickness all the way round
-                    val r = (raw.roundRect.topLeftCornerRadius.x * s).coerceAtMost(minOf(inner.width, inner.height) / 2)
-                    innerOutline = androidx.compose.ui.graphics.Outline.Rounded(
-                        androidx.compose.ui.geometry.RoundRect(0f, 0f, inner.width, inner.height, androidx.compose.ui.geometry.CornerRadius(r))
-                    )
-                    outerOutline = androidx.compose.ui.graphics.Outline.Rounded(
-                        androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, androidx.compose.ui.geometry.CornerRadius(r + pad))
-                    )
-                } else {
-                    innerOutline = shape.createOutline(inner, layoutDirection, this)
-                    outerOutline = shape.createOutline(size, layoutDirection, this)
+                val r = if (base is androidx.compose.ui.graphics.Outline.Rounded)
+                    (base.roundRect.topLeftCornerRadius.x * s).coerceAtMost(minOf(bw, bh) / 2) else 0f
+                fun rr(inset: Float) = androidx.compose.ui.geometry.RoundRect(
+                    glow + inset, glow + inset, glow + bw - inset, glow + bh - inset,
+                    androidx.compose.ui.geometry.CornerRadius((r - inset).coerceAtLeast(0f)),
+                )
+                val body = androidx.compose.ui.graphics.Path().apply { addRoundRect(rr(0f)) }
+                // 12 rings across the 6 dp outside the edge: 19 % at the edge, evenly down to ~0
+                val ringW = glow / 12f
+                val rings = (0 until 12).map { i ->
+                    val out = ringW * (i + 0.5f)
+                    androidx.compose.ui.graphics.Path().apply { addRoundRect(rr(-out)) } to (0.19f * (1f - i / 12f))
                 }
-                // Frame: frosted white with a very light shade of the theme colour
-                drawOutline(
-                    outerOutline,
-                    Brush.verticalGradient(
-                        listOf(
-                            androidx.compose.ui.graphics.lerp(Color.White, tint, 0.18f).copy(alpha = 0.75f),
-                            androidx.compose.ui.graphics.lerp(Color.White, tint, 0.35f).copy(alpha = 0.50f),
-                            androidx.compose.ui.graphics.lerp(Color.White, tint, 0.45f).copy(alpha = 0.40f),
-                        )
-                    ),
+                val shineH = bh * 0.45f
+                val bodyBrush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.07f)),
+                    startY = glow, endY = glow + bh,
                 )
-                // Thin bright rim on the outside edge
-                drawOutline(
-                    outerOutline,
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), tint.copy(alpha = 0.6f))),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f.dp.toPx()),
+                val shineBrush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0f)),
+                    startY = glow, endY = glow + shineH,
                 )
-                translate(pad, pad) {
-                    // Cut the tile out of the frame...
-                    drawOutline(innerOutline, Color.Black, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
-                    // ...then lay a light glass sheen over it: brighter at the top, a hint of the theme colour, clear below
-                    drawOutline(
-                        innerOutline,
-                        Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = 0.20f),
-                            0.30f to tint.copy(alpha = 0.07f),
-                            0.6f to Color.Transparent,
-                        ),
-                    )
-                    // A light glare passing across the glass when it lands
-                    val ww = inner.width
-                    val sx = glare.value * ww
-                    drawOutline(
-                        innerOutline,
-                        Brush.linearGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent),
-                            start = Offset(sx - ww * 0.35f, 0f),
-                            end = Offset(sx + ww * 0.05f, inner.height),
-                        ),
-                    )
+                val rimW = 1.5.dp.toPx()
+                val rim = androidx.compose.ui.graphics.Path().apply { addRoundRect(rr(rimW / 2)) }
+                onDrawBehind {
+                    // 1. outer glow
+                    rings.forEach { (p, a) ->
+                        drawPath(p, Color.White.copy(alpha = a), style = androidx.compose.ui.graphics.drawscope.Stroke(ringW))
+                    }
+                    // 2. body
+                    drawPath(body, bodyBrush)
+                    // 3. top shine, top 45 % only
+                    androidx.compose.ui.graphics.drawscope.clipRect(0f, glow, size.width, glow + shineH) {
+                        drawPath(body, shineBrush)
+                    }
+                    // 4. rim
+                    drawPath(rim, Color.White.copy(alpha = 0.80f), style = androidx.compose.ui.graphics.drawscope.Stroke(rimW))
                 }
             }
     )
