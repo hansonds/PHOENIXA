@@ -3,7 +3,6 @@ package org.phoenicx.nova.ui.screens
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Logout
-import androidx.compose.material.icons.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Text
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -279,7 +277,7 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             }
 
             SectionLabel("Account")
-            NovaButton("Sign out", Icons.Outlined.Logout) { onSignOut() }
+            NovaButton("Sign out", Icons.AutoMirrored.Outlined.Logout) { onSignOut() }
 
             // Only server admins see the crash report (to send it to the developer)
             if (isAdmin) crash?.let { report ->
@@ -506,7 +504,7 @@ private fun QuickConnectDialog(onDismiss: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         if (busy) Box(Modifier.size(48.dp)) { org.phoenicx.nova.ui.components.NovaLoader() }
         else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NovaButton("Sign in", Icons.Outlined.Login, primary = true) { go() }
+            NovaButton("Sign in", Icons.AutoMirrored.Outlined.Login, primary = true) { go() }
             NovaButton("Close", onClick = onDismiss)
         }
         result?.let {

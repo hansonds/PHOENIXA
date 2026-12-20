@@ -41,7 +41,6 @@ import org.phoenicx.nova.ui.Navigator
 import org.phoenicx.nova.ui.Screen
 import org.phoenicx.nova.ui.components.CenterMessage
 import org.phoenicx.nova.ui.components.FocusSurface
-import org.phoenicx.nova.ui.components.NovaLoader
 import org.phoenicx.nova.ui.components.PosterCard
 import org.phoenicx.nova.ui.components.TopNav
 import org.phoenicx.nova.ui.components.api

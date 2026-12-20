@@ -85,7 +85,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -102,8 +101,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -1334,7 +1333,7 @@ private fun BoxScope.SwipeIndicator(g: SwipeLevels) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                if (kind == "volume") (if (g.level <= 0f) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp) else Icons.Outlined.LightMode,
+                if (kind == "volume") (if (g.level <= 0f) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp) else Icons.Outlined.LightMode,
                 null, tint = Color.White, modifier = Modifier.size(26.dp),
             )
             Spacer(Modifier.height(10.dp))

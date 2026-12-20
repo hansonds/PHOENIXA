@@ -49,7 +49,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -79,7 +78,6 @@ import org.phoenicx.nova.ui.components.GlassChip
 import org.phoenicx.nova.ui.components.LandscapeCard
 import org.phoenicx.nova.ui.components.MetaRow
 import org.phoenicx.nova.ui.components.NovaButton
-import org.phoenicx.nova.ui.components.NovaLoader
 import org.phoenicx.nova.ui.components.PersonCard
 import org.phoenicx.nova.ui.components.EdgeScroll
 import androidx.compose.foundation.lazy.rememberLazyListState

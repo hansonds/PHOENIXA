@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -85,7 +84,6 @@ import org.phoenicx.nova.ui.components.EdgeScroll
 import org.phoenicx.nova.ui.components.LandscapeCard
 import org.phoenicx.nova.ui.components.MetaRow
 import org.phoenicx.nova.ui.components.NovaButton
-import org.phoenicx.nova.ui.components.NovaLoader
 import org.phoenicx.nova.ui.components.PosterCard
 import org.phoenicx.nova.ui.components.SectionTitle
 import org.phoenicx.nova.ui.components.TopNav

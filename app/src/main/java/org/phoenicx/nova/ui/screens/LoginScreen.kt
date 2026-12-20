@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.Text
@@ -38,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -184,7 +182,7 @@ fun LoginScreen(onLoggedIn: () -> Unit, onCancel: (() -> Unit)? = null) {
                     if (error != null) Text(error!!, style = NovaType.Label, color = Nova.Rose)
                     if (busy) Box(Modifier.fillMaxWidth().height(48.dp)) { NovaLoader() }
                     else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NovaButton("Sign In", Icons.Outlined.Login, primary = true) { signIn() }
+                        NovaButton("Sign In", Icons.AutoMirrored.Outlined.Login, primary = true) { signIn() }
                         NovaButton("Quick Connect", Icons.Outlined.QrCode2) { quickConnect() }
                     }
                     if (onCancel != null && !busy) NovaButton("Back to profiles") { onCancel() }

@@ -5,10 +5,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -19,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -28,16 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawOutline
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import org.phoenicx.nova.ui.theme.Nova
-import kotlin.math.roundToInt
 
 /**
  * TV: one pane of "glass" that glides from the highlighted card to the next one, like Apple TV.
@@ -89,20 +81,6 @@ class GlassState {
     fun leavePage() {
         left = owner; owner = null; waitingForPlace = false; pending = false
         instant = true; visible = false
-    }
-
-    private var stash: Any? = null
-
-    /** A full-screen panel opened over the page (biography, story): the glass must not float on top of it */
-    fun hide() {
-        if (owner != null) stash = owner
-        owner = null; waitingForPlace = false; pending = false; instant = true; visible = false
-    }
-
-    /** The panel closed: the glass comes back on the card that had it (unless another card took it meanwhile) */
-    fun reveal() {
-        val s = stash; stash = null
-        if (owner == null && s != null) { owner = s; instant = false; visible = true; moves++ }
     }
 
     /** [gone]: the card itself was removed (a closed menu, a reloaded list): vanish at once, no fading ghost */

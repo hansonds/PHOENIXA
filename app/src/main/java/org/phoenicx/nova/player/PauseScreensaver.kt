@@ -7,9 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -44,7 +42,7 @@ import org.phoenicx.nova.data.Item
 import org.phoenicx.nova.ui.theme.NovaType
 
 /** How long each picture stays, and how long one fades into the next */
-private const val HOLD_MS = 3000L
+private const val HOLD_MS = 5000L
 private const val FADE_MS = 900
 
 /**

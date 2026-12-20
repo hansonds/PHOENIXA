@@ -34,7 +34,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tv
@@ -613,7 +613,7 @@ private fun MessageComposer(t: TorviaAdminInfo) {
             Box(Modifier.size(48.dp)) { NovaLoader() }
             Spacer(Modifier.width(10.dp))
             Text("Sending…", style = NovaType.Label, color = Nova.TextDim)
-        } else NovaButton("Send", Icons.Outlined.Send, primary = true) {
+        } else NovaButton("Send", Icons.AutoMirrored.Outlined.Send, primary = true) {
             if (sending) return@NovaButton
             if (message.isBlank()) { result = "Write a message first." to false; return@NovaButton }
             sending = true; result = null

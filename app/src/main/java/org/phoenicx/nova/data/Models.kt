@@ -192,7 +192,7 @@ data class Item(
     val audioLanguages: List<String>
         get() = streams.filter { it.type == "Audio" }.mapNotNull { s ->
             val code = s.language?.trim()?.takeIf { it.isNotEmpty() && !it.equals("und", true) } ?: return@mapNotNull null
-            runCatching { java.util.Locale(code).getDisplayLanguage(java.util.Locale.ENGLISH) }.getOrNull()
+            runCatching { java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.ENGLISH) }.getOrNull()
                 ?.takeIf { it.isNotBlank() && !it.equals(code, true) }
                 ?.replaceFirstChar { it.uppercase() } ?: code.uppercase()
         }.distinct()

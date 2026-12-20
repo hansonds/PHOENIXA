@@ -4,11 +4,6 @@ import org.phoenicx.nova.ui.components.tvReadMoreKeys
 import org.phoenicx.nova.ui.components.toggle
 import org.phoenicx.nova.ui.theme.Lay
 import androidx.compose.foundation.background
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,15 +14,10 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -420,78 +409,5 @@ private fun FilterPill(label: String, count: Int, on: Boolean, onClick: () -> Un
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text("$label  $count", style = NovaType.Label, color = if (on) Nova.Text else Nova.TextDim, maxLines = 1)
-    }
-}
-
-/** Full biography, scrolled with up/down on the remote; Back closes it. */
-@Composable
-internal fun BioOverlay(name: String, bio: String, onClose: () -> Unit) {
-    val scroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val req = remember { FocusRequester() }
-    // TV: the remote's glass highlight is drawn above everything; hide it while this panel is open
-    val glass = org.phoenicx.nova.ui.components.LocalGlass.current
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        glass?.hide()
-        onDispose { glass?.reveal() }
-    }
-    // Opens with a short fade and grow
-    val show = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { show.animateTo(1f, androidx.compose.animation.core.tween(220)) }
-    LaunchedEffect(Unit) {
-        // Take the remote's focus (try a few times: the panel may need a frame to appear)
-        repeat(10) { delay(40); if (runCatching { req.requestFocus() }.isSuccess) return@LaunchedEffect }
-    }
-    BackHandler { onClose() }
-    Box(
-        Modifier.fillMaxSize()
-            .graphicsLayer { alpha = show.value }
-            .background(Nova.BgDeep.copy(alpha = 0.90f))
-            .pointerInput(Unit) { detectTapGestures { onClose() } },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 900.dp)
-                .fillMaxWidth(0.8f)
-                .fillMaxHeight(0.82f)
-                .graphicsLayer { val k = 0.94f + 0.06f * show.value; scaleX = k; scaleY = k }
-                .pointerInput(Unit) { detectTapGestures { } }
-                .clip(RoundedCornerShape(26.dp))
-                .background(Nova.Surface)
-                .border(1.dp, Nova.Stroke, RoundedCornerShape(26.dp))
-                .padding(36.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, style = NovaType.Title, color = Nova.Text, modifier = Modifier.weight(1f))
-                Text(if (org.phoenicx.nova.NovaApp.instance.isTv) "▲ ▼ scroll   ·   Back to close" else "Tap outside to close", style = NovaType.Label, color = Nova.TextFaint)
-            }
-            Spacer(Modifier.height(18.dp))
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .focusRequester(req)
-                    .onPreviewKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (e.key) {
-                            Key.DirectionDown -> { scope.launch { scroll.animateScrollBy(260f) }; true }
-                            Key.DirectionUp -> { scope.launch { scroll.animateScrollBy(-260f) }; true }
-                            Key.DirectionCenter, Key.Enter, Key.Back, Key.Escape -> { onClose(); true }
-                            // keep the highlight inside the panel, but let every other key (Back, Home…) work
-                            Key.DirectionLeft, Key.DirectionRight -> true
-                            else -> false
-                        }
-                    }
-                    .focusable()
-            ) {
-                Text(
-                    bio,
-                    style = NovaType.Body.copy(fontSize = 17.sp, lineHeight = 28.sp),
-                    color = Nova.Text,
-                    modifier = Modifier.verticalScroll(scroll),
-                )
-            }
-        }
     }
 }
