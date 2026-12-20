@@ -576,7 +576,7 @@ private fun StoryCard(it: Item, requester: FocusRequester) {
             // The story opens right here: OK unfolds it, ▲ ▼ scroll it, OK folds it again
             if (it.overview.isNotBlank()) org.phoenicx.nova.ui.components.TvReadMoreText(
                 st, it.overview, NovaType.Body, Color.White.copy(alpha = 0.90f), lines = 4,
-                maxOpenHeight = 260.dp, focused = focused,
+                maxOpenHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.42f).dp, focused = focused,
             )
             if (credits.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))

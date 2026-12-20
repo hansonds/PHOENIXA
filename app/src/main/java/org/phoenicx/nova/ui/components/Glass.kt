@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawOutline
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -152,6 +153,14 @@ fun BoxScope.GlassLayer(state: GlassState) {
     // straight away (so scrolling carries the glass with the content), the spring runs on top of it.
     val ox = remember { Animatable(0f) }
     val oy = remember { Animatable(0f) }
+    // A soft light that sweeps once across the glass each time it lands on a card (-1 = not showing)
+    val glare = remember { Animatable(-1f) }
+    LaunchedEffect(state.moves) {
+        if (reduced) return@LaunchedEffect
+        glare.snapTo(-0.5f)
+        glare.animateTo(1.5f, tween(750, delayMillis = 90, easing = FastOutSlowInEasing))
+        glare.snapTo(-1f)
+    }
     val drawnCenter = remember { arrayOfNulls<Offset>(1) }
 
     LaunchedEffect(state.moves) {
@@ -239,5 +248,34 @@ fun BoxScope.GlassLayer(state: GlassState) {
                     drawPath(rim, Color.White.copy(alpha = 0.80f), style = androidx.compose.ui.graphics.drawscope.Stroke(rimW))
                 }
             }
-    )
+    ) {
+        // The sweeping light, in its own layer so the glass underneath is never redrawn
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithCache {
+                    val base = shape.createOutline(androidx.compose.ui.geometry.Size(bw / s, bh / s), layoutDirection, this)
+                    val r = if (base is androidx.compose.ui.graphics.Outline.Rounded)
+                        (base.roundRect.topLeftCornerRadius.x * s).coerceAtMost(minOf(bw, bh) / 2) else 0f
+                    val body = androidx.compose.ui.graphics.Path().apply {
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(glow, glow, glow + bw, glow + bh, androidx.compose.ui.geometry.CornerRadius(r)))
+                    }
+                    onDrawBehind {
+                        val g = glare.value
+                        if (g <= -0.99f) return@onDrawBehind
+                        val x = glow + g * bw
+                        clipPath(body) {
+                            drawRect(
+                                Brush.linearGradient(
+                                    listOf(Color.Transparent, Color.White.copy(alpha = 0.26f), Color.Transparent),
+                                    start = Offset(x - bw * 0.45f, glow),
+                                    end = Offset(x + bw * 0.05f, glow + bh),
+                                )
+                            )
+                        }
+                    }
+                }
+        )
+    }
 }

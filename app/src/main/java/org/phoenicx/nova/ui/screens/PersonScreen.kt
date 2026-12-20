@@ -150,7 +150,28 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
     // TV: a compact top (photo beside name, dates and numbers) so the biography gets the room.
     // The biography sits on a glass card; the whole card takes the remote's highlight and OK opens
     // it in full.
-    val infoPanel: @Composable () -> Unit = {
+    // TV biography, open or folded (opened: the photo and numbers fold away so the text gets the whole
+    // height of the screen, with the name kept at the top)
+    val bioSt = org.phoenicx.nova.ui.components.rememberTvReadMore(bio)
+    val infoPanel: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { panelH ->
+        androidx.compose.animation.AnimatedVisibility(
+            visible = bioSt.open,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+                androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280)),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(280)),
+        ) {
+            Text(p?.name ?: name, style = NovaType.Title.copy(fontSize = 24.sp), color = Nova.Text, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.dp))
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !bioSt.open,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+                androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280)),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(280)),
+        ) {
+        Column {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
@@ -185,11 +206,13 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
         Spacer(Modifier.height(14.dp))
         Stats(nMovies, nShows, span, center = true)
         Spacer(Modifier.height(14.dp))
+        }
+        }
         if (bio == null) {
             Text("No biography available.", style = NovaType.Label, color = Nova.TextFaint)
         } else {
             // Opens right here: OK unfolds it, ▲ ▼ scroll it, OK folds it again
-            val st = org.phoenicx.nova.ui.components.rememberTvReadMore(bio)
+            val st = bioSt
             org.phoenicx.nova.ui.components.FocusSurface(
                 onClick = { bioScope.launch { st.toggle() } },
                 modifier = Modifier.fillMaxWidth().tvReadMoreKeys(st),
@@ -205,7 +228,9 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
                     Spacer(Modifier.height(6.dp))
                     org.phoenicx.nova.ui.components.TvReadMoreText(
                         st, bio, NovaType.Body.copy(fontSize = 14.sp, lineHeight = 21.sp), Color.White.copy(alpha = 0.90f),
-                        lines = 9, maxOpenHeight = 360.dp, focused = focused,
+                        lines = 9,
+                        // name (~48) + card padding, caption and arrow line (~110) + a margin at the bottom
+                        maxOpenHeight = (panelH - 190.dp).coerceAtLeast(140.dp), focused = focused,
                     )
                 }
             }
@@ -261,8 +286,11 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
         }
     } else {
     Row(Modifier.fillMaxSize().padding(start = 56.dp, top = 36.dp)) {
-        Column(Modifier.width(380.dp).padding(end = 28.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            infoPanel()
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(380.dp).fillMaxHeight()) {
+            val panelH = maxHeight
+            Column(Modifier.fillMaxSize().padding(end = 28.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                infoPanel(panelH)
+            }
         }
 
         Column(Modifier.weight(1f)) {
