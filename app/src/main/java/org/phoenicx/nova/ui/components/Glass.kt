@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawOutline
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -225,7 +226,7 @@ fun BoxScope.GlassLayer(state: GlassState) {
                     // 2. body
                     drawPath(body, bodyBrush)
                     // 3. top shine, top 45 % only
-                    androidx.compose.ui.graphics.drawscope.clipRect(0f, glow, size.width, glow + shineH) {
+                    clipRect(0f, glow, size.width, glow + shineH) {
                         drawPath(body, shineBrush)
                     }
                     // 4. rim
