@@ -163,7 +163,11 @@ fun FocusSurface(
  */
 @OptIn(ExperimentalFoundationApi::class)
 fun edgeSpec(startMarginPx: Float, endMarginPx: Float) = object : BringIntoViewSpec {
-    override val scrollAnimationSpec: AnimationSpec<Float> = tween(160, easing = FastOutSlowInEasing)
+    // A soft, flowing glide (no bounce) instead of a quick 0.16 s jump. A spring also keeps its speed when
+    // the next press arrives mid-way, so holding an arrow key slides the row in one smooth motion.
+    override val scrollAnimationSpec: AnimationSpec<Float> = androidx.compose.animation.core.spring(
+        dampingRatio = 1f, stiffness = 150f,
+    )
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val start = startMarginPx
         val end = containerSize - endMarginPx

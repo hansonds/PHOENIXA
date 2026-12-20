@@ -1,5 +1,7 @@
 package org.phoenicx.nova.ui.screens
 
+import org.phoenicx.nova.ui.components.tvReadMoreKeys
+import org.phoenicx.nova.ui.components.toggle
 import org.phoenicx.nova.ui.theme.Lay
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
@@ -107,12 +109,7 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
     var error by remember { mutableStateOf<String?>(null) }
     val firstCard = remember { FocusRequester() }
     val readMoreReq = remember { FocusRequester() }
-    var showBio by remember { mutableStateOf(false) }
-    var bioWasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(showBio) {
-        if (showBio) bioWasOpen = true
-        else if (bioWasOpen) { delay(60); runCatching { readMoreReq.requestFocus() } }
-    }
+    val bioScope = rememberCoroutineScope()
 
     LaunchedEffect(personId) {
         try {
@@ -191,9 +188,11 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
         if (bio == null) {
             Text("No biography available.", style = NovaType.Label, color = Nova.TextFaint)
         } else {
-            var more by remember(bio) { mutableStateOf(false) }
+            // Opens right here: OK unfolds it, ▲ ▼ scroll it, OK folds it again
+            val st = org.phoenicx.nova.ui.components.rememberTvReadMore(bio)
             org.phoenicx.nova.ui.components.FocusSurface(
-                onClick = { showBio = true }, modifier = Modifier.fillMaxWidth(),
+                onClick = { bioScope.launch { st.toggle() } },
+                modifier = Modifier.fillMaxWidth().tvReadMoreKeys(st),
                 shape = RoundedCornerShape(18.dp), focusedScale = 1.02f, focusRequester = readMoreReq,
             ) { focused ->
                 Column(
@@ -204,24 +203,10 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
                 ) {
                     Text("BIOGRAPHY", style = NovaType.Caption, color = Nova.Cyan)
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        bio,
-                        style = NovaType.Body.copy(fontSize = 14.sp, lineHeight = 21.sp), color = Color.White.copy(alpha = 0.90f),
-                        maxLines = 9, overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { more = it.hasVisualOverflow },
+                    org.phoenicx.nova.ui.components.TvReadMoreText(
+                        st, bio, NovaType.Body.copy(fontSize = 14.sp, lineHeight = 21.sp), Color.White.copy(alpha = 0.90f),
+                        lines = 9, maxOpenHeight = 360.dp, focused = focused,
                     )
-                    if (more) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Icon(
-                                androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, null,
-                                tint = if (focused) Nova.Cyan else Nova.TextDim, modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (focused) "Press OK to read it all" else "Read it all",
-                                style = NovaType.Label, color = if (focused) Nova.Text else Nova.TextDim)
-                        }
-                    }
                 }
             }
         }
@@ -312,7 +297,6 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
         }
     }
     }
-    if (showBio) BioOverlay(p?.name ?: name, p?.overview ?: "", onClose = { showBio = false })
     }
 }
 

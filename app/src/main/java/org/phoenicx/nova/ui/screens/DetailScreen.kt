@@ -69,6 +69,8 @@ import org.phoenicx.nova.ui.Screen
 import org.phoenicx.nova.ui.components.BackdropLayer
 import org.phoenicx.nova.ui.components.CenterMessage
 import org.phoenicx.nova.ui.components.FocusSurface
+import org.phoenicx.nova.ui.components.tvReadMoreKeys
+import org.phoenicx.nova.ui.components.toggle
 import org.phoenicx.nova.ui.components.OptionSheet
 import org.phoenicx.nova.ui.components.SheetOption
 import org.phoenicx.nova.data.PlaySelection
@@ -100,14 +102,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     val scope = rememberCoroutineScope()
     // Opened by tapping a poster just now: the poster grows into this page (and shrinks back on Back)
     val sharedSlot = remember(itemId) { org.phoenicx.nova.ui.components.SharedPoster.claim(itemId) }
-    var showStory by remember { mutableStateOf(false) }
     val storyReq = remember { FocusRequester() }
-    val storyWasOpen = remember { booleanArrayOf(false) }
-    // The whole story closed: the remote's highlight goes back to the story card
-    LaunchedEffect(showStory) {
-        if (showStory) storyWasOpen[0] = true
-        else if (storyWasOpen[0]) { kotlinx.coroutines.delay(60); runCatching { storyReq.requestFocus() } }
-    }
     var item by remember { mutableStateOf<Item?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -284,7 +279,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                 // TV: tagline, story and credits on a dark glass card (readable on any picture).
                                 // A long story: the card takes the remote's highlight and OK opens it all.
                                 Spacer(Modifier.height(16.dp))
-                                StoryCard(it, storyReq) { showStory = true }
+                                StoryCard(it, storyReq)
                             }
                             Spacer(Modifier.height(24.dp))
                             ActionRow(it, nextUp, playRequester,
@@ -548,13 +543,12 @@ fun DetailScreen(nav: Navigator, itemId: String) {
             }
         }
     }
-    if (showStory) BioOverlay(it.name, it.overview, onClose = { showStory = false })
 }
 
 /** TV: tagline, story and credits on a dark glass card. A story too long for it makes the card
  *  selectable: OK opens the whole story. */
 @Composable
-private fun StoryCard(it: Item, requester: FocusRequester, onOpen: () -> Unit) {
+private fun StoryCard(it: Item, requester: FocusRequester) {
     val credits = buildList {
         it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }
             ?.let { l -> add("Directed by ${l.joinToString(", ")}") }
@@ -565,7 +559,8 @@ private fun StoryCard(it: Item, requester: FocusRequester, onOpen: () -> Unit) {
             add("Ends at $ends")
         }
     }
-    var more by remember(it.id) { mutableStateOf(false) }
+    val st = org.phoenicx.nova.ui.components.rememberTvReadMore(it.id)
+    val scope = rememberCoroutineScope()
     val body: @Composable (Boolean) -> Unit = { focused ->
         Column(
             Modifier.fillMaxWidth()
@@ -578,33 +573,22 @@ private fun StoryCard(it: Item, requester: FocusRequester, onOpen: () -> Unit) {
                 Text("“$tag”", style = NovaType.Body.copy(fontSize = 16.sp), color = Color.White)
                 Spacer(Modifier.height(8.dp))
             }
-            if (it.overview.isNotBlank()) Text(
-                it.overview, style = NovaType.Body, color = Color.White.copy(alpha = 0.90f),
-                maxLines = 4, overflow = TextOverflow.Ellipsis,
-                onTextLayout = { l -> more = l.hasVisualOverflow },
+            // The story opens right here: OK unfolds it, ▲ ▼ scroll it, OK folds it again
+            if (it.overview.isNotBlank()) org.phoenicx.nova.ui.components.TvReadMoreText(
+                st, it.overview, NovaType.Body, Color.White.copy(alpha = 0.90f), lines = 4,
+                maxOpenHeight = 260.dp, focused = focused,
             )
             if (credits.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(credits.joinToString("   ·   "), style = NovaType.Label, color = Color.White.copy(alpha = 0.60f))
             }
-            if (more) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, null,
-                        tint = if (focused) Nova.Cyan else Color.White.copy(alpha = 0.6f), modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (focused) "Press OK to read it all" else "Read it all",
-                        style = NovaType.Label, color = if (focused) Color.White else Color.White.copy(alpha = 0.6f))
-                }
-            }
         }
     }
     if (it.overview.isBlank() && it.taglines.isEmpty() && credits.isEmpty()) return
-    if (more) org.phoenicx.nova.ui.components.FocusSurface(
-        onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), focusedScale = 1.02f,
-        focusRequester = requester,
+    if (st.overflows || st.open) org.phoenicx.nova.ui.components.FocusSurface(
+        onClick = { scope.launch { st.toggle() } },
+        modifier = Modifier.fillMaxWidth().tvReadMoreKeys(st),
+        shape = RoundedCornerShape(18.dp), focusedScale = 1.02f, focusRequester = requester,
     ) { focused -> body(focused) }
     else body(false)
 }

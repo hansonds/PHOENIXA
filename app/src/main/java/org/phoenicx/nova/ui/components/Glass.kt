@@ -43,7 +43,12 @@ import kotlin.math.roundToInt
  * Focusable things report where they are; the layer on top of the screen draws the glass there.
  */
 class GlassState {
-    var rect by mutableStateOf<Rect?>(null); private set
+    var rect: Rect? = null; private set
+    /** The highlighted card's centre: read only while drawing, so scrolling moves the glass without recomposing */
+    var center by mutableStateOf(Offset.Zero); private set
+    /** The highlighted card's size: changes only when the glass lands on a card of another size */
+    var cardSize by mutableStateOf(androidx.compose.ui.geometry.Size.Zero); private set
+    var placed by mutableStateOf(false); private set
     var shape by mutableStateOf<Shape>(RoundedCornerShape(14))
         private set
     var scale by mutableStateOf(1f); private set
@@ -73,6 +78,9 @@ class GlassState {
     fun update(token: Any, r: Rect) {
         if (owner !== token) return
         rect = r
+        center = r.center
+        cardSize = r.size
+        placed = true
         if (waitingForPlace) { waitingForPlace = false; pending = false; moves++ }
     }
 
@@ -126,7 +134,7 @@ private fun reducedMotion(): Boolean = runCatching {
  */
 @Composable
 fun BoxScope.GlassLayer(state: GlassState) {
-    val target = state.rect ?: return
+    if (!state.placed) return
     val d = LocalDensity.current
     val reduced = remember { reducedMotion() }
     val alpha by animateFloatAsState(
@@ -137,11 +145,8 @@ fun BoxScope.GlassLayer(state: GlassState) {
 
     // Glass body: the card × its highlight scale, centred on the card's layout position (not its animated size)
     val s = state.scale.coerceAtLeast(1f)
-    val bw = target.width * s
-    val bh = target.height * s
-    val cx = target.center.x
-    val cy = target.center.y
-    val latest = androidx.compose.runtime.rememberUpdatedState(Offset(cx, cy))
+    val bw = state.cardSize.width * s
+    val bh = state.cardSize.height * s
 
     // Offset of the glass from the card's centre, animated back to zero. The card's own position is applied
     // straight away (so scrolling carries the glass with the content), the spring runs on top of it.
@@ -151,7 +156,7 @@ fun BoxScope.GlassLayer(state: GlassState) {
 
     LaunchedEffect(state.moves) {
         val prev = drawnCenter[0]
-        val now = latest.value
+        val now = state.center
         if (prev == null || !state.visible) {
             ox.snapTo(0f); oy.snapTo(0f)
             return@LaunchedEffect
@@ -182,8 +187,9 @@ fun BoxScope.GlassLayer(state: GlassState) {
             .size(with(d) { (bw + glow * 2).toDp() }, with(d) { (bh + glow * 2).toDp() })
             .graphicsLayer {
                 // Only translation and opacity change while it moves: the drawing itself is cached
-                val gx = cx + ox.value
-                val gy = cy + oy.value
+                val c = state.center
+                val gx = c.x + ox.value
+                val gy = c.y + oy.value
                 if (state.visible) drawnCenter[0] = Offset(gx, gy)
                 translationX = gx - bw / 2 - glow
                 translationY = gy - bh / 2 - glow
