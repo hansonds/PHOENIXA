@@ -310,7 +310,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         if (fps > 0f) rateChecked = true
         val switching = fps > 0f && activity != null && FrameRate.match(activity, fps)
         // (In a watch party the group decides when it starts)
-        if (!switching || startPaused || activity == null) { player.playWhenReady = !startPaused; return }
+        if (!switching || startPaused) { player.playWhenReady = !startPaused; return }
         player.playWhenReady = false
         rateJob = scope.launch {
             FrameRate.settle(activity)
