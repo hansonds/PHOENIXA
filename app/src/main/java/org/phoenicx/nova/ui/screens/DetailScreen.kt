@@ -159,6 +159,10 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     }
 
     LaunchedEffect(itemId) { load() }
+    // The server has just got a newer position: show it on the Resume button
+    val saved = org.phoenicx.nova.data.WatchPosition.version
+    val savedAtOpen = remember { saved }
+    LaunchedEffect(saved) { if (saved != savedAtOpen) load() }
     LifecycleResumeEffect(itemId) {
         // refresh progress after returning from the player
         // (again a moment later: the player tells the server its last position while closing)

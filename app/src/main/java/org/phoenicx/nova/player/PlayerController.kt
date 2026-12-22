@@ -394,8 +394,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 val prev = source
                 val prevItem = item
                 if (prev != null && prevItem != null && prevItem.id != itemId && player.currentMediaItem?.mediaId == prevItem.id) {
-                    val ticks = player.currentPosition * 10_000
-                    scope.launch { api.reportStopped(prevItem.id, prev, ticks) }
+                    // The episode before: keep where it was left (or that it's finished)
+                    closeOut(prevItem, prev, player.currentPosition, ended = player.playbackState == Player.STATE_ENDED)
                 }
                 // Ask the server for the item and the stream at the same time (faster start)
                 val itemD = scope.async { api.item(itemId) }
@@ -444,7 +444,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 // progress is saved and it shows under Continue watching (newer Jellyfin servers
                 // no longer do this by themselves when playback starts)
                 if (!offline && it.played) {
-                    runCatching { api.setPlayed(itemId, false) }
+                    runCatching { api.setPlayed(itemId, false, byHand = false) }
                     item = it.copy(played = false)
                 }
                 api.reportStart(itemId, src, startTicks)
@@ -503,8 +503,11 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         // Save where you are, now and then
         progressJob = scope.launch {
             while (isActive) {
-                delay(10_000)
-                if (player.currentMediaItem?.mediaId == rec.id) org.phoenicx.nova.download.Downloads.saveResume(rec.id, player.currentPosition)
+                delay(5_000)
+                if (player.currentMediaItem?.mediaId == rec.id) {
+                    org.phoenicx.nova.download.Downloads.saveResume(rec.id, player.currentPosition)
+                    keepPosition()
+                }
             }
         }
     }
@@ -512,9 +515,11 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     private fun startProgressLoop() {
         progressJob?.cancel()
         progressJob = scope.launch {
+            var n = 0
             while (isActive) {
-                delay(10_000)
-                report(paused = !player.isPlaying)
+                delay(5_000)
+                keepPosition()
+                if (++n % 2 == 0) report(paused = !player.isPlaying)
             }
         }
     }
@@ -526,7 +531,47 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         // Only for the video that's really in the player (not the previous episode while the next one loads)
         if (player.currentMediaItem?.mediaId != it.id) return
         val ticks = player.currentPosition * 10_000
-        scope.launch { api.reportProgress(it.id, src, ticks, paused) }
+        // The server doesn't know how long this title is (new TorBox titles): given a position it would mark
+        // it "watched" straight away. So only say it's playing, and write the position itself.
+        val unknown = it.runTimeTicks <= 0
+        scope.launch {
+            api.reportProgress(it.id, src, if (unknown) null else ticks, paused)
+            if (unknown && ticks > 150_000_000L) runCatching { api.setPosition(it.id, ticks, System.currentTimeMillis()) }
+        }
+    }
+
+    /** Where the video really is. While a stream is being set up again the player says 0: then the last known place. */
+    private fun placeNow(): Long? {
+        val it = item ?: return null
+        val inPlayer = player.currentMediaItem?.mediaId == it.id
+        val p = if (inPlayer) player.currentPosition else 0L
+        if (inPlayer && (p > 0 || player.playbackState == Player.STATE_READY)) return p.coerceAtLeast(0)
+        return if (currentId == it.id) lastPos else null
+    }
+
+    /** Remember the place on this device ([now]: written at once, the app may be closing) */
+    private fun keepPosition(now: Boolean = false) {
+        val it = item ?: return
+        if (finished) return
+        val pos = placeNow() ?: return
+        org.phoenicx.nova.data.WatchPosition.save(it, pos, player.duration.takeIf { d -> d > 0 } ?: duration, now = now)
+    }
+
+    /** Done with a title: remember the place, tell the server, and make sure it has it */
+    private fun closeOut(it: Item, src: PlaybackSource?, positionMs: Long, ended: Boolean) {
+        org.phoenicx.nova.data.WatchPosition.save(it, positionMs, player.duration.takeIf { d -> d > 0 } ?: duration, ended = ended, now = true)
+        org.phoenicx.nova.data.WatchPosition.stopped(it, src, positionMs)
+    }
+
+    /** Home pressed, TV switched off, another app opened: from here on the app can be closed at any moment */
+    fun onBackground() {
+        if (item == null || finished) return
+        keepPosition(now = true)
+        if (offline) org.phoenicx.nova.data.WatchPosition.sync()
+        else {
+            report(paused = true)
+            org.phoenicx.nova.data.WatchPosition.later()
+        }
     }
 
     fun tick() {
@@ -541,8 +586,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         if (offline) {
             currentId?.let { id ->
                 org.phoenicx.nova.download.Downloads.saveResume(id, 0)
-                // Tell the server it's watched, if we're online (ignored when not)
-                CoroutineScope(Dispatchers.IO).launch { runCatching { api.setPlayed(id, true) } }
+                // Tell the server it's watched (later, when there's no internet now)
+                item?.let { closeOut(it, null, player.currentPosition, ended = true) }
             }
             finished = true
             return
@@ -567,8 +612,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             // Speed is back to normal: let Dolby / DTS go straight to the TV or soundbar again
             pcmOnly = false
             // Tell the server the finished episode stopped (the new player won't know about it)
-            val src = source; val done = item; val ticks = player.currentPosition * 10_000
-            if (src != null && done != null) CoroutineScope(Dispatchers.IO).launch { api.reportStopped(done.id, src, ticks) }
+            val src = source; val done = item
+            if (src != null && done != null) closeOut(done, src, player.currentPosition, ended = player.playbackState == Player.STATE_ENDED)
             runCatching { player.release() }
             replacePlayer(buildPlayer(preferExtensions))
         }
@@ -812,13 +857,12 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             val pos = player.currentPosition
             if (!finished && pos > 0) org.phoenicx.nova.download.Downloads.saveResume(id, pos)
         }
-        val src = source
-        val it = item
-        val ticks = player.currentPosition * 10_000
         progressJob?.cancel()
-        if (src != null && it != null) {
-            // fire-and-forget on a detached scope so it survives activity teardown
-            CoroutineScope(Dispatchers.IO).launch { api.reportStopped(it.id, src, ticks) }
+        val it = item
+        val pos = placeNow()
+        // (A finished download has already been closed)
+        if (it != null && pos != null && !(offline && finished)) {
+            closeOut(it, source.takeIf { !offline }, pos, ended = finished || player.playbackState == Player.STATE_ENDED)
         }
         runCatching { session?.release() }
         session = null

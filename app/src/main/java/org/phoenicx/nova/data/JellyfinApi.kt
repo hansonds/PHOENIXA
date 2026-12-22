@@ -399,8 +399,38 @@ class JellyfinApi(private val prefs: Prefs) {
         call(if (fav) "POST" else "DELETE", "/Users/$userId/FavoriteItems/$id")
     }
 
-    suspend fun setPlayed(id: String, played: Boolean) {
+    /** [byHand]: the user marked it, so a position remembered on this device no longer counts */
+    suspend fun setPlayed(id: String, played: Boolean, byHand: Boolean = true) {
+        if (byHand) WatchPosition.forget(id)
         call(if (played) "POST" else "DELETE", "/Users/$userId/PlayedItems/$id")
+    }
+
+    /** What the server saved about a title for this user */
+    data class WatchState(val positionTicks: Long, val played: Boolean, val lastPlayedAt: Long)
+
+    suspend fun watchState(id: String): WatchState {
+        val u = getObj("/Users/$userId/Items/$id").optJSONObject("UserData") ?: JSONObject()
+        val at = u.optStringOrNull("LastPlayedDate")?.let { d ->
+            runCatching {
+                java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+                    .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(d.take(19))?.time
+            }.getOrNull()
+        } ?: 0L
+        return WatchState(u.optLong("PlaybackPositionTicks"), u.optBoolean("Played"), at)
+    }
+
+    /** Writes the resume position itself (Jellyfin's own rules can throw a reported position away) */
+    suspend fun setPosition(id: String, ticks: Long, watchedAt: Long) {
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(watchedAt))
+        val body = JSONObject().put("PlaybackPositionTicks", ticks).put("Played", false).put("LastPlayedDate", date)
+        try {
+            call("POST", "/UserItems/$id/UserData?userId=$userId", body)
+        } catch (e: ApiException) {
+            // Older servers have it at another address
+            if (e.code != 404 && e.code != 405) throw e
+            call("POST", "/Users/$userId/Items/$id/UserData", body)
+        }
     }
 
     // ---------- Playback ----------
@@ -485,11 +515,11 @@ class JellyfinApi(private val prefs: Prefs) {
         return PlaybackSource(url, msId, playSessionId, transcoding, subs, embeddedAudio, embeddedSubs, allStreams, defA, defS)
     }
 
-    private fun progressBody(itemId: String, src: PlaybackSource, ticks: Long, paused: Boolean) = JSONObject()
+    private fun progressBody(itemId: String, src: PlaybackSource, ticks: Long?, paused: Boolean) = JSONObject()
         .put("ItemId", itemId)
         .put("MediaSourceId", src.mediaSourceId)
         .put("PlaySessionId", src.playSessionId ?: JSONObject.NULL)
-        .put("PositionTicks", ticks)
+        .put("PositionTicks", ticks ?: JSONObject.NULL)
         .put("IsPaused", paused)
         .put("CanSeek", true)
         .put("PlayMethod", if (src.isTranscoding) "Transcode" else "DirectPlay")
@@ -497,7 +527,8 @@ class JellyfinApi(private val prefs: Prefs) {
     suspend fun reportStart(itemId: String, src: PlaybackSource, ticks: Long) =
         runCatching { call("POST", "/Sessions/Playing", progressBody(itemId, src, ticks, false)) }
 
-    suspend fun reportProgress(itemId: String, src: PlaybackSource, ticks: Long, paused: Boolean) =
+    /** [ticks] null: still playing, but without a position (see PlayerController.report) */
+    suspend fun reportProgress(itemId: String, src: PlaybackSource, ticks: Long?, paused: Boolean) =
         runCatching { call("POST", "/Sessions/Playing/Progress", progressBody(itemId, src, ticks, paused)) }
 
     suspend fun reportStopped(itemId: String, src: PlaybackSource, ticks: Long) =

@@ -210,6 +210,10 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
         } else null
         onPauseOrDispose { job?.cancel() }
     }
+    // The server has just got a newer position: show it in Continue watching
+    val saved = org.phoenicx.nova.data.WatchPosition.version
+    val savedAtOpen = remember { saved }
+    LaunchedEffect(saved) { if (saved != savedAtOpen && state.loaded) state.load(full = false) }
 
     if (!state.loaded) {
         Column(Modifier.fillMaxSize()) {

@@ -316,8 +316,11 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // The floating window was closed, or the app went to the background: pause
-        if (::controller.isInitialized) controller.player.pause()
+        // The floating window was closed, or the app went to the background: pause, and save the place
+        if (::controller.isInitialized) {
+            controller.player.pause()
+            controller.onBackground()
+        }
     }
 
     private val pipReceiver = object : android.content.BroadcastReceiver() {
