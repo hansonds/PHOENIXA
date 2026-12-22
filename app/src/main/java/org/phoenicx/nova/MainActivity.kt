@@ -78,6 +78,12 @@ class MainActivity : ComponentActivity() {
         askNotifyPermission()
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Back in the app: send positions that are still waiting (does nothing when there are none)
+        runCatching { org.phoenicx.nova.data.WatchPosition.sync() }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         openFromTvHome(intent)

@@ -16,8 +16,8 @@ android {
         applicationId = "org.phoenicx.nova"
         minSdk = 24
         targetSdk = 36
-        versionCode = 138
-        versionName = "2.5.2"
+        versionCode = 139
+        versionName = "2.5.3"
         // One app for TV and phone: "leanback" (TV) is not required, so phones and tablets can install it too.
         manifestPlaceholders["leanbackRequired"] = "false"
     }
@@ -53,6 +53,8 @@ android {
     }
 
     compileOptions {
+        // Android 7 (Fire OS 6) lacks java.time, which Watch together and server messages use
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -90,6 +92,7 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.2.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     val media3 = "1.9.0"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")

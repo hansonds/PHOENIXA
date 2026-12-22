@@ -140,24 +140,30 @@ class PlayerActivity : ComponentActivity() {
         }
         immersiveOnPhone()
         controller = PlayerController(this)
-        val itemId = intent.getStringExtra(EXTRA_ID) ?: return finish()
-        val sel = if (intent.hasExtra(EXTRA_SOURCE) || intent.hasExtra(EXTRA_AUDIO) || intent.hasExtra(EXTRA_SUB))
+        val openedWith = intent.getStringExtra(EXTRA_ID) ?: return finish()
+        // Android closed the player in the background (little memory) or set it up again (a system setting
+        // changed): go on with what was playing, where it was, not where it was first opened
+        val back = savedInstanceState != null
+        val itemId = savedInstanceState?.getString(STATE_ID) ?: openedWith
+        val startTicks = if (!back) intent.getLongExtra(EXTRA_TICKS, 0L)
+        else org.phoenicx.nova.data.WatchPosition.lastMs(itemId)?.times(10_000)
+            ?: if (itemId == openedWith) intent.getLongExtra(EXTRA_TICKS, 0L) else 0L
+        val sel = if (itemId != openedWith) null else if (intent.hasExtra(EXTRA_SOURCE) || intent.hasExtra(EXTRA_AUDIO) || intent.hasExtra(EXTRA_SUB))
             org.phoenicx.nova.data.PlaySelection(
                 mediaSourceId = intent.getStringExtra(EXTRA_SOURCE),
                 audioIndex = if (intent.hasExtra(EXTRA_AUDIO)) intent.getIntExtra(EXTRA_AUDIO, 0) else null,
                 subtitleIndex = if (intent.hasExtra(EXTRA_SUB)) intent.getIntExtra(EXTRA_SUB, -1) else null,
             ) else null
         // SyncPlay: the group decides when to start, so load and wait
-        val sync = intent.getBooleanExtra(EXTRA_SYNC, false)
+        val sync = intent.getBooleanExtra(EXTRA_SYNC, false) && (!back || org.phoenicx.nova.syncplay.SyncPlay.inGroup)
         controller.onSyncStop = { finish() }
         org.phoenicx.nova.syncplay.SyncPlay.attach(controller)
         val local = if (intent.getBooleanExtra(EXTRA_LOCAL, false)) org.phoenicx.nova.download.Downloads.playable(itemId) else null
         if (local != null) {
             // A download on this phone: plays from its private storage, no internet needed
-            val ticks = intent.getLongExtra(EXTRA_TICKS, -1L)
-            controller.loadLocal(local, if (ticks >= 0) ticks / 10_000 else local.resumeMs)
+            controller.loadLocal(local, if (startTicks >= 0) startTicks / 10_000 else local.resumeMs)
         } else {
-            controller.load(itemId, intent.getLongExtra(EXTRA_TICKS, 0L), StreamMode.Direct, sel, startPaused = sync)
+            controller.load(itemId, startTicks.coerceAtLeast(0), StreamMode.Direct, sel, startPaused = sync)
         }
         // The play / pause button in the picture-in-picture window
         androidx.core.content.ContextCompat.registerReceiver(
@@ -314,6 +320,11 @@ class PlayerActivity : ComponentActivity() {
         if (::controller.isInitialized && !pip) controller.player.pause()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::controller.isInitialized) controller.nowId?.let { outState.putString(STATE_ID, it) }
+    }
+
     override fun onStop() {
         super.onStop()
         // The floating window was closed, or the app went to the background: pause, and save the place
@@ -343,6 +354,7 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_ID = "id"
+        private const val STATE_ID = "now"
         private const val EXTRA_TICKS = "ticks"
         private const val EXTRA_SOURCE = "source"
         private const val EXTRA_AUDIO = "audio"

@@ -172,7 +172,8 @@ object SyncPlay {
                 ?: return emptyList<String>() to 0L
             else -> item
         }
-        val ticks = if (fromStart || start.played) 0L else start.playbackPositionTicks
+        val kept = org.phoenicx.nova.data.WatchPosition.resumeMs(start.id)?.times(10_000)
+        val ticks = if (fromStart) 0L else kept ?: if (start.played) 0L else start.playbackPositionTicks
         if (!start.isEpisode || start.seriesId == null) return listOf(start.id) to ticks
         // Episodes: this one and the ones after it, so the group carries on to the next episode together
         val all = api.episodes(start.seriesId)

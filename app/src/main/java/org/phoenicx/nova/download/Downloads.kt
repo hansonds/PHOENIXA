@@ -256,7 +256,11 @@ object Downloads {
         if (all.value.none { it.id == id }) dir(id).deleteRecursively()
     }
 
-    fun saveResume(id: String, ms: Long) = update(id) { it.copy(resumeMs = ms) }
+    /** (Another profile may have the same title downloaded, with its own place) */
+    fun saveResume(id: String, ms: Long) {
+        val key = app().prefs.activeKey ?: ""
+        update(id) { if (it.profileKey == key) it.copy(resumeMs = ms) else it }
+    }
 
     /** Rebuilds the saved track info into what the player uses */
     fun sourceFor(rec: DownloadRec): PlaybackSource? {

@@ -77,6 +77,9 @@ object WatchPosition {
         return if (m.ended) 0L else m.positionMs
     }
 
+    /** Where this title was last left on this device, whatever the server says: ms, or null */
+    fun lastMs(id: String): Long? = read(key(id))?.let { if (it.ended) 0L else it.positionMs }
+
     /** The episode of this show that was left half-way and couldn't be sent to the server yet */
     fun unsentEpisode(seriesId: String): String? =
         mine().filter { it.seriesId == seriesId && !it.sent }.maxByOrNull { it.at }?.takeIf { !it.ended }?.id

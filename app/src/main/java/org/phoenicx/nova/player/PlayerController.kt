@@ -135,11 +135,12 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         val pos = player.currentPosition.coerceAtLeast(0)
         val keepMode = mode
         val keepErrors = lastErrors.toList()
+        val paused = staysPaused(current.id)
         runCatching { player.release() }
         pcmOnly = true
         replacePlayer(buildPlayer(preferExtensions))
         player.setPlaybackSpeed(speed)
-        load(current.id, pos * 10_000, keepMode)
+        load(current.id, pos * 10_000, keepMode, startPaused = paused)
         lastErrors.clear()
         lastErrors += keepErrors
     }
@@ -289,7 +290,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 val it = item
                 if (next != null && it != null) {
                     lastErrors += "${mode.label}: ${e.errorCodeName}"
-                    load(it.id, pos * 10_000, next)
+                    load(it.id, pos * 10_000, next, startPaused = staysPaused(it.id))
                 } else {
                     lastErrors += "${mode.label}: ${e.errorCodeName} ${e.cause?.message?.take(80) ?: ""}"
                     error = lastErrors.joinToString("\n")
@@ -314,7 +315,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         player.playWhenReady = false
         rateJob = scope.launch {
             FrameRate.settle(activity)
-            if (currentId == itemId && activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) player.playWhenReady = true
+            if (currentId == itemId && inFront()) player.playWhenReady = true
         }
     }
 
@@ -356,9 +357,11 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         netRetries++
         reconnecting = true
         buffering = true
-        scope.launch {
+        retryJob?.cancel()
+        retryJob = scope.launch {
             delay(2_000L * netRetries)
-            load(id, pos * 10_000, mode)
+            // (Unless another video was picked meanwhile)
+            if (currentId == id) load(id, pos * 10_000, mode, startPaused = staysPaused(id))
         }
     }
 
@@ -396,11 +399,12 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     private fun switchToAppDecoders(itemId: String, startTicks: Long) {
         val keepMode = mode
         val keepErrors = lastErrors.toList()
+        val paused = staysPaused(itemId)
         runCatching { player.release() }
         preferExtensions = true
         replacePlayer(buildPlayer(preferExtensions = true))
         player.setPlaybackSpeed(speed)
-        load(itemId, startTicks, keepMode)
+        load(itemId, startTicks, keepMode, startPaused = paused)
         lastErrors.clear()
         lastErrors += keepErrors
     }
@@ -410,6 +414,27 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     private var pendingApplied = true
     private var loadingId: String? = null
 
+    private var loadJob: Job? = null
+    private var retryJob: Job? = null
+    /** The current video was asked to wait before starting (SyncPlay) */
+    private var pausedStart = false
+
+    /** The player is what's on the screen (or in the small floating window), not behind something else */
+    private fun inFront(): Boolean {
+        val a = context as? androidx.activity.ComponentActivity ?: return true
+        return inPip || a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    }
+
+    /** When a video has to be set up again: was it paused? Then it stays paused. */
+    private fun staysPaused(id: String?): Boolean = when {
+        rateJob?.isActive == true -> false
+        player.currentMediaItem?.mediaId == id -> !player.playWhenReady
+        else -> pausedStart
+    }
+
+    /** What's playing (it moves on from the title the player was opened with) */
+    val nowId: String? get() = currentId
+
     fun load(
         itemId: String, startTicks: Long, streamMode: StreamMode = StreamMode.Direct, sel: PlaySelection? = selection,
         /** SyncPlay: load and wait; the group starts together */
@@ -417,6 +442,11 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     ) {
         // While switching videos, don't save progress (it could land on the wrong episode)
         progressJob?.cancel()
+        // Only the newest request counts: a slow answer for the video before must not replace this one
+        loadJob?.cancel()
+        retryJob?.cancel()
+        rateJob?.cancel()
+        pausedStart = startPaused
         offline = false   // streaming from the server (a download goes through loadLocal)
         currentId = itemId
         lastPos = startTicks / 10_000
@@ -428,7 +458,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         error = null
         finished = false
         buffering = true
-        scope.launch {
+        loadJob = scope.launch {
             try {
                 val prev = source
                 val prevItem = item
@@ -476,7 +506,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 player.setPlaybackSpeed(speed)
                 player.prepare()
                 rateChecked = false
-                startAtRightRate(src.streams.firstOrNull { s -> s.type == "Video" }?.fps ?: 0f, itemId, startPaused)
+                startAtRightRate(src.streams.firstOrNull { s -> s.type == "Video" }?.fps ?: 0f, itemId, startPaused || !inFront())
                 warnHeavyAv1(src)
                 val it = itemD.await()
                 item = it
@@ -486,19 +516,21 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 // no longer do this by themselves when playback starts)
                 if (!offline && it.played) {
                     runCatching { api.setPlayed(itemId, false, byHand = false) }
+                    if (!isActive) return@launch
                     item = it.copy(played = false)
                 }
                 api.reportStart(itemId, src, startTicks)
                 startProgressLoop()
                 nextEpisode = null
                 if (it.isEpisode && it.seriesId != null) {
-                    nextEpisode = runCatching {
+                    val next = runCatching {
                         val all = api.episodes(it.seriesId)
                         // Specials (season 0) aren't "next" after a normal episode
                         val eps = if (it.parentIndexNumber == 0) all else all.filter { e -> e.parentIndexNumber != 0 }
                         val i = eps.indexOfFirst { e -> e.id == it.id }
                         if (i >= 0) eps.getOrNull(i + 1) else null
                     }.getOrNull()
+                    if (isActive) nextEpisode = next
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -516,6 +548,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     fun loadLocal(rec: org.phoenicx.nova.download.DownloadRec, startMs: Long) {
         val src = org.phoenicx.nova.download.Downloads.sourceFor(rec) ?: run { error = "This download is missing. Delete it and download it again."; return }
         progressJob?.cancel()
+        loadJob?.cancel()
+        retryJob?.cancel()
         offline = true
         currentId = rec.id
         lastPos = startMs
@@ -543,10 +577,12 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         nextEpisode = null
         // Save where you are, now and then
         progressJob = scope.launch {
+            var n = 0
             while (isActive) {
                 delay(5_000)
-                if (player.currentMediaItem?.mediaId == rec.id) {
-                    org.phoenicx.nova.download.Downloads.saveResume(rec.id, player.currentPosition)
+                if (player.currentMediaItem?.mediaId == rec.id && !finished) {
+                    // (The whole downloads list is written each time, so not too often)
+                    if (++n % 4 == 0) org.phoenicx.nova.download.Downloads.saveResume(rec.id, player.currentPosition)
                     keepPosition()
                 }
             }
@@ -766,7 +802,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     /** Start again from the current spot with the current choices (transcoding track changes) */
     private fun reloadHere() {
         val it = item ?: return
-        load(it.id, player.currentPosition.coerceAtLeast(0) * 10_000, mode, selection)
+        load(it.id, player.currentPosition.coerceAtLeast(0) * 10_000, mode, selection, startPaused = staysPaused(it.id))
     }
 
     fun select(type: Int, opt: TrackOption) {

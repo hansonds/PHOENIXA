@@ -34,8 +34,6 @@ class NovaApp : Application(), ImageLoaderFactory {
         installCrashLog()
         prefs = Prefs(this)
         api = JellyfinApi(prefs)
-        // Checking which formats this device can decode takes a moment; do it now so Play opens faster
-        Thread { runCatching { org.phoenicx.nova.player.DeviceProfile.get(false) } }.start()
         // Warm up the decoder scan in the background so playback starts faster later
         Thread { runCatching { org.phoenicx.nova.player.DeviceProfile.get() } }.start()
         // Phones: "New on PHOENIXA" notifications come as pushes from the server

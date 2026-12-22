@@ -41,8 +41,9 @@ object WatchNext {
                 runCatching {
                     val api = NovaApp.instance.api
                     if (!api.isLoggedIn) { clear(ctx); return@runCatching }
-                    val resume = runCatching { api.resume() }.getOrDefault(emptyList())
-                    val next = runCatching { api.nextUp() }.getOrDefault(emptyList())
+                    // No answer from the server: keep the row as it is, instead of emptying it
+                    val resume = api.resume()
+                    val next = api.nextUp()
                     clear(ctx)
                     val now = System.currentTimeMillis()
                     resume.take(10).forEachIndexed { i, item -> insert(ctx, item, TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE, now - i * 60_000L) }
