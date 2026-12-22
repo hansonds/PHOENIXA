@@ -110,7 +110,7 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 org.phoenicx.nova.data.AdminApi(app.api).isAdmin()?.let { isAdmin = it; prefs.lastAdmin = it }
             }
             if (isAdmin) {
-                SettingRow("Dashboard", "Who's watching now, activity, devices, library scan, restart and Torvia", "Open") {
+                SettingRow("Dashboard", "Everything on your server: who's watching, users, libraries, playback, plugins, tasks, logs and Torvia", "Open") {
                     nav.push(Screen.Dashboard)
                 }
             }
@@ -446,7 +446,7 @@ private fun DownloadsCard(sub: String, size: String, onClick: () -> Unit) {
 
 /** Quick Connect: type the 6-character code another device shows, pick who it signs in as */
 @Composable
-private fun QuickConnectDialog(onDismiss: () -> Unit) {
+internal fun QuickConnectDialog(onDismiss: () -> Unit) {
     val app = NovaApp.instance
     val admin = remember { org.phoenicx.nova.data.AdminApi(app.api) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
