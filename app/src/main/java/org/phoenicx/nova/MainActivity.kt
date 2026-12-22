@@ -73,8 +73,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         org.phoenicx.nova.tv.ServerMessages.watch(this)
-        openFromTvHome(intent)
-        openFromNotification(intent)
+        // (Not when Android sets the app up again: that would open the same title a second time)
+        if (savedInstanceState == null) {
+            openFromTvHome(intent)
+            openFromNotification(intent)
+        }
         askNotifyPermission()
     }
 
@@ -195,7 +198,7 @@ fun NovaRoot() {
 
     // Everything that belongs to the signed-in person starts fresh
     fun freshSession() {
-        org.phoenicx.nova.tv.WatchNext.sync(app)
+        org.phoenicx.nova.tv.WatchNext.sync(app, newPerson = true)
         org.phoenicx.nova.notify.Push.syncLater(app)
         // A different person now: leave any watch party the previous one was in
         if (org.phoenicx.nova.syncplay.SyncPlay.inGroup) org.phoenicx.nova.syncplay.SyncPlay.leave()

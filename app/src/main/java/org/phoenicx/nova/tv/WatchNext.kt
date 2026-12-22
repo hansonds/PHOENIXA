@@ -33,7 +33,7 @@ object WatchNext {
     }
 
     /** Re-reads Continue Watching and Next Up from the server and updates the TV's row */
-    fun sync(context: Context) {
+    fun sync(context: Context, newPerson: Boolean = false) {
         val ctx = context.applicationContext
         if (!supported(ctx)) return
         CoroutineScope(Dispatchers.IO).launch {
@@ -41,6 +41,8 @@ object WatchNext {
                 runCatching {
                     val api = NovaApp.instance.api
                     if (!api.isLoggedIn) { clear(ctx); return@runCatching }
+                    // Someone else now: the previous person's titles go at once
+                    if (newPerson) clear(ctx)
                     // No answer from the server: keep the row as it is, instead of emptying it
                     val resume = api.resume()
                     val next = api.nextUp()
