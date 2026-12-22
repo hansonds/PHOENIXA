@@ -2201,7 +2201,7 @@ private fun LibrariesSection() {
     if (adding || editLib != null) {
         BackHandler { adding = false; editing = null }
         // Which settings this Jellyfin version has, seen from the libraries already there
-        val known = libs?.map { l -> l.options.keySet().toSet() }?.filter { it.isNotEmpty() }?.maxByOrNull { it.size }
+        val known = libs?.map { l -> l.options.keys().asSequence().toSet() }?.filter { it.isNotEmpty() }?.maxByOrNull { it.size }
         androidx.compose.runtime.key(editLib?.itemId) {
             LibraryEditor(if (adding) null else editLib, known, onClose = { adding = false; editing = null; reload++ }) { msg ->
                 adding = false; editing = null; st.note = msg to true; reload++
