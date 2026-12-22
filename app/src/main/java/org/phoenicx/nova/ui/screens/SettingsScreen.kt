@@ -148,6 +148,16 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 bitrateIdx = (bitrateIdx + 1) % bitrates.size
                 prefs.maxBitrateMbps = bitrates[bitrateIdx]
             }
+            if (app.isTv) {
+                var matchRate by remember { mutableStateOf(prefs.matchFrameRate) }
+                val able = remember { org.phoenicx.nova.player.FrameRate.canSwitch(app) }
+                SettingRow(
+                    "Match frame rate",
+                    if (able) "Smoother camera moves in films. The screen may go black for a moment when a film starts and ends"
+                    else "Smoother camera moves in films. This TV offers only one rate, so nothing changes here",
+                    if (matchRate) "On" else "Off",
+                ) { matchRate = !matchRate; prefs.matchFrameRate = matchRate }
+            }
             SettingRow("Auto-play next episode", "Start the next episode when one ends", if (autoNext) "On" else "Off") {
                 autoNext = !autoNext; prefs.autoPlayNext = autoNext
             }

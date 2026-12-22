@@ -54,6 +54,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("heroAutoRotate", true)
         set(v) = sp.edit().putBoolean("heroAutoRotate", v).apply()
 
+    /** TVs: switch the screen to the film's own rate while it plays */
+    var matchFrameRate: Boolean
+        get() = sp.getBoolean("matchFrameRate", true)
+        set(v) = sp.edit().putBoolean("matchFrameRate", v).apply()
+
     /** Only ever direct play (no server transcoding). */
     var directPlayOnly: Boolean
         get() = sp.getBoolean("directOnly", true)

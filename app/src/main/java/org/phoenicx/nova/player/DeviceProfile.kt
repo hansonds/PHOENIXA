@@ -28,6 +28,23 @@ object DeviceProfile {
         false
     }
 
+    /** AV1 decoded by a chip. Newer Androids also have a software decoder: fine up to 1080p, too slow for 4K. */
+    private val av1Chip: Boolean by lazy {
+        try {
+            MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { info ->
+                !info.isEncoder && info.supportedTypes.any { it.equals("video/av01", true) } &&
+                    if (Build.VERSION.SDK_INT >= 29) info.isHardwareAccelerated
+                    else !info.name.startsWith("OMX.google.", true) && !info.name.startsWith("c2.android.", true)
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** True for a video this device can only play by calculating, with too much to calculate */
+    fun tooHeavy(codec: String, width: Int, height: Int): Boolean =
+        codec.equals("av1", true) && (width > 1920 || height > 1200) && !av1Chip
+
     /** HDR formats the screen (TV, or the phone's own display) says it can show. */
     private fun screenHdr(): Set<Int> = try {
         val dm = org.phoenicx.nova.NovaApp.instance
@@ -144,6 +161,10 @@ object DeviceProfile {
             .put(JSONObject().put("Type", "Video").put("Codec", "av1,vp9").put("Conditions", JSONArray()
                 .put(JSONObject().put("Condition", "EqualsAny").put("Property", "VideoRangeType")
                     .put("Value", tenBitRanges).put("IsRequired", false))))
+        // No AV1 chip: up to 1080p as it is, 4K converted (when the server may do that)
+        if (!av1Chip) codecProfiles.put(JSONObject().put("Type", "Video").put("Codec", "av1").put("Conditions", JSONArray()
+            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Width").put("Value", "1920").put("IsRequired", false))
+            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Height").put("Value", "1200").put("IsRequired", false))))
 
         return JSONObject()
             .put("Name", "PHOENIXA")

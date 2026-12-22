@@ -27,6 +27,8 @@ data class MediaStreamInfo(
     val isExternal: Boolean = false,
     val isTextSubtitle: Boolean = false,
     val videoRangeType: String = "",
+    /** Pictures per second (0 = unknown) */
+    val fps: Float = 0f,
 ) {
     /** Human label for HDR formats, or null for SDR */
     val hdrLabel: String?
@@ -44,6 +46,8 @@ data class MediaStreamInfo(
 
     companion object {
         fun parse(s: JSONObject) = MediaStreamInfo(
+            fps = listOf("RealFrameRate", "AverageFrameRate").map { s.optDouble(it, 0.0).toFloat() }
+                .firstOrNull { it in 20f..61f } ?: 0f,
             type = s.optString("Type"),
             codec = s.optString("Codec"),
             displayTitle = s.optString("DisplayTitle"),

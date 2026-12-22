@@ -435,6 +435,12 @@ class JellyfinApi(private val prefs: Prefs) {
 
     // ---------- Playback ----------
 
+    private fun tooHeavy(source: JSONObject): Boolean {
+        val streams = source.optJSONArray("MediaStreams") ?: return false
+        val v = (0 until streams.length()).mapNotNull { streams.optJSONObject(it) }.firstOrNull { it.optString("Type") == "Video" } ?: return false
+        return org.phoenicx.nova.player.DeviceProfile.tooHeavy(v.optString("Codec"), v.optInt("Width"), v.optInt("Height"))
+    }
+
     suspend fun playbackInfo(itemId: String, startTicks: Long, profile: JSONObject, allowDirect: Boolean, forceDirect: Boolean = false, sel: PlaySelection? = null): PlaybackSource {
         val maxBitrate = if (prefs.maxBitrateMbps > 0) prefs.maxBitrateMbps * 1_000_000 else 200_000_000
         val body = JSONObject()
@@ -455,7 +461,11 @@ class JellyfinApi(private val prefs: Prefs) {
         val playSessionId = o.optStringOrNull("PlaySessionId")
         val sources = o.optJSONArray("MediaSources") ?: throw ApiException("No playable media")
         val ms = (0 until sources.length()).mapNotNull { sources.optJSONObject(it) }
-            .let { all -> all.firstOrNull { it.optString("Id") == sel?.mediaSourceId } ?: all.firstOrNull() }
+            .let { all ->
+                all.firstOrNull { it.optString("Id") == sel?.mediaSourceId }
+                    // Nothing chosen: skip a 4K AV1 version this device can't keep up with, if there's another
+                    ?: all.firstOrNull { !tooHeavy(it) } ?: all.firstOrNull()
+            }
             ?: throw ApiException("No playable media")
         val msId = ms.optString("Id")
         val container = ms.optString("Container")

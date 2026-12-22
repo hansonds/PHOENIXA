@@ -226,6 +226,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                     duration = player.duration.coerceAtLeast(0)
                     netRetries = 0
                     reconnecting = false
+                    checkRateFromFile()
                 }
                 if (state == Player.STATE_ENDED) onEnded()
                 // Stuck loading for a long time (slow or unreachable server): treat it like a dropped connection
@@ -297,6 +298,44 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         })
         return player
     }
+
+    /** The TV's rate was looked at for this video */
+    private var rateChecked = true
+    private var rateJob: Job? = null
+
+    /** Starts the video; on a TV that has to change its rate first, once the picture is back */
+    private fun startAtRightRate(fps: Float, itemId: String, startPaused: Boolean) {
+        rateJob?.cancel()
+        val activity = context as? androidx.activity.ComponentActivity
+        if (fps > 0f) rateChecked = true
+        val switching = fps > 0f && activity != null && FrameRate.match(activity, fps)
+        // (In a watch party the group decides when it starts)
+        if (!switching || startPaused || activity == null) { player.playWhenReady = !startPaused; return }
+        player.playWhenReady = false
+        rateJob = scope.launch {
+            FrameRate.settle(activity)
+            if (currentId == itemId && activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) player.playWhenReady = true
+        }
+    }
+
+    /** The server didn't know the rate (some TorBox titles): go by the file itself */
+    private fun checkRateFromFile() {
+        if (rateChecked) return
+        rateChecked = true
+        val fps = player.videoFormat?.frameRate ?: return
+        val id = currentId ?: return
+        if (fps > 0f && player.playWhenReady && !SyncPlay.inGroup) startAtRightRate(fps, id, startPaused = false)
+    }
+
+    /** 4K AV1 without a decoder chip for it: say why it may stutter */
+    private fun warnHeavyAv1(src: PlaybackSource) {
+        if (src.isTranscoding || av1Warned == currentId) return
+        val v = src.streams.firstOrNull { it.type == "Video" } ?: return
+        if (!DeviceProfile.tooHeavy(v.codec, v.width, v.height)) return
+        av1Warned = currentId
+        android.widget.Toast.makeText(context, "This is a 4K AV1 file and this device has no AV1 chip, so it may stutter. Another version will play better.", android.widget.Toast.LENGTH_LONG).show()
+    }
+    private var av1Warned: String? = null
 
     private fun isNetworkError(e: PlaybackException): Boolean =
         e.errorCode in 2000..2999 || e.errorCode == PlaybackException.ERROR_CODE_TIMEOUT
@@ -436,7 +475,9 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 player.setMediaItem(mi, startTicks / 10_000)
                 player.setPlaybackSpeed(speed)
                 player.prepare()
-                player.playWhenReady = !startPaused
+                rateChecked = false
+                startAtRightRate(src.streams.firstOrNull { s -> s.type == "Video" }?.fps ?: 0f, itemId, startPaused)
+                warnHeavyAv1(src)
                 val it = itemD.await()
                 item = it
                 if (!pendingApplied && !player.currentTracks.isEmpty) applySelection()
