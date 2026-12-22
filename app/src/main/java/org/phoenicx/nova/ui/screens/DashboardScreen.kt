@@ -2832,9 +2832,8 @@ private fun PluginsSection() {
                                     Icon(Icons.Outlined.Extension, null, tint = if (p.status == "Active") Nova.Cyan else Nova.TextDim, modifier = Modifier.size(26.dp))
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(p.name, style = NovaType.Section, color = Nova.Text)
-                                            Spacer(Modifier.width(8.dp))
                                             Badge(when (p.status) { "Active" -> "Active"; "Disabled" -> "Off"; "Restart" -> "Restart needed"; "Malfunctioned" -> "Not working"; else -> p.status },
                                                 if (p.status == "Active") Nova.Green else Nova.Gold)
                                         }
