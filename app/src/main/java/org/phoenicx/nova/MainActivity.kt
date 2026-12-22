@@ -1,5 +1,6 @@
 package org.phoenicx.nova
 
+import androidx.lifecycle.lifecycleScope
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import android.os.Bundle
@@ -130,7 +131,15 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(org.phoenicx.nova.tv.WatchNext.EXTRA_PLAY_ID)
         if (!NovaApp.instance.api.isLoggedIn) return
         val ticks = intent.getLongExtra(org.phoenicx.nova.tv.WatchNext.EXTRA_PLAY_TICKS, 0L)
-        org.phoenicx.nova.player.PlayerActivity.start(this, id, ticks)
+        // The row can be a little behind: go by what's saved now, and use its own position only when that can't be read
+        lifecycleScope.launch {
+            val item = runCatching { kotlinx.coroutines.withTimeoutOrNull(4000) { NovaApp.instance.api.item(id) } }.getOrNull()
+            if (item != null) org.phoenicx.nova.player.Launcher.play(this@MainActivity, lifecycleScope, item)
+            else {
+                val kept = org.phoenicx.nova.data.WatchPosition.resumeMs(id)?.times(10_000)
+                org.phoenicx.nova.player.PlayerActivity.start(this@MainActivity, id, kept ?: ticks)
+            }
+        }
     }
 
     /** The remote's Search / mic key, anywhere in PHOENIXA: PHOENIXA's own Search, listening */
