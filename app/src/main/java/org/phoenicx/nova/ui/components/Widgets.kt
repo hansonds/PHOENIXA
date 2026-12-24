@@ -326,24 +326,31 @@ fun PosterCard(
     showTitle: Boolean = false,
     focusRequester: FocusRequester? = null,
     onFocused: (() -> Unit)? = null,
+    /** An episode or season is shown as its series (poster and name, the episode on the second line); a tap opens the series */
+    asSeries: Boolean = false,
 ) {
-    val slot = posterSlot(item.id)
+    val series = if (asSeries) item.shownSeriesId else null
+    // The title page a tap opens: the poster grows into that one
+    val opens = series ?: item.id
+    val name = if (series != null) item.seriesName ?: item.name else item.name
+    val slot = posterSlot(opens)
+    fun poster(w: Int) = item.seriesPrimaryTag?.takeIf { series != null }?.let { api.image(series, "Primary", it, w) } ?: api.poster(item, w)
     Column(modifier.width(width.dp)) {
         FocusSurface(
             onClick = { SharedPoster.tap(slot); onClick() },
-            modifier = Modifier.size(width.dp, (width * 1.5f).dp).sharedPoster(item.id, slot),
+            modifier = Modifier.size(width.dp, (width * 1.5f).dp).sharedPoster(opens, slot),
             focusRequester = focusRequester,
             onFocused = onFocused,
         ) { focused ->
             ShimmerBox(Modifier.fillMaxSize())
             AsyncImage(
-                model = api.poster(item, 360),
-                contentDescription = item.name,
+                model = poster(360),
+                contentDescription = name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (api.poster(item) == null) {
-                Text(item.name, style = NovaType.Section, color = Nova.Text, textAlign = TextAlign.Center,
+            if (poster(360) == null) {
+                Text(name, style = NovaType.Section, color = Nova.Text, textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.Center).padding(12.dp))
             }
             if (item.played) {
@@ -363,8 +370,9 @@ fun PosterCard(
         }
         if (showTitle) {
             Spacer(Modifier.height(8.dp))
-            Text(item.name, style = NovaType.Label, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.year?.toString() ?: "", style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1)
+            Text(name, style = NovaType.Label, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val second = if (series != null) item.episodeLine else item.year?.toString() ?: ""
+            Text(second, style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

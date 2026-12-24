@@ -99,7 +99,10 @@ data class HomeRow(
     val items: List<Item>,
     val landscape: Boolean,
     val playOnClick: Boolean,
-)
+) {
+    /** "Recently Added": the server sends a new episode or season as just that, so it's shown as its series */
+    val latest get() = key.startsWith("latest-")
+}
 
 /** Lives for the whole session so Home keeps its place when you come back. */
 class HomeState {
@@ -412,7 +415,7 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                             onRowFocused = { heroArea = false; state.heroMode = false },
                             onClick = { item ->
                                 if (row.playOnClick) Launcher.play(context, scope, item)
-                                else nav.push(Screen.Detail(item.id))
+                                else nav.push(Screen.Detail(item.shownSeriesId?.takeIf { row.latest } ?: item.id))
                             },
                         )
                     }
@@ -465,7 +468,7 @@ private fun ContentRow(
                     if (row.landscape) {
                         LandscapeCard(item, onClick = { onClick(item) }, width = UiScale.landscapeWidth, focusRequester = req, onFocused = onFocused)
                     } else {
-                        PosterCard(item, onClick = { onClick(item) }, width = UiScale.posterWidth, showTitle = true, focusRequester = req, onFocused = onFocused)
+                        PosterCard(item, onClick = { onClick(item) }, width = UiScale.posterWidth, showTitle = true, focusRequester = req, onFocused = onFocused, asSeries = row.latest)
                     }
                 }
             }

@@ -182,6 +182,16 @@ data class Item(
         get() = if (isEpisode && parentIndexNumber != null && indexNumber != null)
             "S${parentIndexNumber}:E${indexNumber}" else null
 
+    /** For "Recently Added", where a new episode or season stands for its series: that series */
+    val shownSeriesId: String? get() = seriesId?.takeIf { isEpisode || type == "Season" }
+
+    /** "S1 E8 · Forever" (a season: its name) */
+    val episodeLine: String
+        get() = if (!isEpisode) name else listOfNotNull(
+            listOfNotNull(parentIndexNumber?.let { "S$it" }, indexNumber?.let { "E$it" }).joinToString(" ").ifEmpty { null },
+            name.ifEmpty { null },
+        ).joinToString(" · ")
+
     val runtimeMinutes: Int get() = (runTimeTicks / 600_000_000L).toInt()
 
     val progress: Float
