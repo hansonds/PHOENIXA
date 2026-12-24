@@ -382,7 +382,9 @@ class PlayerActivity : ComponentActivity() {
     }
 }
 
-private enum class Panel { None, Subtitles, Audio, Speed, Quick, SubSearch }
+private const val SIGNS_ID = 0x5195
+
+private enum class Panel { None, Subtitles, Audio, Speed, Quick, SubSearch, SecondSub, SecondSearch, SubLook }
 
 @Composable
 private fun PlayerScreen(
@@ -407,6 +409,12 @@ private fun PlayerScreen(
     var showInfo by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.None) }
     LaunchedEffect(c.inPip) { if (c.inPip) { panel = Panel.None; showInfo = false } }
+    // Moving and resizing the subtitles
+    val adjust = remember { SubAdjust() }
+    var adjustOk by remember { mutableStateOf(false) }
+    var videoAspect by remember { mutableStateOf(0f) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { adjust.stop() } }
+    LaunchedEffect(c.inPip, c.error, c.item?.id) { adjust.stop() }
     var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var seekFlash by remember { mutableIntStateOf(0) }
     val rootRequester = remember { FocusRequester() }
@@ -487,6 +495,7 @@ private fun PlayerScreen(
         when {
             // Locked: Back only shows the unlock button (so a pocket can't close the video)
             locked -> unlockShownAt = System.currentTimeMillis()
+            adjust.on -> adjust.stop()
             panel != Panel.None -> panel = Panel.None
             showInfo -> showInfo = false
             overlay -> overlay = false
@@ -501,6 +510,19 @@ private fun PlayerScreen(
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) lastInput = System.currentTimeMillis()
                 val isOk = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                // Subtitles being placed: the arrows move and resize them, OK ends it
+                if (adjust.on) {
+                    val down = e.type == KeyEventType.KeyDown
+                    when {
+                        isOk -> { if (down) adjustOk = true else if (adjustOk) { adjustOk = false; adjust.stop() } }
+                        e.key == Key.DirectionUp -> if (down) adjust.step(up = true)
+                        e.key == Key.DirectionDown -> if (down) adjust.step(up = false)
+                        e.key == Key.DirectionLeft -> if (down) adjust.resize(1 / 1.05f)
+                        e.key == Key.DirectionRight -> if (down) adjust.resize(1.05f)
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 // OK held down: open the quick options (and don't also press the button under the highlight)
                 if (isOk && c.error == null) {
                     if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0) {
@@ -550,7 +572,13 @@ private fun PlayerScreen(
                     keepScreenOn = true
                     isFocusable = false
                     isFocusableInTouchMode = false
-                    subtitleView?.apply {
+                    // PHOENIXA draws the ordinary lines itself (SubtitleLayer). Only what has its own place in
+                    // the picture (signs, picture subtitles) is drawn the usual way, by this second view.
+                    subtitleView?.visibility = android.view.View.GONE
+                    val signs = androidx.media3.ui.SubtitleView(ctx)
+                    signs.id = SIGNS_ID
+                    (subtitleView?.parent as? android.view.ViewGroup)?.addView(signs, android.view.ViewGroup.LayoutParams(-1, -1))
+                    signs.apply {
                         setStyle(
                             CaptionStyleCompat(
                                 AColor.WHITE, 0x00000000, 0x00000000,
@@ -568,6 +596,7 @@ private fun PlayerScreen(
                 if (view.player !== c.player) view.player = c.player
                 // Keep the screen on while playing or loading; when paused it may sleep as usual
                 view.keepScreenOn = c.isPlaying || c.buffering
+                view.findViewById<androidx.media3.ui.SubtitleView>(SIGNS_ID)?.setCues(c.cues.filterNot(::isPlainCue))
                 view.resizeMode = when (c.videoFit) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -576,6 +605,17 @@ private fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize(),
         )
+        androidx.compose.runtime.DisposableEffect(c.player) {
+            val p = c.player
+            fun read(s: androidx.media3.common.VideoSize) { videoAspect = if (s.height > 0) s.width * s.pixelWidthHeightRatio / s.height else 0f }
+            read(p.videoSize)
+            val l = object : androidx.media3.common.Player.Listener {
+                override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) = read(videoSize)
+            }
+            p.addListener(l)
+            onDispose { p.removeListener(l) }
+        }
+        SubtitleLayer(c, adjust, videoAspect)
 
         // Touch: tap shows / hides the controls (or closes a panel), double-tap left / right side seeks 10 s,
         // pinch out to zoom the picture to fill the screen, pinch in to fit it again
@@ -778,15 +818,22 @@ private fun PlayerScreen(
                     onDone = { panel = Panel.None })
             } else if (panel == Panel.Speed) {
                 SpeedPanel(c, onDone = { panel = Panel.None })
-            } else if (panel == Panel.SubSearch) {
-                SubSearchPanel(c, onDone = { panel = Panel.None })
+            } else if (panel == Panel.SubSearch || panel == Panel.SecondSearch) {
+                SubSearchPanel(c, second = panel == Panel.SecondSearch, onDone = { panel = Panel.None })
+            } else if (panel == Panel.SecondSub) {
+                SecondSubPanel(c, onFindOnline = if (!c.offline) ({ panel = Panel.SecondSearch }) else null, onDone = { panel = Panel.None })
+            } else if (panel == Panel.SubLook) {
+                SubLookPanel(c) { which -> panel = Panel.None; showInfo = false; overlay = false; adjust.start(which) }
             } else {
                 TrackPanel(c, if (panel == Panel.Audio) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT,
                     title = if (panel == Panel.Audio) "Audio" else "Subtitles",
                     onDone = { panel = Panel.None },
-                    onFindOnline = if (panel == Panel.Subtitles && !c.offline) ({ panel = Panel.SubSearch }) else null)
+                    onFindOnline = if (panel == Panel.Subtitles && !c.offline) ({ panel = Panel.SubSearch }) else null,
+                    onPanel = { panel = it })
             }
         }
+
+        if (adjust.on) SubAdjustControls(c, adjust)
 
         // A download near its end (or finished): offer to delete it and free the space
         if (c.offline) {
@@ -1089,8 +1136,90 @@ private fun SeekToast(c: PlayerController, trigger: Int) {
     }
 }
 
+/** A line in a player panel: a title, what it's set to, and a tick */
 @Composable
-private fun TrackPanel(c: PlayerController, type: Int, title: String, onDone: () -> Unit, onFindOnline: (() -> Unit)? = null) {
+private fun PanelRow(label: String, detail: String = "", icon: ImageVector? = null, selected: Boolean = false, requester: FocusRequester? = null, onClick: () -> Unit) {
+    FocusSurface(
+        onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+        focusedScale = 1.02f, focusRequester = requester,
+    ) { focused ->
+        Row(
+            Modifier.fillMaxWidth()
+                .background(if (focused) Nova.Cyan.copy(alpha = 0.20f) else Color(0x14FFFFFF))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) { Icon(icon, null, tint = Nova.Cyan, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)) }
+            Column(Modifier.weight(1f)) {
+                Text(label, style = NovaType.Button, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (detail.isNotEmpty()) Text(detail, style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (selected) Icon(Icons.Outlined.Check, null, tint = Nova.Cyan)
+        }
+    }
+}
+
+@Composable
+private fun PanelFrame(title: String, detail: String = "", content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(400.dp)
+            .background(Brush.horizontalGradient(listOf(Nova.Bg.copy(alpha = 0.90f), Nova.Bg.copy(alpha = 0.98f))))
+            .border(1.dp, Nova.Stroke)
+            .padding(28.dp)
+    ) {
+        Text(title, style = NovaType.Title, color = Nova.Text)
+        if (detail.isNotEmpty()) { Spacer(Modifier.height(6.dp)); Text(detail, style = NovaType.Label, color = Nova.TextDim) }
+        Spacer(Modifier.height(18.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+/** Another language shown together with the first subtitle */
+@Composable
+private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onDone: () -> Unit) {
+    val options = remember(c.tracksVersion) { c.secondTracks() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    val none = options.none { it.selected }
+    PanelFrame("Second subtitle", "Shown together with the first one") {
+        item { PanelRow("Off", selected = none, requester = if (none) first else null) { c.selectSecond(null); onDone() } }
+        items(options.size) { i ->
+            val o = options[i]
+            PanelRow(o.label, o.detail, selected = o.selected, requester = if (o.selected) first else null) { c.selectSecond(o); onDone() }
+        }
+        if (options.isEmpty()) item {
+            Text("This video has no other text subtitle.", style = NovaType.Body, color = Nova.TextDim)
+        }
+        if (onFindOnline != null) item { PanelRow("Find another online", "Malayalam, English and more", Icons.Outlined.Search) { onFindOnline() } }
+    }
+}
+
+/** Size, place and colour */
+@Composable
+private fun SubLookPanel(c: PlayerController, onAdjust: (Int) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    val two = c.secondOn
+    val how = if (NovaApp.instance.isTv) "With the arrows on the remote" else "With your fingers on the screen"
+    PanelFrame("Subtitle look", "For every video on this device") {
+        item { PanelRow(if (two) "Move and resize the first" else "Move and resize", how, requester = first) { onAdjust(1) } }
+        if (two) {
+            item { PanelRow("Move and resize the second", how) { onAdjust(2) } }
+            item { PanelRow("Place", if (SubLook.together) "Both together" else "Apart, one at the top") { SubLook.toggleTogether() } }
+        }
+        item { PanelRow(if (two) "Colour of the first" else "Colour", SubLook.colours[SubLook.colour1].first) { SubLook.nextColour(false) } }
+        if (two) item { PanelRow("Colour of the second", SubLook.colours[SubLook.colour2].first) { SubLook.nextColour(true) } }
+        item { PanelRow("Back to normal", "Size, place and colour") { SubLook.reset() } }
+    }
+}
+
+@Composable
+private fun TrackPanel(
+    c: PlayerController, type: Int, title: String, onDone: () -> Unit, onFindOnline: (() -> Unit)? = null,
+    onPanel: (Panel) -> Unit = {},
+) {
     val options = remember(c.tracksVersion, type) { c.tracks(type) }
     val first = remember { FocusRequester() }
     LaunchedEffect(type) { delay(80); runCatching { first.requestFocus() } }
@@ -1107,8 +1236,13 @@ private fun TrackPanel(c: PlayerController, type: Int, title: String, onDone: ()
         if (options.isEmpty()) {
             Text("No tracks available", style = NovaType.Body, color = Nova.TextDim)
         }
+        // Subtitles on: a second one next to it, and how they look
+        val subsOn = type == C.TRACK_TYPE_TEXT && options.any { it.selected && it.streamIndex != -1 && it.label != "Off" }
+        val above = (if (onFindOnline != null) 1 else 0) + (if (subsOn) 2 else 0)
         // Start at the chosen track, so the remote can land on it in a long list
-        val listAt = androidx.compose.foundation.lazy.rememberLazyListState((options.indexOfFirst { it.selected } - 1).coerceAtLeast(0))
+        val listAt = androidx.compose.foundation.lazy.rememberLazyListState(
+            (options.indexOfFirst { it.selected } + above).let { if (it <= 4) 0 else it - 2 }
+        )
         LazyColumn(state = listAt, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Missing your language? Search the internet (the server's OpenSubtitles plugin)
             if (onFindOnline != null) item {
@@ -1134,6 +1268,13 @@ private fun TrackPanel(c: PlayerController, type: Int, title: String, onDone: ()
                         }
                     }
                 }
+            }
+            if (subsOn) {
+                item {
+                    val now = remember(c.tracksVersion) { c.secondTracks().firstOrNull { it.selected }?.label }
+                    PanelRow("Second subtitle", now ?: "Off", Icons.Outlined.ClosedCaption) { onPanel(Panel.SecondSub) }
+                }
+                item { PanelRow("Size, place and colour", "How subtitles look", Icons.Outlined.AspectRatio) { onPanel(Panel.SubLook) } }
             }
             items(options.size) { i ->
                 val o = options[i]
@@ -1166,7 +1307,7 @@ private val subLanguages = org.phoenicx.nova.data.RemoteSubs.languages
 
 /** Search the server's subtitle providers, pick one, and it's downloaded and switched on */
 @Composable
-private fun SubSearchPanel(c: PlayerController, onDone: () -> Unit) {
+private fun SubSearchPanel(c: PlayerController, second: Boolean = false, onDone: () -> Unit) {
     var lang by remember { mutableStateOf<Pair<String, String>?>(null) }
     var results by remember { mutableStateOf<List<org.phoenicx.nova.data.RemoteSubs.Result>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -1219,7 +1360,7 @@ private fun SubSearchPanel(c: PlayerController, onDone: () -> Unit) {
                         if (busy) return@SubRow
                         busy = true; message = "Downloading to your server…"
                         scope.launch {
-                            val err = c.downloadSubtitle(r)
+                            val err = c.downloadSubtitle(r, asSecond = second)
                             busy = false
                             if (err == null) onDone() else message = err
                         }

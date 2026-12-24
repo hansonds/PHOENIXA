@@ -20,7 +20,6 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +56,13 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     private val api = NovaApp.instance.api
     private val prefs = NovaApp.instance.prefs
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** What the first and the second subtitle say right now */
+    var cues by mutableStateOf<List<androidx.media3.common.text.Cue>>(emptyList()); private set
+    var secondCues by mutableStateOf<List<androidx.media3.common.text.Cue>>(emptyList()); private set
+    private var selector: DualTrackSelector? = null
+    /** Counts the players built: a player that was replaced must not write any more */
+    private var builds = 0
 
     /** Rebuilt once with the app's own (FFmpeg) audio decoders if the device's decoder crashes. */
     var player: ExoPlayer by mutableStateOf(buildPlayer(preferExtensions = false)); private set
@@ -155,19 +161,30 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                     @Suppress("DEPRECATION")
                     androidx.media3.exoplayer.audio.DefaultAudioSink.Builder().build()
                 } else super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+
+            override fun buildTextRenderers(
+                context: android.content.Context, output: androidx.media3.exoplayer.text.TextOutput, outputLooper: android.os.Looper,
+                extensionRendererMode: Int, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+            ) {
+                super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
+                val mine = ++builds
+                out += DualTrackSelector.secondReader(outputLooper) { if (mine == builds) secondCues = it.cues }
+            }
         }
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(
                 if (preferExtensions) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                 else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
             )
-        val selector = DefaultTrackSelector(context).apply {
+        cues = emptyList(); secondCues = emptyList()
+        val selector = DualTrackSelector(context).apply {
             setParameters(
                 buildUponParameters()
                     .setPreferredAudioLanguage(Locale.getDefault().language)
                     .setPreferredTextLanguage(null)
             )
         }
+        this.selector = selector
         // All video requests carry the Jellyfin token as a header (works with Jellyfin 10.11+)
         val http = OkHttpDataSource.Factory(api.http)
             .setDefaultRequestProperties(
@@ -243,10 +260,13 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 }
             }
 
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) { cues = cueGroup.cues }
+
             override fun onTracksChanged(tracks: Tracks) {
                 tracksVersion++
                 // Wait for the item details (to know its series) unless a choice was passed in
                 if (!pendingApplied && !tracks.isEmpty && (selection != null || item?.id == loadingId)) applySelection()
+                applySecond()
             }
 
             override fun onPlayerError(e: PlaybackException) {
@@ -511,6 +531,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 val it = itemD.await()
                 item = it
                 if (!pendingApplied && !player.currentTracks.isEmpty) applySelection()
+                applySecond()
                 // Watching a finished title again: take the "watched" tick off first, so the new
                 // progress is saved and it shows under Continue watching (newer Jellyfin servers
                 // no longer do this by themselves when playback starts)
@@ -895,6 +916,67 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         player.trackSelectionParameters = b.build()
     }
 
+    // ---- The second subtitle ----
+    /** One is chosen and shown together with the first */
+    var secondOn by mutableStateOf(false); private set
+
+    /** A film remembers its own choice, a series one for all its episodes */
+    private fun secondKey(): String? = item?.takeIf { it.id == currentId }?.let { it.seriesId ?: it.id }
+
+    /** Subtitles that can be shown as the second one: text ones, except the one already shown first */
+    fun secondTracks(): List<TrackOption> {
+        val src = source ?: return emptyList()
+        val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        val firstOn = groups.any { it.isSelected }
+        if (!firstOn || player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return emptyList()
+        val all = if (src.isTranscoding) groups.flatMap { g ->
+            // (While transcoding the text subtitles come next to the video)
+            (0 until g.length).mapNotNull { i ->
+                val f = g.getTrackFormat(i)
+                val js = f.id?.takeIf { it.contains("ext") }?.let { streamFor(C.TRACK_TYPE_TEXT, 0, it) } ?: return@mapNotNull null
+                val (label, detail) = Lang.label(js)
+                TrackOption(label, detail, g.isTrackSelected(i), g, i, js.language, js.index)
+            }
+        } else tracks(C.TRACK_TYPE_TEXT).filter { it.group != null }
+        return all.filter { o ->
+            val g = o.group!!
+            val f = g.getTrackFormat(o.index)
+            val kind = (f.sampleMimeType ?: "") + " " + (f.codecs ?: "")
+            !g.isTrackSelected(o.index) && src.streams.firstOrNull { it.index == o.streamIndex }?.isTextSubtitle != false &&
+                listOf("pgs", "vobsub", "dvbsub").none { kind.contains(it, true) }
+        }.map { it.copy(selected = selector?.secondTrack == it.group!!.mediaTrackGroup to it.index) }
+    }
+
+    /** Picked in the player: null = off */
+    fun selectSecond(opt: TrackOption?) {
+        secondPick = opt?.streamIndex
+        secondKey()?.let { prefs.setSecondSubFor(it, if (opt == null) "off" else opt.language ?: "?") }
+        secondFor = secondKey()?.let { it to (if (opt == null) "off" else opt.language ?: "?") }
+        setSecond(opt)
+    }
+    /** The very track picked (a language can be there more than once); the language counts for the next episode */
+    private var secondPick: Int? = null
+    private var secondFor: Pair<String, String>? = null
+
+    private fun setSecond(opt: TrackOption?) {
+        selector?.secondTrack = opt?.let { it.group!!.mediaTrackGroup to it.index }
+        secondOn = opt != null
+        if (opt == null) secondCues = emptyList()
+        tracksVersion++
+    }
+
+    /** Once the tracks are known (and after every change to them): show the second subtitle that belongs to this title */
+    private fun applySecond() {
+        val key = secondKey()
+        if (key == null || !pendingApplied || player.currentTracks.isEmpty) return
+        val want = secondFor?.takeIf { it.first == key }?.second ?: prefs.secondSubFor(key) ?: prefs.secondSubLang ?: "off"
+        val list = if (want == "off") emptyList() else secondTracks()
+        val same = list.filter { if (want == "?") it.language == null else Lang.same(it.language, want) }
+        val pick = same.firstOrNull { it.streamIndex != null && it.streamIndex == secondPick }
+            ?: same.firstOrNull { o -> source?.streams?.firstOrNull { it.index == o.streamIndex }?.isForced != true } ?: same.firstOrNull()
+        if ((pick != null) != secondOn || selector?.secondTrack != pick?.let { it.group!!.mediaTrackGroup to it.index }) setSecond(pick)
+    }
+
     // ---- Subtitles from the internet (the server's OpenSubtitles plugin) ----
     suspend fun searchSubtitles(lang3: String): Pair<List<org.phoenicx.nova.data.RemoteSubs.Result>, String?> {
         val it = item ?: return emptyList<org.phoenicx.nova.data.RemoteSubs.Result>() to "Still loading, try again in a moment"
@@ -902,10 +984,19 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     }
 
     /** Download it to the server, then switch to it right here. Returns an error message, or null. */
-    suspend fun downloadSubtitle(sub: org.phoenicx.nova.data.RemoteSubs.Result): String? {
+    suspend fun downloadSubtitle(sub: org.phoenicx.nova.data.RemoteSubs.Result, asSecond: Boolean = false): String? {
         val cur = item ?: return "Still loading"
         val (added, err) = org.phoenicx.nova.data.RemoteSubs.download(cur.id, source?.mediaSourceId, sub)
         if (added == null) return err
+        if (asSecond) {
+            val lang = added.language ?: "?"
+            secondPick = added.index
+            secondKey()?.let { prefs.setSecondSubFor(it, lang); secondFor = it to lang }
+            // (The first one stays as it is)
+            if (selection?.subtitleIndex == null) tracks(C.TRACK_TYPE_TEXT).firstOrNull { o -> o.selected }?.streamIndex?.let { first -> selection = (selection ?: PlaySelection(mediaSourceId = source?.mediaSourceId)).copy(subtitleIndex = first) }
+            reloadHere()
+            return null
+        }
         Lang.rememberSubtitle(added.language, off = false, seriesId = cur.seriesId)
         selection = (selection ?: PlaySelection(mediaSourceId = source?.mediaSourceId)).copy(subtitleIndex = added.index)
         reloadHere()

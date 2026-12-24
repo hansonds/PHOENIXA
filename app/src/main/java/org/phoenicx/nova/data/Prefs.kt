@@ -85,6 +85,20 @@ class Prefs(context: Context) {
     fun setSeriesAudio(seriesId: String, lang: String) = sp.edit().putString("sa_$seriesId", lang).apply()
     fun setSeriesSub(seriesId: String, lang: String) = sp.edit().putString("ss_$seriesId", lang).apply()
 
+    /** A second subtitle language to show with every title (null = none), e.g. "ger" */
+    var secondSubLang: String?
+        get() = sp.getString("secondSub", null)
+        set(v) = sp.edit().putString("secondSub", v).apply()
+
+    /** The second subtitle picked for one film or series: its language, or "off" (null = nothing picked) */
+    fun secondSubFor(id: String): String? = sp.getString("s2_$id", null)
+    fun setSecondSubFor(id: String, v: String) = sp.edit().putString("s2_$id", v).apply()
+
+    /** Size, place and colour of the subtitles on this device */
+    var subLook: String?
+        get() = sp.getString("subLook", null)
+        set(v) = sp.edit().putString("subLook", v).apply()
+
     /** Phones: notify when new movies / shows are added (on unless turned off) */
     var notifyNewTitles: Boolean
         get() = sp.getBoolean("notifyNew", true)

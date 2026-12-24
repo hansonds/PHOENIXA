@@ -59,6 +59,12 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
     var heroRotate by remember { mutableStateOf(prefs.heroAutoRotate) }
     var directOnly by remember { mutableStateOf(prefs.directPlayOnly) }
     var showThemes by remember { mutableStateOf(false) }
+    var pickSecond by remember { mutableStateOf(false) }
+    val secondRowRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    var refocusSecond by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(refocusSecond) {
+        if (refocusSecond > 0) { kotlinx.coroutines.delay(80); runCatching { secondRowRequester.requestFocus() } }
+    }
     val themeRowRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     var refocusTheme by remember { mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(refocusTheme) {
@@ -158,6 +164,13 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                     if (matchRate) "On" else "Off",
                 ) { matchRate = !matchRate; prefs.matchFrameRate = matchRate }
             }
+            val secondLang = remember(refocusSecond) { prefs.secondSubLang }
+            SettingRow(
+                "Second subtitle",
+                "Show a second language with every video that has it. You can also choose one while watching, under Subtitles",
+                org.phoenicx.nova.data.Lang.name(secondLang) ?: "Off",
+                requester = secondRowRequester,
+            ) { pickSecond = true }
             SettingRow("Auto-play next episode", "Start the next episode when one ends", if (autoNext) "On" else "Off") {
                 autoNext = !autoNext; prefs.autoPlayNext = autoNext
             }
@@ -308,6 +321,17 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             },
             onSelect = { i -> themes.set(i); showThemes = false; refocusTheme++ },
             onDismiss = { showThemes = false; refocusTheme++ },
+        )
+    }
+    if (pickSecond) {
+        val langs = org.phoenicx.nova.data.RemoteSubs.languages
+        val now = prefs.secondSubLang
+        org.phoenicx.nova.ui.components.OptionSheet(
+            title = "Second subtitle",
+            options = listOf(org.phoenicx.nova.ui.components.SheetOption("Off", "Only when you choose one while watching", now == null)) +
+                langs.map { org.phoenicx.nova.ui.components.SheetOption(it.second, "", it.first == now) },
+            onSelect = { i -> prefs.secondSubLang = if (i == 0) null else langs[i - 1].first; pickSecond = false; refocusSecond++ },
+            onDismiss = { pickSecond = false; refocusSecond++ },
         )
     }
     // Drawn over the whole page (not inside the scrolling list, where its user list couldn't be measured)
