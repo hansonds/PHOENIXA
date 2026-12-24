@@ -1238,11 +1238,17 @@ private fun TrackPanel(
         }
         // Subtitles on: a second one next to it, and how they look
         val subsOn = type == C.TRACK_TYPE_TEXT && options.any { it.selected && it.streamIndex != -1 && it.label != "Off" }
-        val above = (if (onFindOnline != null) 1 else 0) + (if (subsOn) 2 else 0)
+        // (Above the list, so they're there however long it is)
+        if (subsOn) {
+            val now = remember(c.tracksVersion) { c.secondTracks().firstOrNull { it.selected }?.label }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { PanelRow("Second subtitle", now ?: "Off") { onPanel(Panel.SecondSub) } }
+                Box(Modifier.weight(1f)) { PanelRow("Appearance", "Size, place, colour") { onPanel(Panel.SubLook) } }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
         // Start at the chosen track, so the remote can land on it in a long list
-        val listAt = androidx.compose.foundation.lazy.rememberLazyListState(
-            (options.indexOfFirst { it.selected } + above).let { if (it <= 4) 0 else it - 2 }
-        )
+        val listAt = androidx.compose.foundation.lazy.rememberLazyListState((options.indexOfFirst { it.selected } - 1).coerceAtLeast(0))
         LazyColumn(state = listAt, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Missing your language? Search the internet (the server's OpenSubtitles plugin)
             if (onFindOnline != null) item {
@@ -1268,13 +1274,6 @@ private fun TrackPanel(
                         }
                     }
                 }
-            }
-            if (subsOn) {
-                item {
-                    val now = remember(c.tracksVersion) { c.secondTracks().firstOrNull { it.selected }?.label }
-                    PanelRow("Second subtitle", now ?: "Off", Icons.Outlined.ClosedCaption) { onPanel(Panel.SecondSub) }
-                }
-                item { PanelRow("Size, place and colour", "How subtitles look", Icons.Outlined.AspectRatio) { onPanel(Panel.SubLook) } }
             }
             items(options.size) { i ->
                 val o = options[i]
