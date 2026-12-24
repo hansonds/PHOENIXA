@@ -173,6 +173,8 @@ data class Item(
     val extraType: String? = null,
     /** Trailers on the web (YouTube links) */
     val remoteTrailers: List<String> = emptyList(),
+    /** Where the file is on the server (only for people the server tells it to) */
+    val path: String? = null,
 ) {
     val isSeries get() = type == "Series"
     val isEpisode get() = type == "Episode"
@@ -202,6 +204,13 @@ data class Item(
         }
 
     /** Spoken languages of this title, by name (Malayalam, Tamil…) */
+    /** From the file's name (title page only; [source] = the version chosen there) */
+    fun fileTags(source: MediaSourceInfo? = null): FileTags {
+        val s = source ?: mediaSources.firstOrNull()
+        val own = FileTags.of(s?.name)
+        return if (own.quality.isNotEmpty() || own.languages.isNotEmpty() || mediaSources.size > 1) own else FileTags.of(path)
+    }
+
     val audioLanguages: List<String>
         get() = streams.filter { it.type == "Audio" }.mapNotNull { s ->
             val code = s.language?.trim()?.takeIf { it.isNotEmpty() && !it.equals("und", true) } ?: return@mapNotNull null
@@ -284,6 +293,7 @@ data class Item(
             return Item(
                 id = o.optString("Id"),
                 name = o.optString("Name"),
+                path = o.optStringOrNull("Path"),
                 type = o.optString("Type"),
                 overview = o.optString("Overview", ""),
                 year = if (o.has("ProductionYear")) o.optInt("ProductionYear") else null,

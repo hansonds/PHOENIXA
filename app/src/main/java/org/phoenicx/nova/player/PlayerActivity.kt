@@ -141,7 +141,7 @@ class PlayerActivity : ComponentActivity() {
         if (!NovaApp.instance.isTv && !NovaApp.instance.isTablet) {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
-        immersiveOnPhone()
+        immersiveOnPhone(gestureBar)
         controller = PlayerController(this)
         val openedWith = intent.getStringExtra(EXTRA_ID) ?: return finish()
         // Android closed the player in the background (little memory) or set it up again (a system setting
@@ -227,6 +227,13 @@ class PlayerActivity : ComponentActivity() {
     /** Set by the player screen; puts the remote's highlight back somewhere sensible. */
     private var rescue: (() -> Unit)? = null
 
+    /**
+     * The phone's swipe bar: there together with the player's own buttons, gone while only the film is
+     * on the screen (tap once, then one swipe up leaves the player, like in other video apps)
+     */
+    private var gestureBar = true
+    fun showGestureBar(on: Boolean) { if (gestureBar != on) { gestureBar = on; immersiveOnPhone(on) } }
+
     /** Set by the player screen: handles the remote's media keys (play/pause, rewind, fast-forward…) */
     private var mediaKeys: ((Int, Int) -> Boolean)? = null
 
@@ -275,7 +282,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) immersiveOnPhone()
+        if (hasFocus) immersiveOnPhone(gestureBar)
     }
 
     /** Phones / tablets: pressing Home while a video plays keeps it going in a small floating window */
@@ -416,7 +423,6 @@ private fun PlayerScreen(
     // Moving and resizing the subtitles
     val adjust = remember { SubAdjust() }
     var adjustOk by remember { mutableStateOf(false) }
-    var videoAspect by remember { mutableStateOf(0f) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { adjust.stop() } }
     LaunchedEffect(c.inPip, c.error, c.item?.id) { adjust.stop() }
     var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -481,6 +487,12 @@ private fun PlayerScreen(
     // Position ticker
     LaunchedEffect(Unit) {
         while (true) { c.tick(); delay(500) }
+    }
+    // Phones: the swipe bar comes and goes with the buttons
+    if (touch) {
+        val screen = androidx.compose.ui.platform.LocalContext.current as? PlayerActivity
+        val bar = (overlay || panel != Panel.None || c.error != null) && !locked
+        LaunchedEffect(bar) { screen?.showGestureBar(bar) }
     }
     // Auto-hide overlay while playing
     LaunchedEffect(overlay, lastInput, c.isPlaying, panel, showInfo) {
@@ -600,7 +612,12 @@ private fun PlayerScreen(
                 if (view.player !== c.player) view.player = c.player
                 // Keep the screen on while playing or loading; when paused it may sleep as usual
                 view.keepScreenOn = c.isPlaying || c.buffering
-                view.findViewById<androidx.media3.ui.SubtitleView>(SIGNS_ID)?.setCues(c.cues.filterNot(::isPlainCue))
+                view.findViewById<androidx.media3.ui.SubtitleView>(SIGNS_ID)?.apply {
+                    // Lines with their own place in the picture: still the same letters and size as the rest
+                    setApplyEmbeddedStyles(false)
+                    setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, minOf(view.height.toFloat(), view.width * 9f / 16f) * 0.052f * SubLook.size1)
+                    setCues(c.cues.filterNot(::isPlainCue))
+                }
                 view.resizeMode = when (c.videoFit) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -609,17 +626,7 @@ private fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize(),
         )
-        androidx.compose.runtime.DisposableEffect(c.player) {
-            val p = c.player
-            fun read(s: androidx.media3.common.VideoSize) { videoAspect = if (s.height > 0) s.width * s.pixelWidthHeightRatio / s.height else 0f }
-            read(p.videoSize)
-            val l = object : androidx.media3.common.Player.Listener {
-                override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) = read(videoSize)
-            }
-            p.addListener(l)
-            onDispose { p.removeListener(l) }
-        }
-        SubtitleLayer(c, adjust, videoAspect)
+        SubtitleLayer(c, adjust)
 
         // Touch: tap shows / hides the controls (or closes a panel), double-tap left / right side seeks 10 s,
         // pinch out to zoom the picture to fill the screen, pinch in to fit it again
@@ -1197,25 +1204,7 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val none = options.none { it.selected }
     PanelFrame("Second subtitle", "Shown together with the first one") {
-        item { PanelRow("Off", selected = none, requester = if (none) first else null) { c.selectSecond(null); onDone() } }
-        items(options.size) { i ->
-            val o = options[i]
-            PanelRow(o.label, o.detail, selected = o.selected, requester = if (o.selected) first else null) { c.selectSecond(o); onDone() }
-        }
-        // Picture subtitles: shown, so it's clear they were seen, but they can't be chosen
-        items(pictures.size) { i ->
-            Row(
-                Modifier.fillMaxWidth().background(Color(0x0AFFFFFF), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(pictures[i].first, style = NovaType.Button, color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(pictures[i].second, "Can't be added").filter { it.isNotEmpty() }.joinToString(" · "),
-                        style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Icon(Icons.Outlined.Block, null, tint = Nova.TextFaint, modifier = Modifier.size(18.dp))
-            }
-        }
+        // (First, so it's seen: on a phone the end of the list is below the screen)
         if (pictures.isNotEmpty() || options.isEmpty()) item {
             val why = if (pictures.isNotEmpty()) "Some subtitles of this video can't be added as the second one: they are pictures, not text."
             else "This video has no other subtitle to add."
@@ -1238,7 +1227,27 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
             if (onFindOnline != null) FocusSurface(onClick = onFindOnline, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), focusedScale = 1.02f) { focused ->
                 Box(Modifier.background(Nova.Gold.copy(alpha = if (focused) 0.28f else 0.12f)).border(1.dp, Nova.Gold.copy(alpha = 0.4f), RoundedCornerShape(14.dp))) { warning() }
             } else Box(Modifier.background(Nova.Gold.copy(alpha = 0.12f), RoundedCornerShape(14.dp))) { warning() }
-        } else if (onFindOnline != null) item { PanelRow("Find another online", "Malayalam, English and more", Icons.Outlined.Search) { onFindOnline() } }
+        }
+        item { PanelRow("Off", selected = none, requester = if (none) first else null) { c.selectSecond(null); onDone() } }
+        items(options.size) { i ->
+            val o = options[i]
+            PanelRow(o.label, o.detail, selected = o.selected, requester = if (o.selected) first else null) { c.selectSecond(o); onDone() }
+        }
+        // Picture subtitles: shown, so it's clear they were seen, but they can't be chosen
+        items(pictures.size) { i ->
+            Row(
+                Modifier.fillMaxWidth().background(Color(0x0AFFFFFF), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(pictures[i].first, style = NovaType.Button, color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(pictures[i].second, "Can't be added").filter { it.isNotEmpty() }.joinToString(" · "),
+                        style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Outlined.Block, null, tint = Nova.TextFaint, modifier = Modifier.size(18.dp))
+            }
+        }
+        if (pictures.isEmpty() && options.isNotEmpty() && onFindOnline != null) item { PanelRow("Find another online", "Malayalam, English and more", Icons.Outlined.Search) { onFindOnline() } }
     }
 }
 

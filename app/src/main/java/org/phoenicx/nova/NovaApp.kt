@@ -80,9 +80,22 @@ class NovaApp : Application(), ImageLoaderFactory {
 }
 
 /** Phones: hide the status and navigation bars for a full-screen cinema look (swipe from the edge to show them). */
-fun android.app.Activity.immersiveOnPhone() {
+fun android.app.Activity.immersiveOnPhone(gestureBar: Boolean = true) {
     if (NovaApp.instance.isTv) return
     val ctl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
     ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-    ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    val nav = androidx.core.view.WindowInsetsCompat.Type.navigationBars()
+    ctl.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+    // Phones used with swipes: the thin line at the bottom stays, so one swipe up leaves the app
+    // (while it's hidden, the first swipe only brings it back). Phones with buttons stay full screen.
+    if (gestureBar && usesGestures()) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        ctl.isAppearanceLightNavigationBars = false
+        ctl.show(nav)
+    } else ctl.hide(nav)
 }
+
+/** The phone is moved through with swipes instead of the three buttons */
+fun android.content.Context.usesGestures(): Boolean =
+    android.os.Build.VERSION.SDK_INT >= 29 && !NovaApp.instance.isTv &&
+        runCatching { android.provider.Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2 }.getOrDefault(false)

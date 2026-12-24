@@ -248,7 +248,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                             Spacer(Modifier.height(16.dp))
                             MetaRow(it, showEpisode = false, showQuality = false)
                             Spacer(Modifier.height(10.dp))
-                            org.phoenicx.nova.ui.components.QualityChips(it)
+                            org.phoenicx.nova.ui.components.QualityChips(it, source = it.mediaSources.getOrNull(srcIdx))
                             if (it.genres.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
                                 Row(Modifier.phoneScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { it.genres.take(5).forEach { g -> GlassChip(g) } }

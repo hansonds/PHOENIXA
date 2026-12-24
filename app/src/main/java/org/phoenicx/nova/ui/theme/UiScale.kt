@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import org.phoenicx.nova.NovaApp
+import org.phoenicx.nova.usesGestures
 
 /** Live UI options that change instantly from Settings. */
 object UiScale {
@@ -44,7 +45,10 @@ object Lay {
 
     /** Space to leave at the end of a list: phones keep it clear of the floating glass menu bar */
     fun listBottom(tv: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
-        if (phone) androidx.compose.ui.unit.max(tv, 124.dp) else tv
+        if (phone) androidx.compose.ui.unit.max(tv, if (gestureBar) 144.dp else 124.dp) else tv
+
+    /** The phone's own swipe bar is on the screen, below the menu bar */
+    private val gestureBar by lazy { NovaApp.instance.usesGestures() }
 
     /** Space between the screen edge and the content */
     val side: androidx.compose.ui.unit.Dp get() = when {

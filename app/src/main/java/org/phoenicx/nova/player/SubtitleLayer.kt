@@ -160,7 +160,7 @@ class SubAdjust {
 
 /** The subtitles themselves, over the video and under the controls */
 @Composable
-fun SubtitleLayer(c: PlayerController, adjust: SubAdjust, videoAspect: Float) {
+fun SubtitleLayer(c: PlayerController, adjust: SubAdjust) {
     val two = c.secondOn
     // While adjusting there's always something to see
     val first = textOf(c.cues.filter(::isPlainCue)) ?: if (adjust.on) AnnotatedString("First subtitle") else null
@@ -170,12 +170,13 @@ fun SubtitleLayer(c: PlayerController, adjust: SubAdjust, videoAspect: Float) {
     if (first == null && second == null) return
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The picture's own height: smaller than the screen for wide films and on an upright phone
-        val picture = if (c.videoFit == 0 && videoAspect > 0f) minOf(maxHeight, maxWidth / videoAspect) else maxHeight
-        val edge = maxHeight * 0.02f
-        // The usual place: a little above the bottom of the picture
-        val usual = (maxHeight - picture) / 2 + picture * 0.08f
-        val base = picture * 0.052f
+        // Measured by the screen, not by the film: the same size and place in every film, wide or not
+        // (an upright phone: a 16:9 frame in its middle, where the film is)
+        val frame = minOf(maxHeight, maxWidth * 9f / 16f)
+        val outside = (maxHeight - frame) / 2
+        val edge = outside + frame * 0.02f
+        val usual = outside + frame * 0.07f
+        val base = frame * 0.052f
         val density = LocalDensity.current
         val areaPx = with(density) { (maxHeight - edge * 2).toPx() }
         adjust.area = areaPx

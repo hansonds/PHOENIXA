@@ -150,9 +150,16 @@ fun MetaRow(item: Item, modifier: Modifier = Modifier, showEpisode: Boolean = tr
 /** Title page: picture and sound quality, then the spoken languages (4K · HDR10 · Atmos · 5.1 · Malayalam · Tamil) */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun QualityChips(item: Item, modifier: Modifier = Modifier) {
-    val quality = item.qualityBadges
-    val langs = item.audioLanguages
+fun QualityChips(item: Item, modifier: Modifier = Modifier, source: org.phoenicx.nova.data.MediaSourceInfo? = null) {
+    // What the server found in the file, completed with what the file's name says
+    val named = androidx.compose.runtime.remember(item.id, source?.id, item.mediaSources.size) { item.fileTags(source) }
+    val found = item.qualityBadges
+    val size = setOf("4K", "HD", "1080p", "720p", "576p", "480p", "360p")
+    val range = setOf("Dolby Vision", "HDR10+", "HDR10", "HDR", "HLG")
+    val quality = (named.quality.filter { it in size }.take(1).ifEmpty { found.filter { it in size } } +
+        found.filter { it !in size } +
+        named.quality.filter { q -> q !in size && !(q in range && found.any { it in range }) && !((q == "5.1" || q == "7.1") && found.any { it == "5.1" || it == "7.1" }) }).distinct()
+    val langs = item.audioLanguages.ifEmpty { named.languages }
     if (quality.isEmpty() && langs.isEmpty()) return
     androidx.compose.foundation.layout.FlowRow(
         modifier,
