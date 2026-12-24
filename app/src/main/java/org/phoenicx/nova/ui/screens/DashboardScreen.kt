@@ -2071,7 +2071,6 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
             }
             SectionBody {
                 @Suppress("UNUSED_EXPRESSION") v
-                StatusLine(pst)
                 Label("Profile")
                 Panel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
