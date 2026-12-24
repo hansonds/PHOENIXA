@@ -68,7 +68,11 @@ fun OptionSheet(
     val startIndex = options.indexOfFirst { it.selected }.coerceAtLeast(0)
     // Take the remote's highlight, and keep trying for a moment in case the screen behind grabs it back
     var hasFocus by remember { mutableStateOf(false) }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(Unit) {
+        // Phones: a keyboard left open by the page behind would cover half the list
+        if (!org.phoenicx.nova.NovaApp.instance.isTv) { focus.clearFocus(); keyboard?.hide(); return@LaunchedEffect }
         repeat(8) { delay(80); if (!hasFocus) runCatching { requester.requestFocus() } }
     }
     BackHandler { onDismiss() }

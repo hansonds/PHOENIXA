@@ -493,6 +493,7 @@ internal fun QuickConnectDialog(onDismiss: () -> Unit) {
         org.phoenicx.nova.ui.components.NovaTextField(
             code, { v -> code = v.filter { it.isLetterOrDigit() }.take(10).uppercase() }, "Code",
             placeholder = "123456", focusRequester = req,
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
             imeAction = androidx.compose.ui.text.input.ImeAction.Done, onDone = { go() },
         )
         if (users.size > 1) {
