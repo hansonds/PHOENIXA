@@ -64,7 +64,7 @@ class JellyfinApi(private val prefs: Prefs) {
     @Volatile private var newServer: String? = null
 
     /** Asks the server once which version it is */
-    private suspend fun findOutIfOld(): Boolean {
+    suspend fun findOutIfOld(): Boolean {
         val base = server
         if (isOld(base)) return true
         if (newServer == base) return false

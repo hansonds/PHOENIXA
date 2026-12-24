@@ -125,9 +125,7 @@ class ServerAdmin(private val api: JellyfinApi) {
 
     /** A change to a user, at the address since Jellyfin 10.9 or else the one before */
     private suspend fun sendUser(path: String, oldPath: String, body: JSONObject) {
-        val (code, text) = api.raw("POST", path, body, once = true)
-        if (code == 404 || code == 405) send("POST", oldPath, body)
-        else if (code !in 200..299) fail(code, text)
+        send("POST", if (api.findOutIfOld()) oldPath else path, body)
     }
 
     /**

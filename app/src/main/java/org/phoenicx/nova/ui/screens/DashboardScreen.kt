@@ -2037,6 +2037,8 @@ private fun AddUserDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit
 private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoenicx.nova.data.VirtualFolder>, onClose: () -> Unit, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
     val st = rememberStatus()
+    // (Name, picture and password: the answer is shown right there, not at the end of the page)
+    val pst = rememberStatus()
     val me = u.id.replace("-", "").equals(NovaApp.instance.api.userId.replace("-", ""), true)
     var policy by remember(u.id) { mutableStateOf(org.json.JSONObject(u.policy.toString())) }
     var v by remember { mutableIntStateOf(0) }
@@ -2056,7 +2058,7 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
     }
 
     val pickPicture = rememberPicker { uri ->
-        scope.act(st, "Picture saved.", after = { pictureChanged() }) {
+        scope.act(pst, "Picture saved.", after = { pictureChanged() }) {
             val png = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { prepareUserPicture(uri) }
             full.setUserPicture(u.id, png)
         }
@@ -2069,7 +2071,7 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
             }
             SectionBody {
                 @Suppress("UNUSED_EXPRESSION") v
-                StatusLine(st)
+                StatusLine(pst)
                 Label("Profile")
                 Panel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2084,7 +2086,7 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
                                     pickPicture("image/*")
                                 }
                                 if (u.imageTag != null) NovaButton("Remove picture", Icons.Outlined.DeleteOutline, compact = true) {
-                                    scope.act(st, "Picture removed.", after = { pictureChanged() }) { full.removeUserPicture(u.id) }
+                                    scope.act(pst, "Picture removed.", after = { pictureChanged() }) { full.removeUserPicture(u.id) }
                                 }
                             }
                         }
@@ -2092,7 +2094,7 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
                     Spacer(Modifier.height(16.dp))
                     FieldAndButton({ TextRow("Name", name) { name = it.take(60) } }) {
                         NovaButton("Rename", Icons.Outlined.Edit) {
-                            if (name.isNotBlank() && name != u.name) scope.act(st, "Renamed to $name.", after = onChanged) { full.renameUser(u, name) }
+                            if (name.isNotBlank() && name != u.name) scope.act(pst, "Renamed to $name.", after = onChanged) { full.renameUser(u, name) }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -2107,11 +2109,12 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
                         NovaButton(if (newPass.isEmpty() && !u.isAdmin) "Remove password" else "Set password", Icons.Outlined.Lock) {
                             if (newPass.isNotEmpty()) {
                                 val p = newPass; val cur = oldPass
-                                scope.act(st, "Password changed.", after = { newPass = ""; oldPass = ""; onChanged() }) { full.setPassword(u.id, p, cur) }
-                            } else if (u.isAdmin) st.note = "Type the new password first." to false
+                                scope.act(pst, "Password changed. ${if (me) "Your" else "Their"} other devices have to sign in again.", after = { newPass = ""; oldPass = ""; onChanged() }) { full.setPassword(u.id, p, cur) }
+                            } else if (u.isAdmin) pst.note = "Type the new password first." to false
                             else clearPass = true
                         }
                     }
+                    StatusLine(pst)
                 }
 
                 Label("What they may do")
@@ -2171,7 +2174,7 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
         }
         if (clearPass) Ask(
             "Remove ${u.name}'s password?", "Anyone who can reach the server can then sign in as ${u.name} without a password.", "Remove",
-            onConfirm = { clearPass = false; scope.act(st, "Password removed.", after = onChanged) { full.setPassword(u.id, "") } },
+            onConfirm = { clearPass = false; scope.act(pst, "Password removed.", after = onChanged) { full.setPassword(u.id, "") } },
             onDismiss = { clearPass = false }, icon = Icons.Outlined.Lock,
         )
         if (confirmDelete) Ask(
