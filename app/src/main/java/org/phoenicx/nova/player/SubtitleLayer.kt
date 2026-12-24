@@ -62,7 +62,7 @@ object SubLook {
     val colours = listOf("White" to Color.White, "Yellow" to Color(0xFFFFD54F), "Blue" to Color(0xFF81D4FA), "Green" to Color(0xFFA5D6A7), "Pink" to Color(0xFFF8A5C2))
     private const val SECOND_SIZE = 0.88f
     /** "One at the top": just under the edge */
-    private const val TOP = 0.02f
+    const val TOP = 0.02f
 
     private val prefs get() = NovaApp.instance.prefs
     private val saved = runCatching { JSONObject(prefs.subLook ?: "{}") }.getOrDefault(JSONObject())
@@ -101,7 +101,8 @@ object SubLook {
 fun isPlainCue(c: Cue): Boolean = c.text != null && c.bitmap == null && c.verticalType == Cue.TYPE_UNSET && when {
     c.line == Cue.DIMEN_UNSET -> true
     c.lineType == Cue.LINE_TYPE_NUMBER -> c.line < 0
-    else -> c.lineAnchor == Cue.ANCHOR_TYPE_END && c.line >= 0.9f
+    // (Jellyfin writes "line:90%" on every line it converts)
+    else -> c.line >= 0.8f
 }
 
 private fun textOf(cues: List<Cue>): AnnotatedString? {
@@ -137,13 +138,16 @@ class SubAdjust {
     internal var areaTop = 0f
     internal var bounds1: Rect? = null
     internal var bounds2: Rect? = null
+    /** Both together, when they stand on top of each other */
+    internal var boundsAll: Rect? = null
 
     fun start(n: Int) { which = n }
     fun stop() { if (on) { which = 0; SubLook.save() } }
 
     /** Moves the chosen one ([dy] in pixels), from wherever it is now */
     fun move(dy: Float) {
-        val b = (if (which == 2) bounds2 else bounds1) ?: return
+        // (Together they move as one block; moving the second alone takes it apart from the first)
+        val b = (if (which == 2) bounds2 else if (SubLook.together) boundsAll else bounds1) ?: return
         val room = area - b.height
         if (room <= 1f) return
         val now = (if (which == 2) SubLook.place2 else SubLook.place1) ?: ((b.top - areaTop) / room)
@@ -177,6 +181,8 @@ fun SubtitleLayer(c: PlayerController, adjust: SubAdjust, videoAspect: Float) {
         adjust.area = areaPx
         adjust.areaTop = with(density) { edge.toPx() }
         val width = maxWidth * 0.92f
+        // Picture subtitles have a fixed place at the bottom: the second one goes to the top then, not over them
+        val together = SubLook.together && !c.firstIsPicture
 
         val one: @Composable () -> Unit = {
             if (first != null) Line(first, base * SubLook.size1, SubLook.colours[SubLook.colour1].second, false, adjust.which == 1, width) { adjust.bounds1 = it }
@@ -185,12 +191,12 @@ fun SubtitleLayer(c: PlayerController, adjust: SubAdjust, videoAspect: Float) {
             if (second != null) Line(second, base * SubLook.size2, SubLook.colours[SubLook.colour2].second, true, adjust.which == 2, width) { adjust.bounds2 = it }
         }
         Place(SubLook.place1, usual, edge) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (SubLook.together) other()
+            Column(Modifier.onGloballyPositioned { adjust.boundsAll = it.boundsInRoot() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                if (together) other()
                 one()
             }
         }
-        if (!SubLook.together) Place(SubLook.place2, usual, edge) { other() }
+        if (!together) Place(SubLook.place2 ?: SubLook.TOP, usual, edge) { other() }
     }
 }
 
@@ -257,13 +263,15 @@ fun SubAdjustControls(c: PlayerController, adjust: SubAdjust) {
             Text("$name · $size%", style = NovaType.Button, color = Nova.Text)
             Spacer(Modifier.height(4.dp))
             Text(
-                if (tv) "▲▼  Move      ◀▶  Size      OK  Done" else "Drag to move · Pinch with two fingers to resize",
+                if (tv) "▲▼  Move      ◀▶  Size      OK  Done" else "Drag to move · Pinch to resize",
                 style = NovaType.Label, color = Nova.TextDim,
             )
             if (!tv) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (c.secondOn) NovaButton(if (adjust.which == 2) "First" else "Second", compact = true) { adjust.which = 3 - adjust.which }
+                    NovaButton("A −", compact = true) { adjust.resize(1 / 1.1f) }
+                    NovaButton("A +", compact = true) { adjust.resize(1.1f) }
                     NovaButton("Done", compact = true, primary = true) { adjust.stop() }
                 }
             }

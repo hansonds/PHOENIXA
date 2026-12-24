@@ -919,6 +919,10 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     // ---- The second subtitle ----
     /** One is chosen and shown together with the first */
     var secondOn by mutableStateOf(false); private set
+    /** The first one is made of pictures (Blu-ray, DVD): those can't be moved */
+    var firstIsPicture by mutableStateOf(false); private set
+    private fun isPicture(f: androidx.media3.common.Format) =
+        ((f.sampleMimeType ?: "") + " " + (f.codecs ?: "")).let { k -> listOf("pgs", "vobsub", "dvbsub").any { k.contains(it, true) } }
 
     /** A film remembers its own choice, a series one for all its episodes */
     private fun secondKey(): String? = item?.takeIf { it.id == currentId }?.let { it.seriesId ?: it.id }
@@ -940,10 +944,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         } else tracks(C.TRACK_TYPE_TEXT).filter { it.group != null }
         return all.filter { o ->
             val g = o.group!!
-            val f = g.getTrackFormat(o.index)
-            val kind = (f.sampleMimeType ?: "") + " " + (f.codecs ?: "")
-            !g.isTrackSelected(o.index) && src.streams.firstOrNull { it.index == o.streamIndex }?.isTextSubtitle != false &&
-                listOf("pgs", "vobsub", "dvbsub").none { kind.contains(it, true) }
+            !g.isTrackSelected(o.index) && src.streams.firstOrNull { it.index == o.streamIndex }?.isTextSubtitle != false && !isPicture(g.getTrackFormat(o.index))
         }.map { it.copy(selected = selector?.secondTrack == it.group!!.mediaTrackGroup to it.index) }
     }
 
@@ -967,6 +968,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
 
     /** Once the tracks are known (and after every change to them): show the second subtitle that belongs to this title */
     private fun applySecond() {
+        firstIsPicture = player.currentTracks.groups.any { g -> g.type == C.TRACK_TYPE_TEXT && (0 until g.length).any { g.isTrackSelected(it) && isPicture(g.getTrackFormat(it)) } }
         val key = secondKey()
         if (key == null || !pendingApplied || player.currentTracks.isEmpty) return
         val want = secondFor?.takeIf { it.first == key }?.second ?: prefs.secondSubFor(key) ?: prefs.secondSubLang ?: "off"
