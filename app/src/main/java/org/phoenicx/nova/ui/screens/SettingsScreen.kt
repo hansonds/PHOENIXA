@@ -468,7 +468,8 @@ internal fun QuickConnectDialog(onDismiss: () -> Unit) {
     var pickUser by remember { mutableStateOf(false) }
     val req = remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(120); runCatching { req.requestFocus() }
+        // (Tried a few times: on a slow stick the box may not be ready at once)
+        for (i in 0 until 6) { kotlinx.coroutines.delay(100); if (runCatching { req.requestFocus() }.isSuccess) break }
         users = runCatching { admin.users() }.getOrDefault(emptyList())
     }
     fun go() {
