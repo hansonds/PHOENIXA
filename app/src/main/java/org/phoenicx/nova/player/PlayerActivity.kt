@@ -118,6 +118,7 @@ import org.phoenicx.nova.NovaApp
 import org.phoenicx.nova.immersiveOnPhone
 import org.phoenicx.nova.data.Item
 import org.phoenicx.nova.ui.components.FocusSurface
+import org.phoenicx.nova.ui.components.backStillWorks
 import org.phoenicx.nova.ui.components.NovaButton
 import org.phoenicx.nova.ui.components.NovaLoader
 import org.phoenicx.nova.ui.components.formatTime
@@ -846,6 +847,7 @@ private fun PlayerScreen(
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Box(
                 Modifier
+                    .backStillWorks()
                     .focusProperties { exit = { if (panel != Panel.None && c.error == null) FocusRequester.Cancel else FocusRequester.Default } }
                     .focusGroup()
             ) {
@@ -859,7 +861,8 @@ private fun PlayerScreen(
             } else if (panel == Panel.SubSearch || panel == Panel.SecondSearch) {
                 SubSearchPanel(c, second = panel == Panel.SecondSearch, onDone = { panel = Panel.None })
             } else if (panel == Panel.SecondSub) {
-                SecondSubPanel(c, onFindOnline = if (!c.offline) ({ panel = Panel.SecondSearch }) else null, onDone = { panel = Panel.None })
+                SecondSubPanel(c, onFindOnline = if (!c.offline) ({ panel = Panel.SecondSearch }) else null, onDone = { panel = Panel.None },
+                    onFirst = { panel = Panel.Subtitles })
             } else if (panel == Panel.SubLook) {
                 SubLookPanel(c) { which -> panel = Panel.None; showInfo = false; overlay = false; adjust.start(which) }
             } else {
@@ -1217,7 +1220,16 @@ private fun PanelFrame(title: String, detail: String = "", content: androidx.com
 
 /** Another language shown together with the first subtitle */
 @Composable
-private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onDone: () -> Unit) {
+private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onDone: () -> Unit, onFirst: () -> Unit) {
+    if (!remember(c.tracksVersion) { c.firstSubOn() }) {
+        val go = remember { FocusRequester() }
+        LaunchedEffect(Unit) { delay(80); runCatching { go.requestFocus() } }
+        PanelFrame("Second subtitle", "Shown together with the first one") {
+            item { Text("Subtitles are off. Turn on the first one, then come back here for the second.", style = NovaType.Body, color = Nova.TextDim) }
+            item { PanelRow("Choose the first subtitle", requester = go) { onFirst() } }
+        }
+        return
+    }
     val options = remember(c.tracksVersion) { c.secondTracks() }
     val pictures = remember(c.tracksVersion) { c.secondPictures() }
     val first = remember { FocusRequester() }
@@ -1311,8 +1323,8 @@ private fun TrackPanel(
         if (options.isEmpty()) {
             Text("No tracks available", style = NovaType.Body, color = Nova.TextDim)
         }
-        // Subtitles on: a second one next to it, and how they look
-        val subsOn = type == C.TRACK_TYPE_TEXT && options.any { it.selected && it.streamIndex != -1 && it.label != "Off" }
+        // A second one next to the first, and how they look: always there, so they can be found
+        val subsOn = type == C.TRACK_TYPE_TEXT && options.size > 1
         // (Above the list, so they're there however long it is)
         if (subsOn) {
             val now = remember(c.tracksVersion) { c.secondTracks().firstOrNull { it.selected }?.label }

@@ -51,6 +51,9 @@ class DualTrackSelector private constructor(context: Context, private val second
         ): Array<ExoTrackSelection?> {
             val info = tracks
             val pick = want
+            // One sound at a time, whatever the decoders offer
+            if (info != null) (0 until info.rendererCount).filter { info.getRendererType(it) == C.TRACK_TYPE_AUDIO && definitions[it] != null }
+                .drop(1).forEach { definitions[it] = null }
             if (info != null && pick != null) {
                 val text = (0 until info.rendererCount).filter { info.getRendererType(it) == C.TRACK_TYPE_TEXT }
                 val first = text.getOrNull(0)?.let { definitions.getOrNull(it) }

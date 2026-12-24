@@ -217,6 +217,21 @@ fun Modifier.wrapRowFocus(): Modifier = this.composed {
 }
 
 /**
+ * For a box that keeps the remote's highlight inside: Compose counts Back as "leave this box" and the
+ * box would swallow it. Here Back goes straight to whatever handles Back on this page.
+ */
+fun Modifier.backStillWorks(): Modifier = this.composed {
+    val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    Modifier.onPreviewKeyEvent { e ->
+        if (back == null || (e.key != androidx.compose.ui.input.key.Key.Back && e.key != androidx.compose.ui.input.key.Key.Escape)) false
+        else {
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) back.onBackPressed()
+            true
+        }
+    }
+}
+
+/**
  * TV: which tile of a grid gets the highlight when a page opens (the first one) or when you come
  * Back to it (the one you opened). Pages opened from the top bar keep the highlight on the top bar.
  */

@@ -917,6 +917,9 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     }
 
     // ---- The second subtitle ----
+    /** A first subtitle is on (the second one is shown next to it) */
+    fun firstSubOn(): Boolean = tracks(C.TRACK_TYPE_TEXT).any { it.selected && (it.group != null || (it.streamIndex ?: -1) >= 0) }
+
     /** One is chosen and shown together with the first */
     var secondOn by mutableStateOf(false); private set
     /** The first one is made of pictures (Blu-ray, DVD): those can't be moved */

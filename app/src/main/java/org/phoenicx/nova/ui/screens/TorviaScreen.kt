@@ -77,6 +77,7 @@ import org.phoenicx.nova.ui.Navigator
 import org.phoenicx.nova.ui.Screen
 import org.phoenicx.nova.ui.components.CenterMessage
 import org.phoenicx.nova.ui.components.FocusSurface
+import org.phoenicx.nova.ui.components.backStillWorks
 import org.phoenicx.nova.ui.components.GlassChip
 import org.phoenicx.nova.ui.components.NovaButton
 import org.phoenicx.nova.ui.components.NovaLoader
@@ -1105,6 +1106,7 @@ internal fun DialogFrame(onDismiss: () -> Unit, keepFocus: Boolean = true, conte
         Column(
             Modifier
                 // Remote: ▲ ▼ ◀ ▶ can't leave the box for the page behind it
+                .backStillWorks()
                 .focusProperties { exit = { if (keepFocus) FocusRequester.Cancel else FocusRequester.Default } }
                 .focusGroup()
                 .padding(20.dp)
