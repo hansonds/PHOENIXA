@@ -3,6 +3,7 @@ package org.phoenicx.nova.data
 import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -78,7 +79,8 @@ class JellyfinApi(private val prefs: Prefs) {
             val text = resp.body?.string() ?: ""
             if (!resp.isSuccessful) {
                 val msg = when (resp.code) {
-                    401 -> "Wrong username or password"
+                    401 -> if (tokenOverride.isNullOrEmpty()) "Wrong username or password"
+                        else "This sign-in is no longer valid. Sign out and sign in again."
                     404 -> "Not found"
                     502, 503, 504 -> "The server is temporarily unavailable (${resp.code}). Please try again later."
                     else -> "Server error ${resp.code}"
@@ -86,6 +88,29 @@ class JellyfinApi(private val prefs: Prefs) {
                 throw ApiException(msg, resp.code)
             }
             text
+        }
+    }
+
+    /** The last part of a (possibly huge) text file, without holding all of it in memory */
+    suspend fun tail(path: String, maxBytes: Int): Triple<Int, String, Boolean> = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(server + path).header("Authorization", authHeader()).header("X-Emby-Authorization", authHeader()).build()
+        slowHttp.newCall(req).execute().use { resp ->
+            val ring = ByteArray(maxBytes)
+            var total = 0L
+            resp.body?.byteStream()?.let { input ->
+                val buf = ByteArray(32 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    for (i in 0 until n) ring[((total + i) % maxBytes).toInt()] = buf[i]
+                    total += n
+                }
+            }
+            val text = if (total <= maxBytes) String(ring, 0, total.toInt(), Charsets.UTF_8) else {
+                val at = (total % maxBytes).toInt()
+                String(ring.copyOfRange(at, maxBytes) + ring.copyOfRange(0, at), Charsets.UTF_8).substringAfter('\n')
+            }
+            Triple(resp.code, text, total > maxBytes)
         }
     }
 
@@ -150,8 +175,8 @@ class JellyfinApi(private val prefs: Prefs) {
     private suspend fun getObj(path: String) = JSONObject(call("GET", path))
     private suspend fun getItems(path: String): List<Item> {
         val txt = call("GET", path).trim()
-        return if (txt.startsWith("[")) JSONArray(txt).items()
-        else JSONObject(txt).optJSONArray("Items").items()
+        val list = if (txt.startsWith("[")) JSONArray(txt).items() else JSONObject(txt).optJSONArray("Items").items()
+        return list.distinctBy { it.id } // a title sent twice would crash the row that shows it
     }
 
     private fun JSONArray?.items(): List<Item> =
@@ -329,12 +354,6 @@ class JellyfinApi(private val prefs: Prefs) {
 
     suspend fun latest(parentId: String): List<Item> = getItems(
         "/Users/$userId/Items/Latest?ParentId=$parentId&Limit=24&Fields=$fields$imgParams"
-    )
-
-    /** What was added to the server most recently (movies, shows and episodes), newest first */
-    suspend fun newestAdded(limit: Int = 40): List<Item> = getItems(
-        "/Users/$userId/Items?SortBy=DateCreated&SortOrder=Descending&IncludeItemTypes=Movie,Series,Episode" +
-            "&Recursive=true&IsMissing=false&Limit=$limit&Fields=$fields$imgParams"
     )
 
     suspend fun favorites(types: String = "Movie,Series", limit: Int = 40): List<Item> = getItems(
@@ -543,6 +562,16 @@ class JellyfinApi(private val prefs: Prefs) {
 
     suspend fun reportStopped(itemId: String, src: PlaybackSource, ticks: Long) =
         runCatching { call("POST", "/Sessions/Playing/Stopped", progressBody(itemId, src, ticks, false)) }
+}
+
+/**
+ * Like runCatching, for work a newer request can replace (typing on, another filter): work that was
+ * replaced simply ends, instead of coming back as an "error" or an empty list over the newer answer.
+ */
+suspend inline fun <T> attempt(block: () -> T): Result<T> {
+    val r = runCatching(block)
+    if (r.isFailure) kotlinx.coroutines.currentCoroutineContext().ensureActive()
+    return r
 }
 
 /** The app's real version (e.g. 1.17.1), so the server's Devices page shows which PHOENIXA each device runs */

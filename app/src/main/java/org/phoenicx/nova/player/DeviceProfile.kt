@@ -60,10 +60,7 @@ object DeviceProfile {
     }
 
     /** What this device can do with HDR, worked out once (shown nowhere, used for the server profile). */
-    data class Hdr(val hevc10: Boolean, val dvDecoder: Boolean, val screen: Set<Int>) {
-        val screenHdr10 get() = Display.HdrCapabilities.HDR_TYPE_HDR10 in screen
-        val screenDv get() = Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in screen
-    }
+    data class Hdr(val hevc10: Boolean, val dvDecoder: Boolean, val screen: Set<Int>)
 
     fun hdr(): Hdr = Hdr(
         hevc10 = hasProfile("video/hevc", CodecProfileLevel.HEVCProfileMain10, CodecProfileLevel.HEVCProfileMain10HDR10,

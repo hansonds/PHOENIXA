@@ -200,6 +200,9 @@ fun NovaRoot() {
     fun freshSession() {
         org.phoenicx.nova.tv.WatchNext.sync(app, newPerson = true)
         org.phoenicx.nova.notify.Push.syncLater(app)
+        // Downloads and watch positions this person left waiting
+        if (!app.isTv) runCatching { org.phoenicx.nova.download.Downloads.resumePending() }
+        org.phoenicx.nova.data.WatchPosition.sync()
         // A different person now: leave any watch party the previous one was in
         if (org.phoenicx.nova.syncplay.SyncPlay.inGroup) org.phoenicx.nova.syncplay.SyncPlay.leave()
         activity?.askNotifyPermission()

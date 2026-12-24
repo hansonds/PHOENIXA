@@ -126,7 +126,9 @@ class ServerAdmin(private val api: JellyfinApi) {
     /** New password ("" = no password) */
     suspend fun setPassword(id: String, password: String) {
         // Clear the old one first (works without knowing it), then set the new one
-        runCatching { send("POST", "/Users/${enc(id)}/Password", JSONObject().put("ResetPassword", true)) }
+        val reset = runCatching { send("POST", "/Users/${enc(id)}/Password", JSONObject().put("ResetPassword", true)) }
+        // Only removing it: say so when that didn't work
+        if (password.isEmpty()) reset.getOrThrow()
         if (password.isNotEmpty()) send("POST", "/Users/${enc(id)}/Password", JSONObject().put("CurrentPw", "").put("NewPw", password).put("ResetPassword", false))
     }
 
@@ -284,8 +286,9 @@ class ServerAdmin(private val api: JellyfinApi) {
 
     /** The end of a log file (the newest lines) */
     suspend fun logTail(name: String, maxChars: Int = 60_000): String {
-        val t = get("/System/Logs/Log?name=${enc(name)}")
-        return if (t.length > maxChars) "…\n" + t.takeLast(maxChars) else t
+        val (code, t, cut) = api.tail("/System/Logs/Log?name=${enc(name)}", maxChars)
+        if (code !in 200..299) fail(code, t)
+        return if (cut) "…\n$t" else t
     }
 
     // ---------------------------------------------------------------- backups (Jellyfin 10.11+)

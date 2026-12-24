@@ -65,7 +65,6 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -850,7 +849,6 @@ private fun PlayerScreen(
         }
     }
 
-    DisposableEffect(Unit) { onDispose { } }
 }
 
 @Composable
@@ -1109,7 +1107,9 @@ private fun TrackPanel(c: PlayerController, type: Int, title: String, onDone: ()
         if (options.isEmpty()) {
             Text("No tracks available", style = NovaType.Body, color = Nova.TextDim)
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Start at the chosen track, so the remote can land on it in a long list
+        val listAt = androidx.compose.foundation.lazy.rememberLazyListState((options.indexOfFirst { it.selected } - 1).coerceAtLeast(0))
+        LazyColumn(state = listAt, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Missing your language? Search the internet (the server's OpenSubtitles plugin)
             if (onFindOnline != null) item {
                 FocusSurface(

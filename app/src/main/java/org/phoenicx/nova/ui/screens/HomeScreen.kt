@@ -109,7 +109,6 @@ class HomeState {
     var rows by mutableStateOf<List<HomeRow>>(emptyList())
     var heroIndex by mutableIntStateOf(0)
     var heroMode by mutableStateOf(true)
-    var focusedItem by mutableStateOf<Item?>(null)
     var focusedRow by mutableIntStateOf(0)
     var lastFocusKey: String? = null
     val listState = LazyListState()
@@ -461,7 +460,6 @@ private fun ContentRow(
                     val key = "${row.key}/${item.id}"
                     val req = if (state.lastFocusKey == key) cardRequester else null
                     val onFocused = {
-                        state.focusedItem = item
                         state.lastFocusKey = key
                     }
                     if (row.landscape) {

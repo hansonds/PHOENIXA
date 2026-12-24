@@ -90,11 +90,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("askedNotify", false)
         set(v) = sp.edit().putBoolean("askedNotify", v).apply()
 
-    /** Titles already seen by the new-titles check, per signed-in person */
-    fun seenTitles(): List<String> =
-        sp.getString("seen_${userId ?: ""}", null)?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
-    fun saveSeenTitles(ids: List<String>) = sp.edit().putString("seen_${userId ?: ""}", ids.joinToString(",")).apply()
-
     /** 0 = Small, 1 = Medium, 2 = Large */
     var cardSize: Int
         get() = sp.getInt("cardSize", 1)

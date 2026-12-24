@@ -603,7 +603,9 @@ private fun DevicesTab() {
             l == null -> NovaLoader()
             else -> LazyColumn(contentPadding = listPadding(), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) {
                 item { Note(notice?.first, notice?.second ?: true) }
-                items(l, key = { it.id }) { d ->
+                // (One device can be listed once for each person who used it)
+                items(l.size, key = { i -> l[i].id + "|" + i }) { i ->
+                    val d = l[i]
                     DeviceRow(d, mine = d.id == myId, onRename = { renaming = d }, onRemove = { removing = d })
                 }
             }
@@ -2958,6 +2960,15 @@ private fun ServerSettingsSection() {
 
 // ---------------------------------------------------------------- Networking
 
+/** A port number, typed (one step at a time would take thousands of presses) */
+@Composable
+private fun PortRow(title: String, value: Int, onChange: (Int) -> Unit) {
+    var text by remember { mutableStateOf(value.toString()) }
+    fun port(t: String) = t.toIntOrNull()?.takeIf { it in 1..65535 }
+    LaunchedEffect(value) { if (port(text) != null && port(text) != value) text = value.toString() }
+    TextRow(title, text) { t -> text = t.filter { it.isDigit() }.take(5); port(text)?.let(onChange) }
+}
+
 @Composable
 private fun NetworkSection() {
     Column(Modifier.fillMaxSize()) {
@@ -2967,12 +2978,12 @@ private fun NetworkSection() {
                 note = "Careful: wrong values here can make the server unreachable.") { c ->
                 ToggleRow("Remote access", "Allow connections from outside your home network", c.bool("EnableRemoteAccess")) { c.set("EnableRemoteAccess", it) }
                 TextRow("Base URL", c.str("BaseUrl"), "(none)") { c.set("BaseUrl", it.trim()) }
-                NumberRow("HTTP port (local)", "", c.int("InternalHttpPort", 8096), 1, 1, 65535) { c.set("InternalHttpPort", it) }
-                NumberRow("HTTP port (public)", "", c.int("PublicHttpPort", 8096), 1, 1, 65535) { c.set("PublicHttpPort", it) }
+                PortRow("HTTP port (local)", c.int("InternalHttpPort", 8096)) { c.set("InternalHttpPort", it) }
+                PortRow("HTTP port (public)", c.int("PublicHttpPort", 8096)) { c.set("PublicHttpPort", it) }
                 ToggleRow("HTTPS", "Needs a certificate set on the server", c.bool("EnableHttps")) { c.set("EnableHttps", it) }
                 ToggleRow("Require HTTPS", "Refuse plain HTTP from outside", c.bool("RequireHttps")) { c.set("RequireHttps", it) }
-                NumberRow("HTTPS port (local)", "", c.int("InternalHttpsPort", 8920), 1, 1, 65535) { c.set("InternalHttpsPort", it) }
-                NumberRow("HTTPS port (public)", "", c.int("PublicHttpsPort", 8920), 1, 1, 65535) { c.set("PublicHttpsPort", it) }
+                PortRow("HTTPS port (local)", c.int("InternalHttpsPort", 8920)) { c.set("InternalHttpsPort", it) }
+                PortRow("HTTPS port (public)", c.int("PublicHttpsPort", 8920)) { c.set("PublicHttpsPort", it) }
                 ToggleRow("IPv6", "", c.bool("EnableIPv6")) { c.set("EnableIPv6", it) }
                 TextRow("Local networks (comma separated)", c.list("LocalNetworkSubnets"), "192.168.1.0/24") { c.setList("LocalNetworkSubnets", it) }
                 TextRow("Known proxies (comma separated)", c.list("KnownProxies"), "127.0.0.1") { c.setList("KnownProxies", it) }

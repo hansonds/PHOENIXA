@@ -1,5 +1,8 @@
 package org.phoenicx.nova.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import org.phoenicx.nova.data.attempt
 import org.phoenicx.nova.ui.components.wrapRowFocus
 
 import androidx.activity.compose.BackHandler
@@ -153,8 +156,8 @@ private fun TorviaSearchTab(nav: Navigator) {
         delay(600)
         loading = true
         error = null
-        runCatching { torvia.search(q) }
-            .onSuccess { results = it; TorviaMemory.results = it; TorviaMemory.lastSearched = q }
+        attempt { torvia.search(q) }
+            .onSuccess { results = it; TorviaMemory.results = it; TorviaMemory.lastSearched = q; error = null }
             .onFailure { error = it.message }
         loading = false
     }
@@ -281,7 +284,7 @@ private fun TorviaAddLinkTab(nav: Navigator, openMyAdds: () -> Unit) {
         if (q.length < 2) { results = emptyList(); searchError = null; return@LaunchedEffect }
         delay(600)
         searching = true; searchError = null
-        runCatching { torvia.search(q) }
+        attempt { torvia.search(q) }
             .onSuccess { results = it }
             .onFailure { searchError = it.message }
         searching = false
@@ -521,7 +524,7 @@ private fun TorviaAddsTab(nav: Navigator) {
 
     LaunchedEffect(everyone, userFilter, reload) {
         error = null
-        runCatching { torvia.adds(everyone, if (everyone) userFilter else null) }
+        attempt { torvia.adds(everyone, if (everyone) userFilter else null) }
             .onSuccess { data = it }
             .onFailure { error = it.message }
     }
@@ -679,7 +682,7 @@ fun TorviaTitleScreen(nav: Navigator, type: String, tmdbId: Int, name: String) {
         val d = details ?: return@LaunchedEffect
         if (d.title.isTv && season < 0) return@LaunchedEffect
         releases = null; relError = null
-        runCatching {
+        attempt {
             if (d.title.isTv) torvia.releases(type, tmdbId, season, if (episode > 0) episode else null, wholeSeason = episode == 0)
             else torvia.releases(type, tmdbId)
         }.onSuccess { r ->
@@ -1088,10 +1091,14 @@ internal fun ConfirmDialog(
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun DialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    // Phones: stay above the floating bottom bar, or above the keyboard while typing
+    val typing = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     Box(
         Modifier.fillMaxSize()
             .background(Nova.BgDeep.copy(alpha = 0.78f))
-            .pointerInputTapOutside(onDismiss),
+            .pointerInputTapOutside(onDismiss)
+            .imePadding()
+            .padding(bottom = if (Lay.phone && !typing) 90.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -1105,6 +1112,7 @@ internal fun DialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit)
                 .background(Nova.Surface, RoundedCornerShape(24.dp))
                 .border(1.dp, Nova.Stroke, RoundedCornerShape(24.dp))
                 .pointerInputTapOutside {} // taps inside the panel don't close it
+                .verticalScroll(rememberScrollState()) // small screens: every button stays reachable
                 .padding(24.dp)
         ) { content() }
     }

@@ -110,6 +110,15 @@ object Downloads {
     val all = mutableStateOf<List<DownloadRec>>(emptyList())
     private var loaded = false
 
+    /** For starting downloads: not tied to the page they were started from */
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+    /** Waiting, for the person signed in now (another person's wait until they're back: they need their own sign-in) */
+    internal fun waiting(): List<DownloadRec> {
+        val key = app().prefs.activeKey ?: ""
+        return all.value.filter { it.profileKey == key && (it.state == "queued" || it.state == "downloading") }
+    }
+
     private fun app() = NovaApp.instance
     /** The list of downloads (small, kept safe in the app's own storage) */
     private fun listRoot(ctx: Context = app()): File = File(ctx.filesDir, "downloads").apply { mkdirs() }
@@ -232,7 +241,7 @@ object Downloads {
     /** App start: carry on with anything still waiting */
     fun resumePending() {
         ensureLoaded()
-        if (all.value.any { it.state == "queued" || it.state == "downloading" }) enqueue()
+        if (waiting().isNotEmpty()) enqueue()
     }
 
     /** Try again after a failure, or download again a title Android removed to free up space */
@@ -387,7 +396,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         Downloads.ensureLoaded()
         runCatching { setForeground(info("Starting…", 0)) }
         while (isActive) {
-            val next = Downloads.all.value.filter { it.state == "queued" || it.state == "downloading" }.minByOrNull { it.addedAt }
+            val next = Downloads.waiting().minByOrNull { it.addedAt }
                 ?: break
             currentTitle = next.title
             try {
@@ -464,7 +473,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                             if (save) lastSave = now
                             Downloads.update(id, persist = save) { it.copy(doneBytes = have) }
                             val pct = if (total > 0) ((have * 100) / total).toInt() else 0
-                            val waiting = Downloads.all.value.count { r -> r.id != id && (r.state == "queued" || r.state == "downloading") }
+                            val waiting = Downloads.waiting().count { r -> r.id != id }
                             val text = buildString {
                                 append(if (total > 0) "$pct% · ${formatSize(have)} of ${formatSize(total)}" else formatSize(have))
                                 append(" · ${formatSize(speed)}/s")
