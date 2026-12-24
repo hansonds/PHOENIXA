@@ -1000,12 +1000,21 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         val cur = item ?: return "Still loading"
         val (added, err) = org.phoenicx.nova.data.RemoteSubs.download(cur.id, source?.mediaSourceId, sub)
         if (added == null) return err
+        // Every track may have a new number now: keep the sound and the first subtitle on the same ones
+        source?.streams?.let { old ->
+            val now = org.phoenicx.nova.data.RemoteSubs.streamsNow
+            val base = selection ?: PlaySelection(mediaSourceId = source?.mediaSourceId)
+            val sound = base.audioIndex ?: tracks(C.TRACK_TYPE_AUDIO).firstOrNull { it.selected }?.streamIndex
+            val first = base.subtitleIndex ?: tracks(C.TRACK_TYPE_TEXT).firstOrNull { it.selected }?.streamIndex
+            selection = base.copy(
+                audioIndex = org.phoenicx.nova.data.RemoteSubs.renumber(sound, old, now),
+                subtitleIndex = org.phoenicx.nova.data.RemoteSubs.renumber(first, old, now),
+            )
+        }
         if (asSecond) {
             val lang = added.language ?: "?"
             secondPick = added.index
             secondKey()?.let { prefs.setSecondSubFor(it, lang); secondFor = it to lang }
-            // (The first one stays as it is)
-            if (selection?.subtitleIndex == null) tracks(C.TRACK_TYPE_TEXT).firstOrNull { o -> o.selected }?.streamIndex?.let { first -> selection = (selection ?: PlaySelection(mediaSourceId = source?.mediaSourceId)).copy(subtitleIndex = first) }
             reloadHere()
             return null
         }

@@ -136,6 +136,13 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     suspend fun load() = coroutineScope {
         try {
             val it = api.item(itemId)
+            // A subtitle file added meanwhile gives every track a new number: keep what was chosen
+            val old = item?.mediaSources?.getOrNull(srcIdx)?.streams
+            val now = it.mediaSources.getOrNull(srcIdx)?.streams
+            if (old != null && now != null && old != now) {
+                audioSel = org.phoenicx.nova.data.RemoteSubs.renumber(audioSel, old, now)
+                subSel = org.phoenicx.nova.data.RemoteSubs.renumber(subSel, old, now)
+            }
             item = it
             val simD = async { runCatching { api.similar(itemId) }.getOrDefault(emptyList()) }
             val extD = async { if (it.isCollection) emptyList() else runCatching { api.extras(itemId) }.getOrDefault(emptyList()) }
@@ -534,8 +541,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                     mediaSourceId = curSrc.id,
                     onAdded = { added ->
                         // Show it in the list and choose it for playback
-                        scope.launch { runCatching { item = api.item(cur.id) } }
-                        subSel = added.index
+                        scope.launch { load(); subSel = added.index }
                         Lang.rememberSubtitle(added.language, off = false, seriesId = cur.seriesId)
                         sheet = null
                         android.widget.Toast.makeText(context, "Subtitles added", android.widget.Toast.LENGTH_SHORT).show()
