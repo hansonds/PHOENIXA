@@ -260,7 +260,11 @@ private fun Overlay(content: @Composable () -> Unit) {
         host.list.add(shown)
         onDispose {
             host.list.remove(shown)
-            if (isTv) host.scope.launch { delay(80); runCatching { host.page.restoreFocusedChild() } }
+            if (isTv && host.list.isEmpty()) host.scope.launch {
+                delay(80)
+                // Back to what was highlighted; when that isn't possible, at least somewhere on the page
+                if (runCatching { host.page.restoreFocusedChild() }.getOrDefault(false) != true) runCatching { host.page.requestFocus() }
+            }
         }
     }
 }
