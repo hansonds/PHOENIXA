@@ -56,6 +56,8 @@ import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Forward10
@@ -1190,6 +1192,7 @@ private fun PanelFrame(title: String, detail: String = "", content: androidx.com
 @Composable
 private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onDone: () -> Unit) {
     val options = remember(c.tracksVersion) { c.secondTracks() }
+    val pictures = remember(c.tracksVersion) { c.secondPictures() }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val none = options.none { it.selected }
@@ -1199,10 +1202,43 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
             val o = options[i]
             PanelRow(o.label, o.detail, selected = o.selected, requester = if (o.selected) first else null) { c.selectSecond(o); onDone() }
         }
-        if (options.isEmpty()) item {
-            Text("This video has no other text subtitle.", style = NovaType.Body, color = Nova.TextDim)
+        // Picture subtitles: shown, so it's clear they were seen, but they can't be chosen
+        items(pictures.size) { i ->
+            Row(
+                Modifier.fillMaxWidth().background(Color(0x0AFFFFFF), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(pictures[i].first, style = NovaType.Button, color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(pictures[i].second, "Can't be added").filter { it.isNotEmpty() }.joinToString(" · "),
+                        style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Outlined.Block, null, tint = Nova.TextFaint, modifier = Modifier.size(18.dp))
+            }
         }
-        if (onFindOnline != null) item { PanelRow("Find another online", "Malayalam, English and more", Icons.Outlined.Search) { onFindOnline() } }
+        if (pictures.isNotEmpty() || options.isEmpty()) item {
+            val why = if (pictures.isNotEmpty()) "Some subtitles of this video can't be added as the second one: they are pictures, not text."
+            else "This video has no other subtitle to add."
+            val warning: @Composable () -> Unit = {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Outlined.WarningAmber, null, tint = Nova.Gold, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(why, style = NovaType.Label, color = Nova.Text)
+                        if (onFindOnline != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Text("To add another one, search online  ›", style = NovaType.Button, color = Nova.Gold)
+                        } else {
+                            Spacer(Modifier.height(6.dp))
+                            Text("To search online, play it from the server instead of the download.", style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim)
+                        }
+                    }
+                }
+            }
+            if (onFindOnline != null) FocusSurface(onClick = onFindOnline, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), focusedScale = 1.02f) { focused ->
+                Box(Modifier.background(Nova.Gold.copy(alpha = if (focused) 0.28f else 0.12f)).border(1.dp, Nova.Gold.copy(alpha = 0.4f), RoundedCornerShape(14.dp))) { warning() }
+            } else Box(Modifier.background(Nova.Gold.copy(alpha = 0.12f), RoundedCornerShape(14.dp))) { warning() }
+        } else if (onFindOnline != null) item { PanelRow("Find another online", "Malayalam, English and more", Icons.Outlined.Search) { onFindOnline() } }
     }
 }
 

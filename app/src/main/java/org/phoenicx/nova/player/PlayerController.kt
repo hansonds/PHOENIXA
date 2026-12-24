@@ -948,6 +948,16 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         }.map { it.copy(selected = selector?.secondTrack == it.group!!.mediaTrackGroup to it.index) }
     }
 
+    /** Subtitles this video has that can't be the second one, because they're pictures (PGS, DVD) */
+    fun secondPictures(): List<Pair<String, String>> {
+        val src = source ?: return emptyList()
+        val first = tracks(C.TRACK_TYPE_TEXT).firstOrNull { it.selected }
+        val known = src.streams.filter { it.type == "Subtitle" }
+        if (known.isNotEmpty()) return known.filter { !it.isTextSubtitle && it.index != first?.streamIndex }.map { Lang.label(it) }
+        // The server doesn't know this file's subtitles (some TorBox titles): go by the file itself
+        return tracks(C.TRACK_TYPE_TEXT).filter { o -> o.group != null && !o.selected && isPicture(o.group.getTrackFormat(o.index)) }.map { it.label to it.detail }
+    }
+
     /** Picked in the player: null = off */
     fun selectSecond(opt: TrackOption?) {
         secondPick = opt?.streamIndex
