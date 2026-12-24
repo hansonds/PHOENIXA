@@ -2,6 +2,7 @@
 
 package org.phoenicx.nova.ui.screens
 
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -202,7 +203,7 @@ fun DashboardScreen(nav: Navigator) {
     val overlays = remember { OverlayHost(FocusRequester(), pageScope) }
     CompositionLocalProvider(LocalOverlays provides overlays) {
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().then(if (isTv) Modifier.focusRequester(overlays.page).focusGroup() else Modifier)) {
+            Column(Modifier.fillMaxSize().then(if (isTv) Modifier.onFocusChanged { overlays.pageHasFocus = it.hasFocus }.focusRequester(overlays.page).focusGroup() else Modifier)) {
                 TopNav(nav, Screen.Settings)
                 if (Lay.phone) {
                     PageHeader("Dashboard", null) {}
@@ -243,6 +244,7 @@ fun DashboardScreen(nav: Navigator) {
 }
 
 private class OverlayHost(val page: FocusRequester, val scope: kotlinx.coroutines.CoroutineScope) {
+    var pageHasFocus = false
     val list = mutableStateListOf<@Composable () -> Unit>()
 }
 private val LocalOverlays = staticCompositionLocalOf<OverlayHost?> { null }
@@ -261,9 +263,15 @@ private fun Overlay(content: @Composable () -> Unit) {
         onDispose {
             host.list.remove(shown)
             if (isTv && host.list.isEmpty()) host.scope.launch {
-                delay(80)
-                // Back to what was highlighted; when that isn't possible, at least somewhere on the page
-                if (runCatching { host.page.restoreFocusedChild() }.getOrDefault(false) != true) runCatching { host.page.requestFocus() }
+                // Back to what was highlighted, else somewhere on the page. The closing box may hold on to the
+                // highlight for a moment (slow sticks), so try until the page really has it.
+                for (i in 0 until 15) {
+                    delay(80)
+                    if (host.pageHasFocus || host.list.isNotEmpty()) break
+                    if (i < 8) runCatching { host.page.restoreFocusedChild() }
+                    delay(20)
+                    if (!host.pageHasFocus && i >= 3) runCatching { host.page.requestFocus() }
+                }
             }
         }
     }
