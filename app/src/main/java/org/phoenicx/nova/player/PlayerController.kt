@@ -611,8 +611,9 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         // The server doesn't know how long this title is (new TorBox titles): given a position it would mark
         // it "watched" straight away. So only say it's playing, and write the position itself.
         val unknown = it.runTimeTicks <= 0
+        val chosen = selection?.takeIf { s -> s.mediaSourceId == null || s.mediaSourceId == src.mediaSourceId }
         scope.launch {
-            api.reportProgress(it.id, src, if (unknown) null else ticks, paused)
+            api.reportProgress(it.id, src, if (unknown) null else ticks, paused, chosen)
             if (unknown && ticks > 150_000_000L) runCatching { api.setPosition(it.id, ticks, System.currentTimeMillis()) }
         }
     }

@@ -1738,6 +1738,7 @@ private fun ConfigPanel(name: String, title: String, sub: String, note: String? 
 
 /** Reading and changing one settings page (changes are kept until Save) */
 private class Cfg(val o: org.json.JSONObject, val changed: () -> Unit) {
+    fun has(k: String) = o.has(k)
     fun bool(k: String) = o.optBoolean(k)
     fun int(k: String, d: Int = 0) = o.optInt(k, d)
     fun str(k: String) = if (o.isNull(k)) "" else o.optString(k, "")
@@ -1996,7 +1997,7 @@ private fun UserAvatar(u: org.phoenicx.nova.data.AdminUser, size: androidx.compo
     Box(Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(Nova.AccentBrush), contentAlignment = Alignment.Center) {
         Text(u.name.take(1).uppercase(), style = if (size > 60.dp) NovaType.Title else NovaType.Section, color = Nova.OnFocus)
         if (u.imageTag != null) coil.compose.AsyncImage(
-            "${NovaApp.instance.api.server}/Users/${u.id}/Images/Primary?maxWidth=300&quality=90&tag=${u.imageTag}", null,
+            NovaApp.instance.api.run { userImageUrl(server, u.id, u.imageTag) }, null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
         )
     }
@@ -2044,6 +2045,7 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
     fun set(k: String, value: Any) { policy.put(k, value); v++ }
     var name by remember(u.id) { mutableStateOf(u.name) }
     var newPass by remember { mutableStateOf("") }
+    var oldPass by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var clearPass by remember { mutableStateOf(false) }
 
@@ -2094,15 +2096,20 @@ private fun UserEditor(u: org.phoenicx.nova.data.AdminUser, libs: List<org.phoen
                         }
                     }
                     Spacer(Modifier.height(16.dp))
+                    // (Jellyfin asks for the current one when it's your own, and an admin must have a password)
+                    if (me) {
+                        NovaTextField(oldPass, { oldPass = it }, "Your current password", password = true)
+                        Spacer(Modifier.height(10.dp))
+                    }
                     FieldAndButton({
-                        NovaTextField(newPass, { newPass = it }, "New password", password = true, placeholder = "Empty = no password", imeAction = ImeAction.Done)
+                        NovaTextField(newPass, { newPass = it }, "New password", password = true, placeholder = if (u.isAdmin) "" else "Empty = no password", imeAction = ImeAction.Done)
                     }) {
-                        NovaButton(if (newPass.isEmpty()) "Remove password" else "Set password", Icons.Outlined.Lock) {
-                            if (newPass.isEmpty()) clearPass = true
-                            else {
-                                val p = newPass
-                                scope.act(st, "Password changed.", after = { newPass = ""; onChanged() }) { full.setPassword(u.id, p) }
-                            }
+                        NovaButton(if (newPass.isEmpty() && !u.isAdmin) "Remove password" else "Set password", Icons.Outlined.Lock) {
+                            if (newPass.isNotEmpty()) {
+                                val p = newPass; val cur = oldPass
+                                scope.act(st, "Password changed.", after = { newPass = ""; oldPass = ""; onChanged() }) { full.setPassword(u.id, p, cur) }
+                            } else if (u.isAdmin) st.note = "Type the new password first." to false
+                            else clearPass = true
                         }
                     }
                 }
@@ -2726,8 +2733,10 @@ private fun PlaybackSection() {
                 NumberRow("Encoding threads", "0 = automatic", c.int("EncodingThreadCount", -1).coerceAtLeast(0), 1, 0, 64,
                     show = { if (it == 0) "Auto" else "$it" }) { c.set("EncodingThreadCount", if (it == 0) -1 else it) }
                 ChoiceRow("Quality / speed", "Slower gives better quality at the same size",
-                    listOf("" to "Auto", "veryfast" to "Very fast", "faster" to "Faster", "fast" to "Fast", "medium" to "Medium", "slow" to "Slow"),
-                    c.str("EncoderPreset")) { c.set("EncoderPreset", it) }
+                    // ("auto" since Jellyfin 10.10, empty before)
+                        listOf((if (c.str("EncoderPreset").isEmpty()) "" else "auto") to "Auto", "ultrafast" to "Ultra fast", "superfast" to "Super fast", "veryfast" to "Very fast",
+                            "faster" to "Faster", "fast" to "Fast", "medium" to "Medium", "slow" to "Slow", "slower" to "Slower", "veryslow" to "Very slow"),
+                        c.str("EncoderPreset")) { c.set("EncoderPreset", it) }
                 TextRow("Transcoding folder", c.str("TranscodingTempPath"), "Default") { c.set("TranscodingTempPath", it) }
             }
             ConfigPanel("", "Resume and streaming", "When a title counts as started or watched, and the quality limit for watching away from home") { c ->
@@ -2954,7 +2963,10 @@ private fun ServerSettingsSection() {
                 TextRow("Language for titles and stories", c.str("PreferredMetadataLanguage"), "en") { c.set("PreferredMetadataLanguage", it.trim()) }
                 TextRow("Country (for ratings)", c.str("MetadataCountryCode"), "IN") { c.set("MetadataCountryCode", it.trim().uppercase()) }
                 ToggleRow("Quick Connect", "Sign in TVs and other devices with a 6-digit code", c.bool("QuickConnectAvailable")) { c.set("QuickConnectAvailable", it) }
-                ToggleRow("Group movies into collections", "Show box sets instead of each movie in the library", c.bool("EnableGroupingIntoCollections")) { c.set("EnableGroupingIntoCollections", it) }
+                // (Two settings since Jellyfin 10.11, one before)
+                if (c.has("EnableGroupingIntoCollections")) ToggleRow("Group movies into collections", "Show box sets instead of each movie in the library", c.bool("EnableGroupingIntoCollections")) { c.set("EnableGroupingIntoCollections", it) }
+                if (c.has("EnableGroupingMoviesIntoCollections")) ToggleRow("Group movies into collections", "Show box sets instead of each movie in the library", c.bool("EnableGroupingMoviesIntoCollections")) { c.set("EnableGroupingMoviesIntoCollections", it) }
+                if (c.has("EnableGroupingShowsIntoCollections")) ToggleRow("Group shows into collections", "Show box sets instead of each show in the library", c.bool("EnableGroupingShowsIntoCollections")) { c.set("EnableGroupingShowsIntoCollections", it) }
                 ToggleRow("Specials inside their seasons", "Show special episodes where they aired", c.bool("DisplaySpecialsWithinSeasons")) { c.set("DisplaySpecialsWithinSeasons", it) }
                 ToggleRow("Folder view", "Let people browse plain folders as well", c.bool("EnableFolderView")) { c.set("EnableFolderView", it) }
                 NumberRow("Wait before scanning a changed folder", "Seconds after a file changes", c.int("LibraryMonitorDelay", 60), 10, 0, 600, show = { "$it s" }) { c.set("LibraryMonitorDelay", it) }

@@ -65,6 +65,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("directOnly", v).apply()
 
     /** Last audio language you picked (e.g. "tam"), used for every title */
+    /** The address of a server older than Jellyfin 10.9, when the signed-in one is */
+    var oldServer: String?
+        get() = sp.getString("oldServer", null)
+        set(v) = sp.edit().putString("oldServer", v).apply()
+
     var audioLang: String?
         get() = sp.getString("audioLang", null)
         set(v) = sp.edit().putString("audioLang", v).apply()
