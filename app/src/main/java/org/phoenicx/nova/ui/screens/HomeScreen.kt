@@ -114,6 +114,8 @@ class HomeState {
     var heroMode by mutableStateOf(true)
     var focusedRow by mutableIntStateOf(0)
     var lastFocusKey: String? = null
+    /** TV: where the page was when a title was opened, for coming back to exactly that */
+    var place: Pair<Int, Int>? = null
     val listState = LazyListState()
     val rowStates = mutableMapOf<String, LazyListState>()
     var lastRefresh = 0L
@@ -296,7 +298,8 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                 TopNav(nav, Screen.Home)
             }
 
-            EdgeScroll(startMargin = 46.dp, endMargin = 24.dp) {
+            // (The end margin leaves room for the two lines under a poster)
+            EdgeScroll(startMargin = 46.dp, endMargin = 60.dp) {
                 LazyColumn(
                     state = state.listState,
                     modifier = Modifier
@@ -414,6 +417,7 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                             cardRequester = cardRequester,
                             onRowFocused = { heroArea = false; state.heroMode = false },
                             onClick = { item ->
+                                state.place = state.listState.run { firstVisibleItemIndex to firstVisibleItemScrollOffset }
                                 if (row.playOnClick) Launcher.play(context, scope, item)
                                 else nav.push(Screen.Detail(item.shownSeriesId?.takeIf { row.latest } ?: item.id))
                             },
@@ -433,6 +437,10 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
             runCatching { heroRequester.requestFocus() }
         } else if (runCatching { cardRequester.requestFocus() }.isFailure) {
             heroArea = true; state.heroMode = true; goToHero()
+        } else if (NovaApp.instance.isTv) state.place?.let { (i, offset) ->
+            // The highlight alone can leave its row half below the screen
+            delay(60)
+            state.listState.scrollToItem(i, offset)
         }
     }
 }
