@@ -484,8 +484,15 @@ internal fun QuickConnectDialog(onDismiss: () -> Unit) {
             busy = false
         }
     }
+    // Remote: back on the drop-down after choosing
+    val pickReq = remember { androidx.compose.ui.focus.FocusRequester() }
+    var picked by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(pickUser) {
+        if (pickUser) picked = true
+        else if (picked && app.isTv) { kotlinx.coroutines.delay(80); runCatching { pickReq.requestFocus() } }
+    }
     androidx.activity.compose.BackHandler { onDismiss() }
-    DialogFrame(onDismiss) {
+    DialogFrame(onDismiss, keepFocus = !pickUser) {
         Text("Quick Connect", style = NovaType.Title, color = Nova.Text)
         Spacer(Modifier.height(6.dp))
         Text("On the TV or other device, choose Quick Connect on the sign-in screen. Type the code it shows here.",
@@ -502,7 +509,7 @@ internal fun QuickConnectDialog(onDismiss: () -> Unit) {
             Text("SIGN IN AS", style = NovaType.Caption, color = Nova.TextFaint)
             Spacer(Modifier.height(6.dp))
             // A drop-down: shows who's chosen, tap to pick another user
-            FocusSurface(onClick = { pickUser = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), focusedScale = 1.02f) { focused ->
+            FocusSurface(onClick = { pickUser = true }, focusRequester = pickReq, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), focusedScale = 1.02f) { focused ->
                 Row(
                     Modifier.fillMaxWidth().background(if (focused) Color(0x33FFFFFF) else Color(0x1FFFFFFF))
                         .border(1.dp, Nova.Stroke, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),

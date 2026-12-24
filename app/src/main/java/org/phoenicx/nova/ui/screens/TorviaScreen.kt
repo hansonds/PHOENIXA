@@ -1089,8 +1089,9 @@ internal fun ConfirmDialog(
 
 /** A centred panel over a dimmed screen; tap outside (touch) closes it */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+/** [keepFocus] false: a list opened from the box may take the remote's highlight */
 @Composable
-internal fun DialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun DialogFrame(onDismiss: () -> Unit, keepFocus: Boolean = true, content: @Composable () -> Unit) {
     // Phones: stay above the floating bottom bar, or above the keyboard while typing
     val typing = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     Box(
@@ -1104,7 +1105,7 @@ internal fun DialogFrame(onDismiss: () -> Unit, content: @Composable () -> Unit)
         Column(
             Modifier
                 // Remote: ▲ ▼ ◀ ▶ can't leave the box for the page behind it
-                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusProperties { exit = { if (keepFocus) FocusRequester.Cancel else FocusRequester.Default } }
                 .focusGroup()
                 .padding(20.dp)
                 .widthIn(max = 620.dp)
