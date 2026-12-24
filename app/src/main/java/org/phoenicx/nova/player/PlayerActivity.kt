@@ -141,7 +141,8 @@ class PlayerActivity : ComponentActivity() {
         if (!NovaApp.instance.isTv && !NovaApp.instance.isTablet) {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
-        immersiveOnPhone(gestureBar)
+        fullScreen()
+        watchBars()
         controller = PlayerController(this)
         val openedWith = intent.getStringExtra(EXTRA_ID) ?: return finish()
         // Android closed the player in the background (little memory) or set it up again (a system setting
@@ -232,7 +233,25 @@ class PlayerActivity : ComponentActivity() {
      * on the screen (tap once, then one swipe up leaves the player, like in other video apps)
      */
     private var gestureBar = true
-    fun showGestureBar(on: Boolean) { if (gestureBar != on) { gestureBar = on; immersiveOnPhone(on) } }
+    private var screenLocked = false
+    fun showGestureBar(on: Boolean, locked: Boolean) {
+        if (gestureBar == on && screenLocked == locked) return
+        gestureBar = on; screenLocked = locked
+        fullScreen()
+    }
+    // (Locked against touches in a pocket: then a first swipe does nothing, as before)
+    private fun fullScreen() = immersiveOnPhone(gestureBar, swipesAlways = !screenLocked)
+    private val hideAgain = Runnable { if (!isFinishing) fullScreen() }
+
+    /** The clock row pulled down over the film goes away again by itself */
+    private fun watchBars() {
+        if (NovaApp.instance.isTv) return
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, i ->
+            v.removeCallbacks(hideAgain)
+            if (i.isVisible(androidx.core.view.WindowInsetsCompat.Type.statusBars())) v.postDelayed(hideAgain, 3000)
+            androidx.core.view.ViewCompat.onApplyWindowInsets(v, i)
+        }
+    }
 
     /** Set by the player screen: handles the remote's media keys (play/pause, rewind, fast-forward…) */
     private var mediaKeys: ((Int, Int) -> Boolean)? = null
@@ -282,7 +301,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) immersiveOnPhone(gestureBar)
+        if (hasFocus) fullScreen()
     }
 
     /** Phones / tablets: pressing Home while a video plays keeps it going in a small floating window */
@@ -492,7 +511,7 @@ private fun PlayerScreen(
     if (touch) {
         val screen = androidx.compose.ui.platform.LocalContext.current as? PlayerActivity
         val bar = (overlay || panel != Panel.None || c.error != null) && !locked
-        LaunchedEffect(bar) { screen?.showGestureBar(bar) }
+        LaunchedEffect(bar, locked) { screen?.showGestureBar(bar, locked) }
     }
     // Auto-hide overlay while playing
     LaunchedEffect(overlay, lastInput, c.isPlaying, panel, showInfo) {
@@ -514,7 +533,8 @@ private fun PlayerScreen(
             adjust.on -> adjust.stop()
             panel != Panel.None -> panel = Panel.None
             showInfo -> showInfo = false
-            overlay -> overlay = false
+            // (Phones: Back leaves the player at once, like in other video apps. TV: it first hides the buttons)
+            overlay && !touch -> overlay = false
             else -> onExit()
         }
     }

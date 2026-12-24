@@ -80,10 +80,16 @@ class NovaApp : Application(), ImageLoaderFactory {
 }
 
 /** Phones: hide the status and navigation bars for a full-screen cinema look (swipe from the edge to show them). */
-fun android.app.Activity.immersiveOnPhone(gestureBar: Boolean = true) {
+fun android.app.Activity.immersiveOnPhone(
+    gestureBar: Boolean = true,
+    /** The player: swipes for Back and Home work at once, also while the bar is hidden */
+    swipesAlways: Boolean = false,
+) {
     if (NovaApp.instance.isTv) return
     val ctl = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-    ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    ctl.systemBarsBehavior =
+        if (swipesAlways && usesGestures()) androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        else androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     val nav = androidx.core.view.WindowInsetsCompat.Type.navigationBars()
     ctl.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
     // Phones used with swipes: the thin line at the bottom stays, so one swipe up leaves the app
