@@ -222,10 +222,13 @@ fun Modifier.wrapRowFocus(): Modifier = this.composed {
  */
 fun Modifier.backStillWorks(): Modifier = this.composed {
     val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    // (Only a press that began here: letting go after another box was closed is not a second Back)
+    val pressed = remember { booleanArrayOf(false) }
     Modifier.onPreviewKeyEvent { e ->
         if (back == null || (e.key != androidx.compose.ui.input.key.Key.Back && e.key != androidx.compose.ui.input.key.Key.Escape)) false
         else {
-            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) back.onBackPressed()
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) pressed[0] = true
+            else if (pressed[0]) { pressed[0] = false; back.onBackPressed() }
             true
         }
     }

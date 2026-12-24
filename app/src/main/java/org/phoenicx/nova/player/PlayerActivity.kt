@@ -544,6 +544,7 @@ private fun PlayerScreen(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .backStillWorks()
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) lastInput = System.currentTimeMillis()
                 val isOk = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
@@ -847,7 +848,6 @@ private fun PlayerScreen(
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Box(
                 Modifier
-                    .backStillWorks()
                     .focusProperties { exit = { if (panel != Panel.None && c.error == null) FocusRequester.Cancel else FocusRequester.Default } }
                     .focusGroup()
             ) {
