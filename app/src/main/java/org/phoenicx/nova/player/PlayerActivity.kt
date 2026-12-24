@@ -26,6 +26,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -811,6 +813,13 @@ private fun PlayerScreen(
             exit = slideOutHorizontally { it } + fadeOut(),
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
+            // The remote's highlight stays in the open panel (at its end it jumped to the buttons behind it)
+            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+            Box(
+                Modifier
+                    .focusProperties { exit = { if (panel != Panel.None && c.error == null) FocusRequester.Cancel else FocusRequester.Default } }
+                    .focusGroup()
+            ) {
             if (panel == Panel.Quick) {
                 QuickPanel(c, showInfo,
                     onPick = { next -> panel = next },
@@ -830,6 +839,7 @@ private fun PlayerScreen(
                     onDone = { panel = Panel.None },
                     onFindOnline = if (panel == Panel.Subtitles && !c.offline) ({ panel = Panel.SubSearch }) else null,
                     onPanel = { panel = it })
+            }
             }
         }
 
