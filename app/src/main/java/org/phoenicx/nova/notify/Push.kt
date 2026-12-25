@@ -40,6 +40,9 @@ object Push {
     /** For Settings: what's going on with notifications on this phone */
     val state = mutableStateOf(State.Unknown)
 
+    /** Goes up when the server says titles were added or removed: Home and the library pages then load them */
+    val news = androidx.compose.runtime.mutableIntStateOf(0)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private val jsonType = "application/json".toMediaType()
@@ -166,6 +169,9 @@ object Push {
         // Meant for whoever is using PHOENIXA on this phone right now
         val forUser = data["userId"]
         if (forUser != null && !forUser.equals(prefs.userId, ignoreCase = true)) return
+        if (data["type"] == "new_titles" || data["type"] == "removed_titles") {
+            androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { news.intValue++ }
+        }
         when (data["type"]) {
             "new_titles" -> runBlocking {
                 withTimeoutOrNull(15_000) { NewTitles.show(ctx, NewTitles.parse(data["items"])) }

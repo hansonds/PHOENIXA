@@ -168,6 +168,31 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
             restoreIndex = -1
         }
     }
+    // A notification says something was added or removed: show it at once, without losing your place
+    val news = org.phoenicx.nova.notify.Push.news.intValue
+    val newsAtOpen = remember { news }
+    LaunchedEffect(news) {
+        val s = sorts[sortIdx]
+        if (news == newsAtOpen || s.by == "Random") return@LaunchedEffect // (random order would reshuffle the page)
+        repeat(50) { if (loading) delay(100) }
+        val mine = ++gen[0]
+        loading = true
+        try {
+            val (page, t) = api.libraryItems(lib, s.by, s.order, 0, fetched[0].coerceAtLeast(60))
+            if (mine != gen[0]) return@LaunchedEffect
+            val atTop = grid.firstVisibleItemIndex == 0
+            fetched[0] = page.size
+            items = page.distinctBy { it.id }
+            total = t
+            error = null
+            if (atTop) grid.requestScrollToItem(0)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) { // stays as it was; pulling down tries again
+        } finally {
+            if (mine == gen[0]) loading = false
+        }
+    }
     // Coming back to this page (from the player or another app): fresh watched ticks and progress, same place
     var resumedOnce by remember { mutableStateOf(false) }
     androidx.lifecycle.compose.LifecycleResumeEffect(lib.id) {
