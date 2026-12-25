@@ -21,8 +21,9 @@ Built for the couch: big artwork, calm navigation, and a player that plays your 
 <a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/amazon-appstore-badge.png" alt="Available at Amazon Appstore" height="80" /></a>
 
 <a href="https://github.com/hansonds/PHOENIXA/releases/latest/download/PHOENIXA.apk"><img src="https://img.shields.io/badge/Download%20APK-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Download the APK from GitHub" height="48" /></a>
+<a href="https://github.com/hansonds/PHOENIXA/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess"><img src="https://img.shields.io/badge/Latest%20AAB-Google%20Play%20bundle-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Latest AAB (Google Play bundle)" height="48" /></a>
 
-**Google Play** for Android TV, Google TV and phones · **Amazon Appstore** for Fire TV · **APK** for Android boxes and sideloading (Downloader code **`4563854`**)
+**Google Play** for Android TV, Google TV and phones · **Amazon Appstore** for Fire TV · **APK** for Android boxes and sideloading (Downloader code **`4563854`**) · **AAB** for uploading to Google Play Console ([how to get it](#latest-aab-google-play-bundle))
 
 </div>
 
@@ -34,17 +35,22 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 
 ## ✨ Features
 
+**At a glance:** direct play with HDR and Dolby Vision · DTS and TrueHD sound · two subtitles at once · downloads for offline watching · watch parties · instant notifications · voice search · profiles · a full admin Dashboard · 11 themes
+
 ### Home
 - **Featured carousel**: full-screen backdrops with title logos, rating, year, runtime and quality badges. It auto-rotates, and you can flip slides with left and right.
 - **Continue Watching**, **Next Up**, **Recently Added** for each library, and **My Favorites** rows.
 - On phones, a slim top strip with the **PHOENIXA** logo, the **time** and a small **battery** indicator (green, orange below 15%, red below 10%).
 - A simple top bar on TV (**Home · Library · Search · Add · Profile**) that always stays the same, plus a small clock. **Library** shows every library and Favorites on one page.
 - On phones, a **bottom bar** (Home · Library · Search · Add · Profile) within reach of your thumb. **Library** shows every library and Favorites on one page.
+- **New titles appear by themselves** while the app is open. On phones, Home and the library update the moment a "new title" notification arrives. On TV, PHOENIXA checks the server once a minute.
+- A new episode or season in **Recently Added** is shown as its series.
 - Grey **placeholder cards** while pages load, and **pull down to refresh** on phones and tablets.
 - **Android TV / Google TV:** what you're watching appears in the TV home screen's **Continue watching** row. Pick it there and it plays straight away.
 
 ### Downloads (phones and tablets)
 - **Download** movies and episodes to watch without internet, for travel. On a show's page: the next episode or a whole season.
+- A **progress notification** shows how far each download is.
 - Files are kept in PHOENIXA's **private storage**: other apps and file managers can't open them, they're left out of backups, and they play **only inside PHOENIXA**.
 - Downloads keep going with the screen off and continue by themselves after a dropped connection.
 - **Settings → Downloads** lists everything with progress, space used and free space; play or delete from there. With no internet, Home offers **Watch downloads**.
@@ -60,8 +66,9 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - Works on TV, Fire TV, phones and tablets. The server owner can allow or block it per user (Dashboard → Users → SyncPlay).
 
 ### Notifications & messages
-- **Instant "New on PHOENIXA" notifications** on phones and tablets the moment a movie, series or episode is added to your server, with its poster. Tap one to open the title. They arrive as real push notifications (like WhatsApp), so nothing runs in the background on your phone.
+- **Instant "New on PHOENIXA" notifications** on phones and tablets the moment a movie, series or episode is added to your server, with its poster. Tap one to open the title, even when "Who's watching?" asks first. They arrive as real push notifications (like WhatsApp), so nothing runs in the background on your phone.
 - Each person only hears about titles in the libraries they're allowed to see. Several new episodes of one show come together as one notification ("Lupin · 3 new episodes").
+- With several people on one phone, the notification says **who it's for**. If someone who can't see that title opens it, **Switch profile** takes you to the right person.
 - **Messages from the server owner** (for example "Server maintenance tonight"):
   - **Phones:** a notification you can expand to read in full, in its own "Messages from the server" category.
   - **TV and Fire TV:** a banner at the top of the screen, **even while a movie is playing**. Playback keeps going and the banner hides by itself.
@@ -73,13 +80,16 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - **Collections** (box sets) show every movie and series inside them.
 - **Favorites** page with All / Movies / Shows / Episodes filters.
 - **Search** across movies, shows and episodes.
+- **Voice search on TV:** press the remote's search or mic key in PHOENIXA and say the name (where the device supports it).
 
 ### Detail pages
 - Logo, metadata, genres, tagline, overview, an "Ends at" time and remaining time.
 - Picker for **Version / Audio / Subtitles** before you press Play, for files with several versions or tracks.
-- Quality badges: **4K, HDR10, HDR10+, Dolby Vision, HLG, Atmos, TrueHD, DTS, 5.1 / 7.1**.
+- Quality badges: **4K, HDR10, HDR10+, Dolby Vision, HLG, Atmos, TrueHD, DTS, 5.1 / 7.1**. Until a title has been played, tags such as 1080p, WEB-DL and the languages come from the file's name; after that, from the file itself.
 - Series: season tabs and episode cards. Play resumes the next episode automatically.
 - **Cast & Crew** cards open an **actor page** with photo, birth details, biography (with *Read more*) and everything they appear in on your server.
+- Long stories and biographies open in place with a small arrow (phones) or on a glass card (TV).
+- Posters **grow into their page** and shrink back when you go back (phones).
 - Mark as watched, add to favorites, and **More Like This**.
 - **Extras:** trailers, behind the scenes, deleted scenes and featurettes stored with the title play right here. A **Trailer** button opens the online trailer when the server has none.
 
@@ -88,13 +98,21 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - **Direct play first.** Video is decoded by your TV's own hardware chip, including HEVC, AV1 where supported, and HDR.
 - **FFmpeg audio decoder** built in, so **DTS, DTS-HD, TrueHD, E-AC3** and other formats play even when the TV can't decode them. Passthrough to a soundbar or receiver is used when available.
 - Optional automatic transcode fallback, if you enable it on your server.
-- Subtitle and audio track picker with **real language names** (Tamil, Hindi, Malayalam, English …). Your language choice is **remembered**, and **per series**: pick Malayalam audio with English subtitles once, and every episode of that show starts the same way.
+- **HDR as it is:** HDR10, HDR10+, HLG and Dolby Vision are sent to screens that support them.
+- **Match frame rate** (TV): the TV switches to the film's own rate for smoother camera moves, where the TV offers it.
+- **Your place is always kept**: after Back, Home, closing the app or losing the internet. It syncs to your server, so you can continue on any device.
 - Playback **speed** from 0.5× to 2×.
-- **Find subtitles online** from the player's Subtitles menu: pick Malayalam, English or another language, choose a result and it's added and switched on (needs the OpenSubtitles plugin on the server and subtitle permission for the user).
 - Synopsis and cast overlay, a seek bar with hold-to-scrub, skip ±10 s, and **auto-play next episode**.
-- Watch progress syncs to your server, so you can continue on any device.
-- **Phones and tablets:** swipe up or down for volume (right side) and brightness (left side), swipe left or right to seek, double-tap a side to skip 10 s (keep tapping to add more), press and hold for **2× speed**, pinch to zoom, and a **🔒 lock** button against pocket touches.
+- **Screensaver** (TV): after a minute on pause, pictures from your library fade in and out. Choose how long each one stays, from 3 to 20 seconds.
+- **Phones and tablets:** swipe up or down for volume (right side) and brightness (left side), swipe left or right to seek, double-tap a side to skip 10 s (keep tapping to add more), press and hold for **2× speed**, pinch to zoom, and a **🔒 lock** button against pocket touches. One swipe goes back or home.
 - **Remote:** the ⏯ ⏪ ⏩ media keys always work, and holding **OK** (or pressing **Menu**) opens quick options: subtitles, audio, speed, screen size, next episode.
+
+### Audio & subtitles
+- Track picker with **real language names** (Tamil, Hindi, Malayalam, English …). Your choice is **remembered**, and **per series**: pick Malayalam audio with English subtitles once, and every episode of that show starts the same way.
+- **Switch the audio while watching.** If your device can't play a sound, PHOENIXA goes back to the previous one and tells you.
+- **Two subtitles at the same time**, for example Malayalam and English. Choose the second one in the player, or a language for every video in Settings.
+- **Size, position and colour** of subtitles, set once for every film, with a separate colour for the second subtitle.
+- **Find subtitles online** from the player's Subtitles menu: pick a language, choose a result and it's added and switched on (needs the OpenSubtitles plugin on the server and subtitle permission for the user).
 
 ### Add (Torvia servers)
 - If your Jellyfin server runs the **[Torvia](https://github.com/hansonds/Torvia-Jellyfin)** plugin, an **Add** button appears next to Search for allowed users (TV, phone and tablet).
@@ -103,8 +121,18 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - **My adds** lists what you added, with Open and Remove. Admins can see everyone's. Daily limits and permissions come from the server.
 - Servers without the plugin don't show the tab at all.
 
+### Admin Dashboard
+For server administrators, in **Settings → Dashboard**. It isn't shown to anyone else.
+- **Overview:** your server at a glance, with who's watching right now.
+- **Users:** add people, and decide which libraries each one sees and what they may do.
+- **Libraries:** folders, settings and scans.
+- **Playback, Server and Networking** settings, **scheduled tasks** and **plugins**.
+- **Devices** and **activity**, with exact times.
+- **API keys**, **logs**, and **backups** where the server supports them.
+- **Torvia:** every setting of the plugin, when it's installed.
+
 ### Comfort
-- **Quick Connect** sign-in, so there's no typing on the remote.
+- **Quick Connect** sign-in, so there's no typing on the remote. You can also **approve another device's code** from PHOENIXA's Settings.
 - **Profiles:** sign in several people on one device. PHOENIXA asks "Who's watching?" when it starts (with one profile it opens straight to Home). Switch any time from your picture in the top bar or from Settings.
 - The keyboard opens only when you press OK on a text box.
 - **11 colour themes** (Phoenix Ember, Nova, Midnight Blue, Emerald, Royal Purple, Crimson Noir, Ocean Teal, Sunset Gold, Rose Quartz, Graphite, Cyber Neon), changed instantly from Settings.
@@ -112,7 +140,8 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - A **glass highlight** on TV that glides from tile to tile, tinted with your theme colour.
 - Calm, snappy scrolling tuned for Fire TV Sticks: the screen stays still while the highlight moves, and right at the end of a row continues on the next row.
 - Your server's **Devices** page shows each device by its own name ("Hanson's S23") and the real PHOENIXA version.
-- Small app size (about 13 MB) and a self-managing image cache.
+- On phones and tablets, playback settings **ask before they change**, so a stray touch can't switch them.
+- Small app size (about 11 MB) and a self-managing image cache.
 
 ---
 
@@ -156,6 +185,15 @@ Get it from **[Google Play](https://play.google.com/store/apps/details?id=org.ph
 
 On a phone the app uses the same design in **portrait**, made for touch (videos open in landscape). On a **tablet** it rotates freely: the wide TV-style layout when held sideways, the portrait layout when held upright. Touch controls: tap anything to open it, swipe the home banner to change the featured title, tap the video to show or hide the controls, double-tap the left or right side to skip 10 s, and drag the seek bar to jump.
 
+### Latest AAB (Google Play bundle)
+The `.aab` is the file you upload to **Google Play Console**. It can't be installed on a phone or TV: use the APK for that.
+
+1. Sign in to GitHub and open **[the latest successful builds](https://github.com/hansonds/PHOENIXA/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess)**.
+2. Open the newest one at the top.
+3. Under **Artifacts**, download **PHOENIXA-GooglePlay-AAB**. It's a ZIP with `PHOENIXA-play.aab` inside.
+
+GitHub keeps each build's files for a limited time (up to 90 days).
+
 ### Updating
 Google Play updates PHOENIXA by itself. For the APK, download and install the new one in the same way: it installs over the old version and keeps your login and settings.
 
@@ -196,13 +234,19 @@ Google Play updates PHOENIXA by itself. For the APK, download and install the ne
 | Setting | What it does |
 |---|---|
 | **Profile** | Switch to someone else, or add a person to this device. |
-| **Direct play only** | *On (default):* always play the original file. *Off:* let the server transcode files the TV can't play (requires transcoding enabled on the server). |
+| **Dashboard** (administrators) | Everything on your server: who's watching, users, libraries, playback, plugins, tasks, logs and Torvia. |
+| **Quick Connect** | Sign in another device by typing the code it shows. |
+| **Downloads** (phones, tablets) | Everything you've downloaded, with progress and space used. |
+| **Direct play only** | *On (default):* always play the original file. *Off:* let the server transcode files the device can't play (requires transcoding enabled on the server). |
 | **Streaming quality** | Caps bitrate for slow connections (Maximum → 4 Mbps). |
+| **Match frame rate** (TV) | Switches the TV to the film's own frame rate. |
+| **Second subtitle** | Shows a second language with every video that has it. |
+| **Auto-play next episode** | Starts the next episode when one ends. |
+| **Screensaver picture time** (TV) | How long each screensaver picture stays: 3 to 20 seconds. *5 seconds* is the default. |
 | **Theme** | Pick one of 11 colour themes. *Phoenix Ember* is the default. |
 | **Card size** | Small / Medium / Large posters and thumbnails, applied instantly. |
-| **Auto-play next episode** | Starts the next episode when one ends. |
 | **Rotate featured carousel** | Turns banner auto-rotation on or off. |
-| **Notifications** (phones) | New movies & shows on or off, and **Send a test notification**. |
+| **Notifications** (phones, tablets) | New movies & shows on or off, and **Send a test notification**. |
 | **Rate on Google Play** | Shown only when PHOENIXA was installed from Google Play. |
 
 ---
@@ -228,6 +272,12 @@ Dolby Vision profile 7 (some Blu-ray rips) falls back to its HDR10 base layer on
 <summary><b>"Can't play this" error</b></summary>
 
 Your TV's chip probably can't decode that video (common with AV1 or 4K HEVC on older or budget TVs). Either keep an H.264 or HEVC version of the file, or enable transcoding on the server and turn **Direct play only** off in PHOENIXA Settings. The error screen lists the exact reason, which helps when reporting an issue.
+</details>
+
+<details>
+<summary><b>"Title not found" after tapping a notification</b></summary>
+
+The title was removed from the server, or the profile you chose isn't allowed to see it. If the notification was for someone else on the phone, tap **Switch profile** and choose them.
 </details>
 
 <details>
@@ -273,7 +323,7 @@ Your Jellyfin account itself (and its watch history) belongs to your server: ask
 
 ## 🛠 Build from source
 
-Every push to `main` builds a signed release APK with GitHub Actions and publishes it to **Releases → latest**.
+Every push to `main` builds a signed release APK with GitHub Actions and publishes it to **Releases → latest**. Builds of `main` also make the Google Play bundle ([latest AAB](#latest-aab-google-play-bundle)).
 
 To build the Android app locally you need JDK 17 and the Android SDK (compileSdk 36):
 
