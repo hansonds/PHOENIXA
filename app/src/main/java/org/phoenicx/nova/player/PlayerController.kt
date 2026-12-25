@@ -848,7 +848,37 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         load(it.id, player.currentPosition.coerceAtLeast(0) * 10_000, mode, selection, startPaused = staysPaused(it.id))
     }
 
-    fun select(type: Int, opt: TrackOption) {
+    private var soundJob: Job? = null
+
+    /**
+     * Some sounds can't be played on some devices, and the player then waits for them without an error.
+     * The film is loaded and still nothing starts: begin again on the spot, then go back to [before].
+     */
+    private fun watchSound(chosen: TrackOption, before: TrackOption?) {
+        soundJob?.cancel()
+        val id = currentId
+        soundJob = scope.launch {
+            var stuck = 0
+            var again = false
+            repeat(40) {
+                delay(500)
+                if (currentId != id || error != null) return@launch
+                val waiting = player.playbackState == Player.STATE_BUFFERING && player.totalBufferedDuration > 3_000
+                stuck = if (waiting) stuck + 1 else 0
+                if (stuck < 7) return@repeat
+                stuck = 0
+                if (!again) { again = true; player.seekTo(player.currentPosition); return@repeat }
+                val text = if (before != null) "This device can't play that sound (${chosen.label}). Back to ${before.label}."
+                    else "This device can't play that sound (${chosen.label}). Please choose another."
+                android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+                if (before != null) select(C.TRACK_TYPE_AUDIO, before, watch = false)
+                return@launch
+            }
+        }
+    }
+
+    fun select(type: Int, opt: TrackOption, watch: Boolean = true) {
+        val before = if (type == C.TRACK_TYPE_AUDIO) tracks(type).firstOrNull { it.selected } else null
         // Keep the choice, so it survives any reload (speed change, switching to transcoding, retries…)
         val base = selection ?: PlaySelection(mediaSourceId = source?.mediaSourceId)
         val src = source
@@ -892,6 +922,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             b.setOverrideForType(TrackSelectionOverride(opt.group.mediaTrackGroup, opt.index))
         }
         player.trackSelectionParameters = b.build()
+        if (type == C.TRACK_TYPE_AUDIO && watch) watchSound(opt, before?.takeIf { it.group != opt.group || it.index != opt.index })
     }
 
     /** Turns the details-page choice into ExoPlayer track picks once the file's tracks are known. */
@@ -1066,7 +1097,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     override fun syncStop() { player.playWhenReady = false; onSyncStop?.invoke() }
 
     fun release() {
-        stallJob?.cancel()
+        stallJob?.cancel(); soundJob?.cancel()
         if (offline) currentId?.let { id ->
             val pos = player.currentPosition
             if (!finished && pos > 0) org.phoenicx.nova.download.Downloads.saveResume(id, pos)
