@@ -59,6 +59,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("matchFrameRate", true)
         set(v) = sp.edit().putBoolean("matchFrameRate", v).apply()
 
+    /** TV: how many seconds each screensaver picture stays */
+    var saverSeconds: Int
+        get() = sp.getInt("saverSeconds", 5).coerceIn(5, 60)
+        set(v) = sp.edit().putInt("saverSeconds", v).apply()
+
     /** Only ever direct play (no server transcoding). */
     var directPlayOnly: Boolean
         get() = sp.getBoolean("directOnly", true)

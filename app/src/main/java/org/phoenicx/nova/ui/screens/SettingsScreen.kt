@@ -65,6 +65,15 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(refocusSecond) {
         if (refocusSecond > 0) { kotlinx.coroutines.delay(80); runCatching { secondRowRequester.requestFocus() } }
     }
+    var pickSaver by remember { mutableStateOf(false) }
+    val saverRowRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    var refocusSaver by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(refocusSaver) {
+        if (refocusSaver > 0) { kotlinx.coroutines.delay(80); runCatching { saverRowRequester.requestFocus() } }
+    }
+    // Phones: a finger brushing a row while scrolling must not change how videos play, so ask first
+    var pickQuality by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<Ask?>(null) }
     val themeRowRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     var refocusTheme by remember { mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(refocusTheme) {
@@ -145,14 +154,23 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 "Direct play only",
                 "Always play the original file. Turn off to let the server transcode if a file won't play",
                 if (directOnly) "On" else "Off",
-            ) { directOnly = !directOnly; prefs.directPlayOnly = directOnly }
+            ) {
+                val change = { directOnly = !directOnly; prefs.directPlayOnly = directOnly }
+                if (app.isTv) change() else asking = Ask(
+                    if (directOnly) "Turn off Direct play only?" else "Turn on Direct play only?",
+                    if (directOnly) "The server may then convert a video that won't play as it is." else "Videos will always play as the original file, never converted by the server.",
+                    if (directOnly) "Turn off" else "Turn on", change,
+                )
+            }
             SettingRow(
                 "Streaming quality",
                 "Lower this if playback buffers on a slow connection",
                 if (bitrates[bitrateIdx] == 0) "Maximum" else "${bitrates[bitrateIdx]} Mbps",
             ) {
-                bitrateIdx = (bitrateIdx + 1) % bitrates.size
-                prefs.maxBitrateMbps = bitrates[bitrateIdx]
+                if (app.isTv) {
+                    bitrateIdx = (bitrateIdx + 1) % bitrates.size
+                    prefs.maxBitrateMbps = bitrates[bitrateIdx]
+                } else pickQuality = true
             }
             if (app.isTv) {
                 var matchRate by remember { mutableStateOf(prefs.matchFrameRate) }
@@ -172,7 +190,20 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 requester = secondRowRequester,
             ) { pickSecond = true }
             SettingRow("Auto-play next episode", "Start the next episode when one ends", if (autoNext) "On" else "Off") {
-                autoNext = !autoNext; prefs.autoPlayNext = autoNext
+                val change = { autoNext = !autoNext; prefs.autoPlayNext = autoNext }
+                if (app.isTv) change() else asking = Ask(
+                    if (autoNext) "Turn off Auto-play next episode?" else "Turn on Auto-play next episode?",
+                    if (autoNext) "The next episode won't start on its own." else "The next episode will start when one ends.",
+                    if (autoNext) "Turn off" else "Turn on", change,
+                )
+            }
+            if (app.isTv) {
+                val seconds = remember(refocusSaver) { prefs.saverSeconds }
+                SettingRow(
+                    "Screensaver picture time",
+                    "How long each picture stays. The screensaver starts when a video has been paused for a minute",
+                    "$seconds seconds", requester = saverRowRequester,
+                ) { pickSaver = true }
             }
 
             SectionLabel("Appearance")
@@ -334,10 +365,40 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             onDismiss = { pickSecond = false; refocusSecond++ },
         )
     }
+    if (pickSaver) {
+        val times = (5..60 step 5).toList()
+        val now = prefs.saverSeconds
+        org.phoenicx.nova.ui.components.OptionSheet(
+            title = "Screensaver picture time",
+            options = times.map { org.phoenicx.nova.ui.components.SheetOption("$it seconds", if (it == 5) "Default" else "", it == now) },
+            onSelect = { i -> prefs.saverSeconds = times[i]; pickSaver = false; refocusSaver++ },
+            onDismiss = { pickSaver = false; refocusSaver++ },
+        )
+    }
+    if (pickQuality) {
+        fun name(i: Int) = if (bitrates[i] == 0) "Maximum" else "${bitrates[i]} Mbps"
+        org.phoenicx.nova.ui.components.OptionSheet(
+            title = "Streaming quality",
+            options = bitrates.indices.map { org.phoenicx.nova.ui.components.SheetOption(name(it), if (it == 0) "Default" else "", it == bitrateIdx) },
+            onSelect = { i ->
+                pickQuality = false
+                if (i != bitrateIdx) asking = Ask("Change streaming quality?", "From ${name(bitrateIdx)} to ${name(i)}.", "Change") {
+                    bitrateIdx = i; prefs.maxBitrateMbps = bitrates[i]
+                }
+            },
+            onDismiss = { pickQuality = false },
+        )
+    }
+    asking?.let { a ->
+        ConfirmDialog(a.title, a.body, a.yes, onConfirm = { a.change(); asking = null }, onDismiss = { asking = null }, icon = Icons.Outlined.CheckCircle)
+    }
     // Drawn over the whole page (not inside the scrolling list, where its user list couldn't be measured)
     if (quickConnect) QuickConnectDialog(onDismiss = { quickConnect = false })
     }
 }
+
+/** A change waiting for your OK */
+private class Ask(val title: String, val body: String, val yes: String, val change: () -> Unit)
 
 @Composable
 private fun SectionLabel(text: String) {
