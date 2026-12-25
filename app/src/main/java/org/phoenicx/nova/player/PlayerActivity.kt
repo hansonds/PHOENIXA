@@ -808,7 +808,12 @@ private fun PlayerScreen(
             )
         }
 
-        if (c.buffering && c.error == null) {
+        // Only for a real wait: changing the sound stops the picture for a blink, which needs no spinner
+        var waiting by remember { mutableStateOf(c.buffering) }
+        androidx.compose.runtime.LaunchedEffect(c.buffering) {
+            if (c.buffering) { kotlinx.coroutines.delay(400); waiting = true } else waiting = false
+        }
+        if (waiting && c.error == null) {
             Box(Modifier.align(Alignment.Center).size(90.dp)) { NovaLoader() }
             if (c.reconnecting) {
                 Text(

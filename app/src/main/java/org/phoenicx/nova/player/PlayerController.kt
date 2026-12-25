@@ -202,6 +202,9 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             .setBufferDurationsMs(15_000, 50_000, 1_000, 2_500)
             .setTargetBufferBytes(bufferBytes)
             .setPrioritizeTimeOverSizeThresholds(false)
+            // Keep the last 2 seconds of every sound track: another language can then start from what's
+            // already loaded. Without it a switch could throw everything away and load the film again.
+            .setBackBuffer(2_000, /* retainBackBufferFromKeyframe = */ false)
             .build()
         val player = ExoPlayer.Builder(context, renderers)
             // Pause for phone calls / other apps playing sound, and when headphones are unplugged
@@ -755,13 +758,31 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         return src.streams.firstOrNull { it.index == idx }
     }
 
+    /**
+     * The file's tracks in the file's own order, as the server lists them. ExoPlayer groups sounds by the
+     * decoder that plays them, so with mixed formats (Dolby + AAC…) its order named the wrong languages.
+     */
+    private fun groupsInFileOrder(type: Int): List<Tracks.Group> {
+        val groups = player.currentTracks.groups.filter { it.type == type }
+        val map = selector?.currentMappedTrackInfo
+        if (type != C.TRACK_TYPE_AUDIO || groups.size < 2 || map == null) return groups
+        val decoders = (0 until map.rendererCount).count { map.getRendererType(it) == type && map.getTrackGroups(it).length > 0 }
+        if (decoders < 2) return groups
+        val places = groups.map { g -> Regex("\\d+").findAll(g.getTrackFormat(0).id.orEmpty()).map { it.value.toLongOrNull() ?: 0L }.toList() }
+        if (places.any { it.isEmpty() } || places.toSet().size != places.size) return groups
+        return groups.indices.sortedWith { a, b ->
+            val x = places[a]; val y = places[b]
+            x.zip(y).map { (m, n) -> m.compareTo(n) }.firstOrNull { it != 0 } ?: x.size.compareTo(y.size)
+        }.map { groups[it] }
+    }
+
     fun tracks(type: Int): List<TrackOption> {
         source?.let { if (it.isTranscoding) return transcodeTracks(type, it) }
         val out = mutableListOf<TrackOption>()
         val disabled = player.trackSelectionParameters.disabledTrackTypes.contains(type)
         var anySelected = false
         var embeddedOrdinal = 0
-        player.currentTracks.groups.filter { it.type == type }.forEach { g ->
+        groupsInFileOrder(type).forEach { g ->
             for (i in 0 until g.length) {
                 val f = g.getTrackFormat(i)
                 val isExt = f.id?.contains("ext") == true
@@ -887,7 +908,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
 
         sel.audioIndex?.let { want ->
             val k = src.embeddedAudio.indexOf(want)
-            val audio = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            val audio = groupsInFileOrder(C.TRACK_TYPE_AUDIO)
                 .flatMap { g -> (0 until g.length).map { g to it } }
             if (k >= 0 && k < audio.size) {
                 val (g, i) = audio[k]
