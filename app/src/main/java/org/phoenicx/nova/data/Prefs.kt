@@ -60,8 +60,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("matchFrameRate", v).apply()
 
     /** TV: how many seconds each screensaver picture stays */
+    val saverTimes = listOf(3, 5, 7, 9, 11, 13, 15, 17, 19, 20)
     var saverSeconds: Int
-        get() = sp.getInt("saverSeconds", 5).coerceIn(5, 60)
+        // A time chosen from an earlier version's list becomes the nearest one offered now
+        get() = sp.getInt("saverSeconds", 5).let { s -> saverTimes.minBy { kotlin.math.abs(it - s) } }
         set(v) = sp.edit().putInt("saverSeconds", v).apply()
 
     /** Only ever direct play (no server transcoding). */

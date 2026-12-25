@@ -366,7 +366,7 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
         )
     }
     if (pickSaver) {
-        val times = (5..60 step 5).toList()
+        val times = prefs.saverTimes
         val now = prefs.saverSeconds
         org.phoenicx.nova.ui.components.OptionSheet(
             title = "Screensaver picture time",
