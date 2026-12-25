@@ -63,6 +63,12 @@ class Navigator(start: Screen) {
 
     fun push(s: Screen) { stack.add(s) }
 
+    /** The same page for another title, without a step for Back */
+    fun replace(old: Screen, new: Screen) {
+        val i = stack.lastIndexOf(old)
+        if (i >= 0) stack[i] = new
+    }
+
     /** Top-level tabs replace everything above Home. */
     fun tab(s: Screen) {
         focusNavOnEnter = true

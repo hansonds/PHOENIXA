@@ -441,6 +441,14 @@ class JellyfinApi(private val prefs: Prefs) {
         getObj("/Items/$id?userId=$userId")
     )
 
+    /** A movie or show by its name (and year, when known) */
+    suspend fun findTitle(name: String, year: Int?, series: Boolean): Item? {
+        val hits = getItems("/Items?userId=$userId&Recursive=true&IncludeItemTypes=${if (series) "Series" else "Movie"}" +
+            "&SearchTerm=${java.net.URLEncoder.encode(name, "UTF-8")}&Limit=30&Fields=$fields$imgParams")
+            .filter { it.name.equals(name, ignoreCase = true) }
+        return if (year == null) hits.firstOrNull() else hits.firstOrNull { it.year == year } ?: hits.singleOrNull()
+    }
+
     /** Trailers, behind the scenes, deleted scenes… stored with the movie or show (not theme songs) */
     suspend fun extras(id: String): List<Item> {
         suspend fun get(kind: String): List<Item> =

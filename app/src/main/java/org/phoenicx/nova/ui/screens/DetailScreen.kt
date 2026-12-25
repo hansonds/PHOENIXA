@@ -103,6 +103,8 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     val storyReq = remember { FocusRequester() }
     var item by remember { mutableStateOf<Item?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var missing by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf(true) }
     var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
     var selectedSeason by remember { mutableStateOf<Item?>(null) }
     var episodes by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -144,6 +146,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 subSel = org.phoenicx.nova.data.RemoteSubs.renumber(subSel, old, now)
             }
             item = it
+            error = null
             val simD = async { runCatching { api.similar(itemId) }.getOrDefault(emptyList()) }
             val extD = async { if (it.isCollection) emptyList() else runCatching { api.extras(itemId) }.getOrDefault(emptyList()) }
             if (it.isSeries) {
@@ -159,13 +162,33 @@ fun DetailScreen(nav: Navigator, itemId: String) {
             refreshTick++
             similar = if (it.isCollection) emptyList() else simD.await()
             extras = extD.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e // the page was left: not an error
         } catch (e: Exception) {
+            missing = (e as? org.phoenicx.nova.data.ApiException)?.code in listOf(400, 404)
             error = e.message ?: "Couldn't load"
         }
         Unit
     }
 
-    LaunchedEffect(itemId) { load() }
+    /** Tries again by itself when the connection is still waking up, and finds a title whose id has changed */
+    suspend fun open() {
+        opening = true
+        for (wait in listOf(0L, 1000L, 2500L)) {
+            delay(wait)
+            load()
+            if (item != null || missing) break
+        }
+        if (item == null && missing) {
+            val hint = org.phoenicx.nova.notify.NewTitles.hints[itemId]
+            val now = hint?.let { h -> runCatching { api.findTitle(h.name, h.year, h.series) }.getOrNull() }
+            if (now != null && now.id != itemId) { nav.replace(Screen.Detail(itemId), Screen.Detail(now.id)); return }
+            error = "This title isn't on the server any more, or this profile can't see it."
+        }
+        opening = false
+    }
+
+    LaunchedEffect(itemId) { open() }
     // The server has just got a newer position: show it on the Resume button
     val saved = org.phoenicx.nova.data.WatchPosition.version
     val savedAtOpen = remember { saved }
@@ -214,7 +237,10 @@ fun DetailScreen(nav: Navigator, itemId: String) {
 
     val it = item
     if (it == null) {
-        if (error != null) CenterMessage("Something went wrong", error) else org.phoenicx.nova.ui.components.SkeletonDetail()
+        if (error != null && !opening) CenterMessage(if (missing) "Title not found" else "Something went wrong", error) {
+            if (missing) NovaButton("Home", primary = true, onClick = { nav.tab(Screen.Home) })
+            else NovaButton("Try again", primary = true, onClick = { scope.launch { open() } })
+        } else org.phoenicx.nova.ui.components.SkeletonDetail()
         return
     }
 

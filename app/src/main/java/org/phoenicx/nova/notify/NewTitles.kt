@@ -40,6 +40,13 @@ data class PushTitle(
  */
 object NewTitles {
     const val EXTRA_OPEN_ID = "open_item_id"
+    const val EXTRA_NAME = "open_item_name"
+    const val EXTRA_YEAR = "open_item_year"
+    const val EXTRA_SERIES = "open_item_series"
+
+    /** What a tapped notification was about: the server gives a title a new id when its file is renamed */
+    class Hint(val name: String, val year: Int?, val series: Boolean)
+    val hints = java.util.concurrent.ConcurrentHashMap<String, Hint>()
     private const val CHANNEL = "new_titles"
     private const val MSG_CHANNEL = "server_messages"
     private const val GROUP = "org.phoenicx.nova.NEW_TITLES"
@@ -77,10 +84,10 @@ object NewTitles {
         fun poster(id: String?) = api.image(id, "Primary", null, 300)
 
         // Episodes of the same show become one line: "Lupin · 2 new episodes"
-        data class Entry(val openId: String, val title: String, val text: String, val image: String?)
+        data class Entry(val openId: String, val title: String, val text: String, val image: String?, val hint: Hint)
         val entries = buildList {
             fresh.filter { it.type != "Episode" }.forEach { m ->
-                add(Entry(m.id, m.name + (m.year?.let { " ($it)" } ?: ""), if (m.type == "Series") "New series" else "New movie", poster(m.id)))
+                add(Entry(m.id, m.name + (m.year?.let { " ($it)" } ?: ""), if (m.type == "Series") "New series" else "New movie", poster(m.id), Hint(m.name, m.year, m.type == "Series")))
             }
             // A brand-new show already has its own line, so its episodes aren't listed again
             val newShows = fresh.filter { it.type == "Series" }.map { it.id }.toSet()
@@ -89,7 +96,7 @@ object NewTitles {
                 val name = e.seriesName ?: e.name
                 val label = if (e.season != null && e.episode != null) "S${e.season}:E${e.episode}" else null
                 val text = if (eps.size == 1) listOfNotNull(label, e.name).joinToString(" · ") else "${eps.size} new episodes"
-                add(Entry(sid, name, text, poster(e.seriesId ?: e.id)))
+                add(Entry(sid, name, text, poster(e.seriesId ?: e.id), Hint(name, null, true)))
             }
         }
         val nm = NotificationManagerCompat.from(context)
@@ -100,7 +107,7 @@ object NewTitles {
                 .setContentText(en.text)
                 .setSubText("New on PHOENIXA")
                 .setLargeIcon(en.image?.let { loadBitmap(it) })
-                .setContentIntent(openIntent(context, en.openId))
+                .setContentIntent(openIntent(context, en.openId, en.hint))
                 .setAutoCancel(true)
                 .setGroup(GROUP)
                 .build()
@@ -208,10 +215,11 @@ object NewTitles {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    private fun openIntent(context: Context, id: String?): PendingIntent {
+    private fun openIntent(context: Context, id: String?, hint: Hint? = null): PendingIntent {
         val i = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (id != null) i.putExtra(EXTRA_OPEN_ID, id)
+        if (hint != null) i.putExtra(EXTRA_NAME, hint.name).putExtra(EXTRA_YEAR, hint.year ?: 0).putExtra(EXTRA_SERIES, hint.series)
         return PendingIntent.getActivity(
             context, id?.hashCode() ?: 0, i,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

@@ -104,7 +104,14 @@ class MainActivity : ComponentActivity() {
         }
         val id = intent?.getStringExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_OPEN_ID) ?: return
         intent.removeExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_OPEN_ID)
-        if (NovaApp.instance.api.isLoggedIn) pendingOpen.value = id
+        intent.getStringExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_NAME)?.let { name ->
+            org.phoenicx.nova.notify.NewTitles.hints[id] = org.phoenicx.nova.notify.NewTitles.Hint(
+                name, intent.getIntExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_YEAR, 0).takeIf { it > 0 },
+                intent.getBooleanExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_SERIES, false),
+            )
+        }
+        // (Kept until someone is chosen in "Who's watching?")
+        if (NovaApp.instance.api.isLoggedIn || NovaApp.instance.prefs.profiles.isNotEmpty()) pendingOpen.value = id
     }
 
     private val notifyPermission = registerForActivityResult(
