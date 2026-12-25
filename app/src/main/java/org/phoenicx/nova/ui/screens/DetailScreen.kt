@@ -103,6 +103,8 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     val storyReq = remember { FocusRequester() }
     var item by remember { mutableStateOf<Item?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    // The notification was for someone else on this phone
+    var otherUser by remember { mutableStateOf<String?>(null) }
     var missing by remember { mutableStateOf(false) }
     var opening by remember { mutableStateOf(true) }
     var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
@@ -183,7 +185,12 @@ fun DetailScreen(nav: Navigator, itemId: String) {
             val hint = org.phoenicx.nova.notify.NewTitles.hints[itemId]
             val now = hint?.let { h -> runCatching { api.findTitle(h.name, h.year, h.series) }.getOrNull() }
             if (now != null && now.id != itemId) { nav.replace(Screen.Detail(itemId), Screen.Detail(now.id)); return }
-            error = "This title isn't on the server any more, or this profile can't see it."
+            val me = org.phoenicx.nova.NovaApp.instance.prefs.userName
+            otherUser = hint?.forUser?.takeIf { u ->
+                u != me && org.phoenicx.nova.NovaApp.instance.prefs.profiles.any { it.userName == u }
+            }
+            error = otherUser?.let { "This notification was for $it. $me can't see this title." }
+                ?: "This title isn't on the server any more, or this profile can't see it."
         }
         opening = false
     }
@@ -238,7 +245,12 @@ fun DetailScreen(nav: Navigator, itemId: String) {
     val it = item
     if (it == null) {
         if (error != null && !opening) CenterMessage(if (missing) "Title not found" else "Something went wrong", error) {
-            if (missing) NovaButton("Home", primary = true, onClick = { nav.tab(Screen.Home) })
+            if (otherUser != null) NovaButton("Switch profile", primary = true, onClick = {
+                // Opens again once someone is chosen
+                org.phoenicx.nova.MainActivity.pendingOpen.value = itemId
+                nav.push(Screen.Profiles)
+            })
+            else if (missing) NovaButton("Home", primary = true, onClick = { nav.tab(Screen.Home) })
             else NovaButton("Try again", primary = true, onClick = { scope.launch { open() } })
         } else org.phoenicx.nova.ui.components.SkeletonDetail()
         return

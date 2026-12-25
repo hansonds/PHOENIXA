@@ -45,7 +45,8 @@ object NewTitles {
     const val EXTRA_SERIES = "open_item_series"
 
     /** What a tapped notification was about: the server gives a title a new id when its file is renamed */
-    class Hint(val name: String, val year: Int?, val series: Boolean)
+    class Hint(val name: String, val year: Int?, val series: Boolean, val forUser: String? = null)
+    const val EXTRA_USER = "open_item_user"
     val hints = java.util.concurrent.ConcurrentHashMap<String, Hint>()
     private const val CHANNEL = "new_titles"
     private const val MSG_CHANNEL = "server_messages"
@@ -100,12 +101,15 @@ object NewTitles {
             }
         }
         val nm = NotificationManagerCompat.from(context)
+        // More than one person on this phone: say who it's for
+        val prefs = NovaApp.instance.prefs
+        val sub = if (prefs.profiles.size > 1) "New on PHOENIXA · ${prefs.userName}" else "New on PHOENIXA"
         entries.take(4).forEach { en ->
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle(en.title)
                 .setContentText(en.text)
-                .setSubText("New on PHOENIXA")
+                .setSubText(sub)
                 .setLargeIcon(en.image?.let { loadBitmap(it) })
                 .setContentIntent(openIntent(context, en.openId, en.hint))
                 .setAutoCancel(true)
@@ -220,6 +224,7 @@ object NewTitles {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (id != null) i.putExtra(EXTRA_OPEN_ID, id)
         if (hint != null) i.putExtra(EXTRA_NAME, hint.name).putExtra(EXTRA_YEAR, hint.year ?: 0).putExtra(EXTRA_SERIES, hint.series)
+            .putExtra(EXTRA_USER, NovaApp.instance.prefs.userName)
         return PendingIntent.getActivity(
             context, id?.hashCode() ?: 0, i,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
             org.phoenicx.nova.notify.NewTitles.hints[id] = org.phoenicx.nova.notify.NewTitles.Hint(
                 name, intent.getIntExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_YEAR, 0).takeIf { it > 0 },
                 intent.getBooleanExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_SERIES, false),
+                intent.getStringExtra(org.phoenicx.nova.notify.NewTitles.EXTRA_USER),
             )
         }
         // (Kept until someone is chosen in "Who's watching?")
