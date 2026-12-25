@@ -1,5 +1,6 @@
 package org.phoenicx.nova
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -227,6 +228,16 @@ fun NovaRoot() {
     // Search & Add (Torvia) status as soon as someone is signed in, whatever page opens first
     // (a notification can open a title directly, before Home ever loads)
     val onAppPage = nav.current != Screen.Login && nav.current != Screen.Profiles
+    // TV: while Home or a library is on the screen, look every minute for newly added titles
+    val browsing = nav.current.let { it == Screen.Home || it == Screen.Libraries || it is Screen.Lib }
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(prefs.activeKey, browsing) {
+        if (!app.isTv || !browsing || !app.api.isLoggedIn) return@LaunchedEffect
+        // (Stops while a film plays or the app is in the background)
+        life.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { org.phoenicx.nova.notify.Push.look(); kotlinx.coroutines.delay(60_000) }
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(prefs.activeKey, onAppPage) {
         if (onAppPage && app.api.isLoggedIn && nav.torvia.value == null) nav.refreshTorvia()
     }

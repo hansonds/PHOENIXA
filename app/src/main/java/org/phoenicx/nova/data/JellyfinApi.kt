@@ -421,6 +421,13 @@ class JellyfinApi(private val prefs: Prefs) {
         "/Items/Latest?userId=$userId&ParentId=$parentId&Limit=24&Fields=$fields$imgParams"
     )
 
+    /** Changes whenever a movie or episode is added or removed: how many there are, and the newest one */
+    suspend fun libraryMark(): String {
+        val o = getObj("/Items?userId=$userId&Recursive=true&IncludeItemTypes=Movie,Episode&SortBy=DateCreated,SortName" +
+            "&SortOrder=Descending&Limit=1&EnableImages=false&EnableUserData=false")
+        return "${o.optInt("TotalRecordCount")}/${o.optJSONArray("Items")?.optJSONObject(0)?.optString("Id").orEmpty()}"
+    }
+
     suspend fun favorites(types: String = "Movie,Series", limit: Int = 40): List<Item> = getItems(
         "/Items?userId=$userId&Filters=IsFavorite&IncludeItemTypes=$types&Recursive=true&SortBy=SortName&Limit=$limit&Fields=$fields$imgParams"
     )

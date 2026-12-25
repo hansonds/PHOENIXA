@@ -43,6 +43,20 @@ object Push {
     /** Goes up when the server says titles were added or removed: Home and the library pages then load them */
     val news = androidx.compose.runtime.mutableIntStateOf(0)
 
+    private var markFor: String? = null
+    private var mark: String? = null
+
+    /** TVs get no pushes: ask the server whether titles were added or removed since the last look */
+    suspend fun look() {
+        val app = NovaApp.instance
+        val who = app.prefs.activeKey ?: return
+        val now = runCatching { app.api.libraryMark() }.getOrNull() ?: return // no answer: next time
+        if (who != app.prefs.activeKey) return
+        val changed = who == markFor && now != mark
+        markFor = who; mark = now
+        if (changed) news.intValue++
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private val jsonType = "application/json".toMediaType()
