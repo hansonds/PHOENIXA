@@ -504,25 +504,6 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
     }
     }
 
-    // The first festival after this came: offer it once, never again
-    var offer by remember { mutableStateOf<org.phoenicx.nova.season.Fest?>(null) }
-    LaunchedEffect(Unit) {
-        val prefs = NovaApp.instance.prefs
-        if (prefs.seasonOffered || org.phoenicx.nova.season.Season.region.value != org.phoenicx.nova.season.Region.Off) return@LaunchedEffect
-        val f = org.phoenicx.nova.season.Season.now(org.phoenicx.nova.season.Region.Kerala) ?: return@LaunchedEffect
-        delay(2500)
-        prefs.seasonOffered = true
-        offer = f
-    }
-    offer?.let { f ->
-        ConfirmDialog(
-            "${f.title} is here", "PHOENIXA can decorate Home on festival days like this one. Your own theme and colours stay the same. Have a look?",
-            "Show me", onConfirm = { offer = null; nav.push(Screen.Seasons) },
-            onDismiss = { offer = null; scope.launch { delay(80); runCatching { heroRequester.requestFocus() } } },
-            icon = Icons.Outlined.Info, cancelText = "Not now",
-        )
-    }
-
     // Restore focus when coming back to Home (the top bar handles it when opened from the top bar)
     LaunchedEffect(Unit) {
         if (fromNav) return@LaunchedEffect

@@ -192,7 +192,7 @@ private fun TorviaSearchTab(nav: Navigator) {
         ) {
             items(results.size, key = { "${results[it].type}-${results[it].tmdbId}" }) { i ->
                 val t = results[i]
-                TmdbPosterCard(t.title, t.year, t.poster, if (t.isTv) "Series" else "Movie", gf.req(i), { gf.focused(i) }) {
+                TmdbPosterCard(t.title, t.year, t.poster, if (t.isTv) tr("Series") else tr("Movie"), gf.req(i), { gf.focused(i) }) {
                     nav.push(Screen.TorviaTitle(t.type, t.tmdbId, t.title))
                 }
             }
@@ -362,7 +362,7 @@ private fun TorviaAddLinkTab(nav: Navigator, openMyAdds: () -> Unit) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.title, style = NovaType.Section, color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(p.year?.toString(), if (p.isTv) "TV show" else "Movie").joinToString(" · "),
+                    Text(listOfNotNull(p.year?.toString(), if (p.isTv) "TV show" else tr("Movie")).joinToString(" · "),
                         style = NovaType.Label, color = Nova.TextDim)
                 }
                 NovaButton("Change") { picked = null; openId = null; waiting = null }
@@ -390,7 +390,7 @@ private fun TorviaAddLinkTab(nav: Navigator, openMyAdds: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(results, key = { "${it.type}-${it.tmdbId}" }) { t ->
-                        TmdbPosterCard(t.title, t.year, t.poster, if (t.isTv) "Series" else "Movie") {
+                        TmdbPosterCard(t.title, t.year, t.poster, if (t.isTv) tr("Series") else tr("Movie")) {
                             picked = t; query = ""; results = emptyList()
                         }
                     }
@@ -761,7 +761,7 @@ fun TorviaTitleScreen(nav: Navigator, type: String, tmdbId: Int, name: String) {
                         d.seasons.forEach { s -> SortChip(s.name.ifBlank { "Season ${s.season}" }, s.season == season) { season = s.season; episode = 0 } }
                     }
                     val count = d.seasons.firstOrNull { it.season == season }?.episodes ?: 0
-                    ChipRow("Episode") {
+                    ChipRow(tr("Episode")) {
                         SortChip("Whole season", episode == 0) { episode = 0 }
                         (1..count).forEach { e -> SortChip("E$e", episode == e) { episode = e } }
                     }
@@ -855,7 +855,7 @@ private fun TitleHeader(t: TorviaTitle, inLibraryId: String?, waiting: Boolean, 
             Column(Modifier.weight(1f).padding(top = if (t.backdrop != null) 40.dp else 0.dp)) {
                 Text(t.title, style = NovaType.Title, color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(
-                    if (t.isTv) "Series" else "Movie",
+                    if (t.isTv) tr("Series") else tr("Movie"),
                     t.year?.toString(),
                     t.rating?.let { "★ " + String.format("%.1f", it) },
                 ).joinToString(" · ")
@@ -914,7 +914,7 @@ private fun FilterPanel(all: List<TorviaRelease>, f: ReleaseFilter, note: String
             }
         }
         FilterLine("Sort") {
-            ReleaseFilter.sorts.forEach { (k, label) -> FilterChip(label, null, f.sort == k) { set(f.copy(sort = k)) } }
+            ReleaseFilter.sorts.forEach { (k, label) -> FilterChip(tr(label), null, f.sort == k) { set(f.copy(sort = k)) } }
             Spacer(Modifier.width(10.dp))
             FilterChip("Reset", null, false, outlined = true) { set(ReleaseFilter()) }
         }

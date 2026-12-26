@@ -874,9 +874,9 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 val (label, detail) = if (js != null) Lang.label(js) else {
                     val lang = Lang.name(f.language)
                     val name = f.label?.takeIf { l -> !Lang.isJunkTitle(l) }
-                    val main = name ?: lang ?: "Unknown language"
+                    val main = name ?: lang?.let { org.phoenicx.nova.i18n.I18n.spoken(it) } ?: "Unknown language"
                     main to buildList {
-                        if (name != null && lang != null && !name.contains(lang, true)) add(lang)
+                        if (name != null && lang != null && !name.contains(lang, true)) add(org.phoenicx.nova.i18n.I18n.spoken(lang))
                         f.sampleMimeType?.substringAfter('/')?.uppercase()?.let { add(it.replace("X-", "")) }
                         if (f.channelCount > 0) add(if (f.channelCount >= 6) "${f.channelCount - 1}.1" else "${f.channelCount}ch")
                         if ((f.selectionFlags and C.SELECTION_FLAG_FORCED) != 0) add("Forced")

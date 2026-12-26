@@ -33,7 +33,7 @@ fun SubtitleSearchSheet(
         results = null; message = null
         val (list, err) = RemoteSubs.search(itemId, l.first)
         results = list
-        message = err ?: if (list.isEmpty()) "No ${l.second} subtitles found. (Your server needs the OpenSubtitles plugin.)" else null
+        message = err ?: if (list.isEmpty()) "No ${org.phoenicx.nova.i18n.I18n.spoken(l.second)} subtitles found. (Your server needs the OpenSubtitles plugin.)" else null
     }
 
     val l = lang
@@ -46,7 +46,7 @@ fun SubtitleSearchSheet(
 
         l == null -> OptionSheet(
             "Find subtitles",
-            RemoteSubs.languages.map { SheetOption(it.second, "", false) },
+            RemoteSubs.languages.map { SheetOption(org.phoenicx.nova.i18n.I18n.spoken(it.second), "", false) },
             onSelect = { i -> lang = RemoteSubs.languages[i] },
             onDismiss = onDismiss,
         )
@@ -62,7 +62,7 @@ fun SubtitleSearchSheet(
                 add(SheetOption("Other language", "", false))
             }
             OptionSheet(
-                "${l.second} subtitles",
+                "${org.phoenicx.nova.i18n.I18n.spoken(l.second)} subtitles",
                 opts,
                 onSelect = { i ->
                     if (i == opts.lastIndex) { lang = null; return@OptionSheet }

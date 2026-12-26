@@ -2,44 +2,143 @@ package org.phoenicx.nova.season
 
 import androidx.compose.runtime.mutableStateOf
 import org.phoenicx.nova.NovaApp
+import org.phoenicx.nova.i18n.I18n
 import org.phoenicx.nova.ui.Navigator
 import org.phoenicx.nova.ui.Screen
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.TimeZone
 
-/** A festival PHOENIXA dresses up for. [id] names its scene in assets/seasons.json. */
-enum class Fest(val id: String, val title: String, val local: String, val greeting: String) {
-    NewYear("newyear", "New Year", "പുതുവത്സരം", "Happy New Year"),
-    Republic("republic", "Republic Day", "റിപ്പബ്ലിക് ദിനം", "Happy Republic Day"),
-    Valentine("valentine", "Valentine's Day", "പ്രണയദിനം", "Happy Valentine's Day"),
-    EidFitr("eid", "Eid al-Fitr", "ചെറിയ പെരുന്നാൾ", "Eid Mubarak"),
-    Easter("easter", "Easter", "ഈസ്റ്റർ", "Happy Easter"),
-    Vishu("vishu", "Vishu", "വിഷു", "വിഷു ആശംസകൾ"),
-    Pooram("pooram", "Thrissur Pooram", "തൃശ്ശൂർ പൂരം", "പൂരം ആശംസകൾ"),
-    EidAdha("eid", "Eid al-Adha", "ബലി പെരുന്നാൾ", "Eid Mubarak"),
-    Monsoon("monsoon", "Monsoon", "മഴക്കാലം", "മഴക്കാലം വന്നു"),
-    Independence("independence", "Independence Day", "സ്വാതന്ത്ര്യദിനം", "Happy Independence Day"),
-    Onam("onam", "Onam", "ഓണം", "ഓണാശംസകൾ"),
-    Diwali("diwali", "Diwali", "ദീപാവലി", "Happy Diwali"),
-    Halloween("halloween", "Halloween", "ഹാലോവീൻ", "Happy Halloween"),
-    Piravi("piravi", "Kerala Piravi", "കേരളപ്പിറവി", "കേരളപ്പിറവി ആശംസകൾ"),
-    Christmas("christmas", "Christmas", "ക്രിസ്മസ്", "Merry Christmas"),
+/**
+ * A festival PHOENIXA dresses up for. [id] names its scene in assets/seasons.json; [title] and [greeting] are translated.
+ * [local] and [native]: the same in the language of the place it belongs to.
+ */
+enum class Fest(val id: String, val title: String, val greeting: String, private val local: String? = null, private val native: String? = null) {
+    NewYear("newyear", "New Year", "Happy New Year"),
+    Republic("republic", "Republic Day", "Happy Republic Day"),
+    Valentine("valentine", "Valentine's Day", "Happy Valentine's Day"),
+    EidFitr("eid", "Eid al-Fitr", "Eid Mubarak"),
+    Easter("easter", "Easter", "Happy Easter"),
+    Vishu("vishu", "Vishu", "Happy Vishu", "വിഷു", "വിഷു ആശംസകൾ"),
+    Pooram("pooram", "Thrissur Pooram", "Happy Pooram", "തൃശ്ശൂർ പൂരം", "പൂരം ആശംസകൾ"),
+    EidAdha("eid", "Eid al-Adha", "Eid Mubarak"),
+    Monsoon("monsoon", "Monsoon", "The rains are here", "മഴക്കാലം", "മഴക്കാലം വന്നു"),
+    Independence("independence", "Independence Day", "Happy Independence Day"),
+    Onam("onam", "Onam", "Happy Onam", "ഓണം", "ഓണാശംസകൾ"),
+    Diwali("diwali", "Diwali", "Happy Diwali"),
+    Halloween("halloween", "Halloween", "Happy Halloween"),
+    Piravi("piravi", "Kerala Piravi", "Happy Kerala Piravi", "കേരളപ്പിറവി", "കേരളപ്പിറവി ആശംസകൾ"),
+    Christmas("christmas", "Christmas", "Merry Christmas"),
+
+    // India
+    Pongal("pongal", "Pongal & Makar Sankranti", "Happy Pongal", "पोंगल · मकर संक्रांति", "मकर संक्रांति की शुभकामनाएँ"),
+    Holi("holi", "Holi", "Happy Holi", "होली", "होली की शुभकामनाएँ"),
+    Rakhi("rakhi", "Raksha Bandhan", "Happy Raksha Bandhan", "रक्षाबंधन", "रक्षाबंधन की शुभकामनाएँ"),
+    Ganesh("ganesh", "Ganesh Chaturthi", "Happy Ganesh Chaturthi", "गणेश चतुर्थी", "गणेश चतुर्थी की शुभकामनाएँ"),
+    Navaratri("navaratri", "Navaratri & Dussehra", "Happy Navaratri", "नवरात्रि · दशहरा", "शुभ नवरात्रि"),
+
+    // Germany
+    Karneval("carnival", "Carnival", "Happy Carnival", "Karneval · Fasching", "Helau & Alaaf!"),
+    Oktoberfest("oktoberfest", "Oktoberfest", "Happy Oktoberfest", "Oktoberfest", "O’zapft is!"),
+    UnityDe("unityde", "German Unity Day", "Happy Unity Day", "Tag der Deutschen Einheit", "Schönen Tag der Deutschen Einheit"),
+    Martin("martin", "St. Martin's Day", "Happy St. Martin's Day", "Sankt Martin", "Schönen Martinstag"),
+    Nikolaus("nikolaus", "St. Nicholas Day", "Happy St. Nicholas Day", "Nikolaus", "Schönen Nikolaustag"),
+    Advent("advent", "Advent", "Happy Advent", "Advent", "Schöne Adventszeit"),
+
+    // France
+    Epiphanie("epiphany", "Epiphany", "Happy Epiphany", "Épiphanie", "Bonne Épiphanie"),
+    Musique("musique", "World Music Day", "Happy Music Day", "Fête de la Musique", "Bonne Fête de la Musique"),
+    Bastille("bastille", "Bastille Day", "Happy Bastille Day", "Fête nationale", "Bon 14 Juillet"),
+
+    // UK
+    Patrick("patrick", "St. Patrick's Day", "Happy St. Patrick's Day"),
+    Bonfire("bonfire", "Bonfire Night", "Happy Bonfire Night"),
+
+    // USA
+    July4("july4", "Fourth of July", "Happy Fourth of July"),
+    Thanksgiving("thanksgiving", "Thanksgiving", "Happy Thanksgiving"),
+
+    // Gulf
+    Ramadan("ramadan", "Ramadan", "Ramadan Kareem", "رمضان", "رمضان كريم"),
+    Saudi("saudi", "Saudi National Day", "Happy Saudi National Day", "اليوم الوطني السعودي", "يوم وطني سعيد"),
+    Uae("uae", "UAE National Day", "Happy UAE National Day", "عيد الاتحاد الإماراتي", "عيد اتحاد سعيد"),
+
+    // Italy
+    Carnevale("carnival", "Carnival", "Happy Carnival", "Carnevale", "Buon Carnevale"),
+    Repubblica("italy", "Italian Republic Day", "Happy Republic Day", "Festa della Repubblica", "Buona Festa della Repubblica"),
+
+    // Spain
+    Reyes("epiphany", "Three Kings' Day", "Happy Three Kings' Day", "Día de Reyes", "Felices Reyes"),
+    SanJuan("sanjuan", "Night of San Juan", "Happy San Juan", "Noche de San Juan", "Feliz Noche de San Juan"),
+
+    // China
+    Lunar("lunar", "Lunar New Year", "Happy Lunar New Year", "春节", "新春快乐"),
+    MidAutumn("midautumn", "Mid-Autumn Festival", "Happy Mid-Autumn Festival", "中秋节", "中秋快乐"),
+
+    // Japan
+    Sakura("sakura", "Cherry blossom season", "Cherry blossom season", "お花見", "桜の季節"),
+    Tanabata("tanabata", "Tanabata", "Happy Tanabata", "七夕", "七夕まつり"),
+
+    // Brazil
+    Carnaval("carnival", "Carnival", "Happy Carnival", "Carnaval", "Feliz Carnaval"),
+    Junina("junina", "Festa Junina", "Happy Festa Junina", "Festa Junina", "Viva São João!"),
+    Brazil("brazil", "Brazil's Independence Day", "Happy Independence Day", "Independência do Brasil", "Feliz Dia da Independência"),
+
+    // Portugal
+    Entrudo("carnival", "Carnival", "Happy Carnival", "Carnaval", "Bom Carnaval"),
+    Liberdade("carnation", "Freedom Day (25 April)", "Happy Freedom Day", "Dia da Liberdade", "Viva a Liberdade!"),
+    PortugalDay("portugal", "Portugal Day", "Happy Portugal Day", "Dia de Portugal", "Feliz Dia de Portugal"),
+    Santos("santos", "Popular Saints", "Happy Popular Saints", "Santos Populares", "Bons Santos Populares"),
+    ;
+
+    /** Its name in the language of [r] */
+    fun localIn(r: Region): String = local ?: I18n.text(r.lang ?: I18n.code, title)
+    /** Its greeting in the language of [r] */
+    fun greetingIn(r: Region): String = native?.takeIf { r.lang != null } ?: I18n.text(r.lang ?: I18n.code, greeting)
 }
 
 /** Which festivals someone sees. Every region also has the worldwide ones; its own come first when two meet. */
-enum class Region(val key: String, val title: String, val own: List<Fest>) {
-    Off("", "Off", emptyList()),
-    International("international", "International", emptyList()),
-    Kerala("kerala", "Kerala", listOf(
+enum class Region(val key: String, val title: String, /** null: the language of the app */ val lang: String?, val own: List<Fest>) {
+    Off("", "Off", null, emptyList()),
+    International("international", "International", null, emptyList()),
+    Kerala("kerala", "Kerala", "ml", listOf(
         Fest.Vishu, Fest.Pooram, Fest.Monsoon, Fest.Onam, Fest.Piravi, Fest.Republic, Fest.Independence, Fest.Diwali,
-    ));
+    )),
+    India("india", "India", "hi", listOf(Fest.Pongal, Fest.Republic, Fest.Holi, Fest.Rakhi, Fest.Independence, Fest.Ganesh, Fest.Navaratri, Fest.Diwali)),
+    Germany("germany", "Germany", "de", listOf(Fest.Karneval, Fest.UnityDe, Fest.Oktoberfest, Fest.Martin, Fest.Nikolaus, Fest.Advent)),
+    France("france", "France", "fr", listOf(Fest.Epiphanie, Fest.Musique, Fest.Bastille)),
+    Britain("britain", "UK & Ireland", "en", listOf(Fest.Patrick, Fest.Bonfire)),
+    Usa("usa", "USA", "en", listOf(Fest.July4, Fest.Thanksgiving)),
+    Gulf("gulf", "Gulf countries", "ar", listOf(Fest.Ramadan, Fest.Saudi, Fest.Uae)),
+    Italy("italy", "Italy", "it", listOf(Fest.Carnevale, Fest.Repubblica)),
+    Spain("spain", "Spain", "es", listOf(Fest.Reyes, Fest.SanJuan)),
+    China("china", "China & East Asia", "zh", listOf(Fest.Lunar, Fest.MidAutumn)),
+    Japan("japan", "Japan", "ja", listOf(Fest.Sakura, Fest.Tanabata)),
+    Brazil("brazil", "Brazil", "pt", listOf(Fest.Carnaval, Fest.Junina, Fest.Brazil)),
+    Portugal("portugal", "Portugal", "pt", listOf(Fest.Entrudo, Fest.Liberdade, Fest.PortugalDay, Fest.Santos));
 
     val fests: List<Fest> get() = if (this == Off) emptyList() else own + WORLD
 
     companion object {
         val WORLD = listOf(Fest.NewYear, Fest.Valentine, Fest.EidFitr, Fest.Easter, Fest.EidAdha, Fest.Halloween, Fest.Christmas)
         fun of(key: String) = entries.firstOrNull { it.key == key } ?: Off
+
+        /** The region of a country ("DE" → Germany); Kerala for those in India who use Malayalam */
+        fun ofCountry(c: String, malayalam: Boolean): Region = when (c.uppercase()) {
+            "IN" -> if (malayalam) Kerala else India
+            "DE", "AT", "CH", "LI" -> Germany
+            "FR", "MC" -> France
+            "GB", "IE", "IM", "JE", "GG" -> Britain
+            "US" -> Usa
+            "SA", "AE", "QA", "KW", "BH", "OM" -> Gulf
+            "IT", "SM", "VA" -> Italy
+            "ES" -> Spain
+            "CN", "HK", "MO", "TW" -> China
+            "JP" -> Japan
+            "BR" -> Brazil
+            "PT" -> Portugal
+            else -> International
+        }
     }
 }
 
@@ -64,15 +163,20 @@ object Season {
         Fest.EidAdha to intArrayOf(528, 517, 506, 425, 414, 403, 322),
         Fest.Onam to intArrayOf(826, 912, 901, 822, 909, 830, 916),
         Fest.Diwali to intArrayOf(1108, 1029, 1017, 1105, 1026, 1114, 1102),
+        Fest.Holi to intArrayOf(304, 322, 311, 301, 320, 309, 327),
+        Fest.Rakhi to intArrayOf(828, 817, 805, 823, 813, 802, 820),
+        Fest.Ganesh to intArrayOf(914, 904, 823, 911, 901, 920, 908),
+        Fest.Navaratri to intArrayOf(1020, 1009, 927, 1016, 1006, 1025, 1014), // (Dussehra, its last day)
+        Fest.Lunar to intArrayOf(217, 206, 126, 213, 203, 123, 211),
+        Fest.MidAutumn to intArrayOf(925, 915, 1003, 922, 912, 1001, 919),
     )
 
     /** First and last day of [f] in the year [y] (New Year starts in the December before) */
     private fun span(f: Fest, y: Int): IntRange? {
-        fun near(before: Int, after: Int): IntRange? {
-            val md = moving[f]?.getOrNull(y - FIRST) ?: return null
-            val main = day(y, md / 100, md % 100)
-            return main - before..main + after
-        }
+        fun main(of: Fest): Int? = moving[of]?.getOrNull(y - FIRST)?.let { day(y, it / 100, it % 100) }
+        fun near(before: Int, after: Int, of: Fest = f): IntRange? = main(of)?.let { it - before..it + after }
+        /** 0 Sunday … 6 Saturday (1 Jan 1970 was a Thursday) */
+        fun weekday(d: Int) = (d + 4) % 7
         return when (f) {
             Fest.NewYear -> day(y - 1, 12, 30)..day(y, 1, 2)
             Fest.Republic -> day(y, 1, 25)..day(y, 1, 26)
@@ -89,6 +193,40 @@ object Season {
             Fest.Halloween -> day(y, 10, 29)..day(y, 10, 31)
             Fest.Piravi -> day(y, 11, 1)..day(y, 11, 2)
             Fest.Christmas -> day(y, 12, 15)..day(y, 12, 26)
+            Fest.Pongal -> day(y, 1, 13)..day(y, 1, 16)
+            Fest.Holi, Fest.Rakhi -> near(1, 1)
+            Fest.Ganesh -> near(1, 2)
+            Fest.Navaratri -> near(9, 1)
+            Fest.Karneval, Fest.Carnevale, Fest.Carnaval, Fest.Entrudo -> main(Fest.Easter)?.let { it - 52..it - 47 } // Thursday to Shrove Tuesday
+            Fest.Oktoberfest -> { // The Saturday after 15 September, to the first Sunday of October (or the 3rd, if later)
+                val a = (day(y, 9, 16)..day(y, 9, 22)).first { weekday(it) == 6 }
+                a..maxOf(day(y, 10, 3), (day(y, 10, 1)..day(y, 10, 7)).first { weekday(it) == 0 })
+            }
+            Fest.UnityDe -> day(y, 10, 3)..day(y, 10, 3)
+            Fest.Martin -> day(y, 11, 10)..day(y, 11, 11)
+            Fest.Nikolaus -> day(y, 12, 5)..day(y, 12, 6)
+            Fest.Advent -> (day(y, 11, 27)..day(y, 12, 3)).first { weekday(it) == 0 }..day(y, 12, 23)
+            Fest.Epiphanie, Fest.Reyes -> day(y, 1, 5)..day(y, 1, 6)
+            Fest.Musique -> day(y, 6, 20)..day(y, 6, 21)
+            Fest.Bastille -> day(y, 7, 13)..day(y, 7, 14)
+            Fest.Patrick -> day(y, 3, 16)..day(y, 3, 17)
+            Fest.Bonfire -> day(y, 11, 4)..day(y, 11, 5)
+            Fest.July4 -> day(y, 7, 3)..day(y, 7, 4)
+            Fest.Thanksgiving -> (day(y, 11, 22)..day(y, 11, 28)).first { weekday(it) == 4 }.let { it - 3..it + 1 }
+            Fest.Ramadan -> main(Fest.EidFitr)?.let { it - 30..it - 2 }
+            Fest.Saudi -> day(y, 9, 22)..day(y, 9, 23)
+            Fest.Uae -> day(y, 12, 1)..day(y, 12, 3)
+            Fest.Repubblica -> day(y, 6, 1)..day(y, 6, 2)
+            Fest.SanJuan -> day(y, 6, 23)..day(y, 6, 24)
+            Fest.Lunar -> near(1, 5)
+            Fest.MidAutumn -> near(1, 1)
+            Fest.Sakura -> day(y, 3, 25)..day(y, 4, 5)
+            Fest.Tanabata -> day(y, 7, 6)..day(y, 7, 7)
+            Fest.Junina -> day(y, 6, 12)..day(y, 6, 29)
+            Fest.Brazil -> day(y, 9, 6)..day(y, 9, 7)
+            Fest.Liberdade -> day(y, 4, 24)..day(y, 4, 25)
+            Fest.PortugalDay -> day(y, 6, 9)..day(y, 6, 10)
+            Fest.Santos -> day(y, 6, 12)..day(y, 6, 24)
         }
     }
 
@@ -106,20 +244,48 @@ object Season {
     /** Onam: which of the ten days from Atham it is */
     fun dayOf(f: Fest): Int = next(f)?.takeIf { f == Fest.Onam && today() in it }?.let { (today() - it.first + 1).coerceIn(1, 10) } ?: 10
 
+    /** The scene in assets/seasons.json: [Fest.id], and for Advent with as many candles as Sundays have passed */
+    fun scene(f: Fest): String = if (f != Fest.Advent) f.id else
+        f.id + (next(f)?.takeIf { today() in it }?.let { (today() - it.first) / 7 + 1 }?.coerceIn(1, 4) ?: 4)
+
     /** "30 Dec – 2 Jan 2027" */
     fun dates(f: Fest): String {
         val s = next(f) ?: return ""
-        val names = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-        fun cal(d: Int) = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply { timeInMillis = d * 86_400_000L }
-        val a = cal(s.first); val b = cal(s.last)
-        val ma = a.get(Calendar.MONTH); val mb = b.get(Calendar.MONTH)
-        val start = "${a.get(Calendar.DAY_OF_MONTH)}" + if (ma != mb) " ${names[ma]}" else ""
-        return "$start – ${b.get(Calendar.DAY_OF_MONTH)} ${names[mb]}" + if (b.get(Calendar.YEAR) != year()) " ${b.get(Calendar.YEAR)}" else ""
+        fun show(d: Int, year: Boolean): String {
+            val pattern = android.text.format.DateFormat.getBestDateTimePattern(I18n.locale, if (year) "dMMMy" else "dMMM")
+            return java.text.SimpleDateFormat(pattern, I18n.locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(d * 86_400_000L))
+        }
+        val otherYear = s.last >= day(year() + 1, 1, 1)
+        return if (s.first == s.last) show(s.last, otherYear) else "${show(s.first, false)} – ${show(s.last, otherYear)}"
     }
 
-    /** What was chosen in Settings → Seasonal themes */
-    val region = mutableStateOf(Region.of(NovaApp.instance.prefs.seasonRegion))
-    fun choose(r: Region) { region.value = r; NovaApp.instance.prefs.seasonRegion = r.key }
+    // ---- Whose festivals ----
+
+    private const val AUTO = "auto"
+    private val choice = mutableStateOf(NovaApp.instance.prefs.seasonRegion)
+
+    /** True until someone chooses a region (or Off) in Settings → Seasonal themes; that choice then stays */
+    val auto: Boolean get() = choice.value == AUTO
+
+    /** In use: the chosen one, or the one of the country this device is in */
+    val region: Region get() = if (auto) here else Region.of(choice.value)
+
+    fun choose(r: Region?) { val k = r?.key ?: AUTO; choice.value = k; NovaApp.instance.prefs.seasonRegion = k }
+
+    /**
+     * The region of this place. The country comes from the phone network, or else (TVs, tablets) from the time zone;
+     * nothing is sent anywhere, and a VPN doesn't change it.
+     */
+    val here: Region by lazy {
+        val app = NovaApp.instance
+        val net = runCatching { app.getSystemService(android.telephony.TelephonyManager::class.java)?.networkCountryIso }.getOrNull()
+        val country = net?.takeIf { it.length == 2 }
+            ?: runCatching { android.icu.util.TimeZone.getRegion(TimeZone.getDefault().id) }.getOrNull().orEmpty()
+        val list = android.content.res.Resources.getSystem().configuration.locales
+        val malayalam = I18n.code == "ml" || (0 until list.size()).any { list[it].language == "ml" } ||
+            org.phoenicx.nova.data.Lang.name(app.prefs.audioLang) == "Malayalam"
+        Region.ofCountry(country, malayalam)
+    }
 
     /** The banner picture last seen on Home, to show previews on something familiar */
     var picture: String? = null
@@ -144,5 +310,5 @@ object Season {
     }
 
     /** What Home wears at this moment */
-    fun showing(): Fest? = trial.value?.fest ?: now(region.value)
+    fun showing(): Fest? = trial.value?.fest ?: now(region)
 }

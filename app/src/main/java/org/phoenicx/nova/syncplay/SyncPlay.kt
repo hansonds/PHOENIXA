@@ -138,8 +138,9 @@ object SyncPlay {
     }
 
     private fun deniedText(code: Int, what: String) = when (code) {
-        401, 403 -> "Your account isn't allowed to $what SyncPlay groups. The server owner can allow it under Dashboard → Users → SyncPlay."
-        else -> "Couldn't $what the group (error $code)."
+        401, 403 -> if (what == "join") tr("Your account isn't allowed to join SyncPlay groups. The server owner can allow it under Dashboard → Users → SyncPlay.")
+            else tr("Your account isn't allowed to create SyncPlay groups. The server owner can allow it under Dashboard → Users → SyncPlay.")
+        else -> if (what == "join") tr("Couldn't join the group (error {0}).", code) else tr("Couldn't create the group (error {0}).", code)
     }
 
     private fun left(msg: String?) {

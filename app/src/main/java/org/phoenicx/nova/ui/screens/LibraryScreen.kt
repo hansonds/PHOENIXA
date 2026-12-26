@@ -214,7 +214,7 @@ fun LibraryScreen(nav: Navigator, lib: Library) {
         TopNav(nav, Screen.Lib(lib))
         PageHeader(lib.name, if (total >= 0) "$total titles" else null) {
             sorts.forEachIndexed { i, s ->
-                SortChip(s.label, i == sortIdx) { sortIdx = i }
+                SortChip(tr(s.label), i == sortIdx) { sortIdx = i }
             }
         }
         when {

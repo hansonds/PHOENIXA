@@ -56,17 +56,20 @@ import org.phoenicx.nova.ui.theme.NovaType
 /** Settings → Seasonal themes: whose festivals Home dresses up for, with a preview of each */
 @Composable
 fun SeasonsScreen(nav: Navigator) {
-    val region by Season.region
+    val region = Season.region
+    var pick by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Fest?>(null) }
     var lastOpen by rememberSaveable { mutableStateOf<String?>(null) }
     val chosen = remember { FocusRequester() }
     val row = remember { FocusRequester() }
     var landed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { repeat(15) { delay(100); if (landed) return@LaunchedEffect; runCatching { chosen.requestFocus() } } }
+    var back by remember { mutableStateOf(0) }
+    LaunchedEffect(back) { if (back > 0) { delay(80); runCatching { chosen.requestFocus() } } }
     // The box closed: the highlight goes back to the festival it was opened from
     LaunchedEffect(open) { if (open == null && lastOpen != null) { delay(80); runCatching { row.requestFocus() } } }
     val list = remember(region) {
-        (if (region == Region.Off) Region.Kerala.fests else region.fests).filter { Season.next(it) != null }.sortedBy { Season.next(it)!!.first }
+        (if (region == Region.Off) Season.here.fests else region.fests).filter { Season.next(it) != null }.sortedBy { Season.next(it)!!.first }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -81,17 +84,31 @@ fun SeasonsScreen(nav: Navigator) {
                     "Decorates the Home banner on festival days, then goes away by itself. Your own theme and colours stay as they are, and nothing shows over a film.",
                     style = NovaType.Body, color = Nova.TextDim, modifier = Modifier.padding(bottom = 6.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Region.entries.forEach { r ->
-                        NovaButton(r.title, primary = r == region, focusRequester = if (r == region) chosen else null, compact = Lay.phone, onFocused = { landed = true }) { Season.choose(r) }
+                FocusSurface(
+                    onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), focusRequester = chosen,
+                    shape = RoundedCornerShape(18.dp), focusedScale = 1.02f, onFocused = { landed = true },
+                ) { focused ->
+                    Row(
+                        Modifier.fillMaxWidth().background(if (focused) Color(0x26FFFFFF) else Color(0x1AFFFFFF)).padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Whose festivals", style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                when {
+                                    Season.auto -> "Chosen by the country this device is in. Greetings are in the language of that region"
+                                    region == Region.Off -> "Home stays plain on every day"
+                                    else -> "Chosen by you. It stays like this wherever you are"
+                                },
+                                style = NovaType.Label, color = Nova.TextDim,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(if (Season.auto) tr("Automatic · {0}", tr(region.title)) else tr(region.title), style = NovaType.Button, color = Nova.Cyan, maxLines = 2)
                     }
                 }
                 Text(
-                    when (region) {
-                        Region.Off -> "Off. Have a look at the festivals below, then choose International or Kerala."
-                        Region.International -> "Festivals celebrated around the world."
-                        Region.Kerala -> "Kerala's festivals, together with the worldwide ones."
-                    } + " Select one to see how it looks.",
+                    if (region == Region.Off) "Select a festival to see how it would look." else "Its own festivals and the worldwide ones. Select one to see how it looks.",
                     style = NovaType.Label, color = Nova.TextDim, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                 )
             }
@@ -105,8 +122,9 @@ fun SeasonsScreen(nav: Navigator) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(f.title, style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(f.local, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(tr(f.title), style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val local = f.localIn(region)
+                            if (local != tr(f.title)) Text(local, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.width(12.dp))
                         val now = region != Region.Off && Season.now(region) == f
@@ -117,14 +135,27 @@ fun SeasonsScreen(nav: Navigator) {
         }
     }
 
+    if (pick) {
+        val all = listOf(null) + Region.entries.filter { it != Region.Off } + Region.Off
+        org.phoenicx.nova.ui.components.OptionSheet(
+            title = "Whose festivals",
+            options = all.map { r ->
+                if (r == null) org.phoenicx.nova.ui.components.SheetOption("Automatic", tr("By the country this device is in: {0}", tr(Season.here.title)), Season.auto)
+                else org.phoenicx.nova.ui.components.SheetOption(tr(r.title), "", !Season.auto && r == region)
+            },
+            onSelect = { i -> Season.choose(all[i]); lastOpen = null; pick = false; back++ },
+            onDismiss = { pick = false; back++ },
+        )
+    }
+
     open?.let { f ->
         val tryIt = remember(f) { FocusRequester() }
         var got by remember(f) { mutableStateOf(false) }
         LaunchedEffect(f) { repeat(15) { delay(100); if (got) return@LaunchedEffect; runCatching { tryIt.requestFocus() } } }
         BackHandler { open = null }
         DialogFrame({ open = null }) {
-            Text(f.title, style = NovaType.Title, color = Nova.Text)
-            Text("${f.local} · ${Season.dates(f)}", style = NovaType.Label, color = Nova.TextDim)
+            Text(tr(f.title), style = NovaType.Title, color = Nova.Text)
+            Text(listOf(f.localIn(region), Season.dates(f)).filter { it != tr(f.title) }.joinToString(" · "), style = NovaType.Label, color = Nova.TextDim)
             Spacer(Modifier.height(12.dp))
             val shape = RoundedCornerShape(16.dp)
             Box(Modifier.fillMaxWidth().aspectRatio(if (Lay.phone) 1.05f else 2.05f).clip(shape).border(1.dp, Nova.Stroke, shape).background(Nova.Bg)) {

@@ -59,6 +59,12 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
     var heroRotate by remember { mutableStateOf(prefs.heroAutoRotate) }
     var directOnly by remember { mutableStateOf(prefs.directPlayOnly) }
     var showThemes by remember { mutableStateOf(false) }
+    var pickLanguage by remember { mutableStateOf(false) }
+    val langRowRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    var refocusLang by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(refocusLang) {
+        if (refocusLang > 0) { kotlinx.coroutines.delay(80); runCatching { langRowRequester.requestFocus() } }
+    }
     var pickSecond by remember { mutableStateOf(false) }
     val secondRowRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     var refocusSecond by remember { mutableIntStateOf(0) }
@@ -186,7 +192,7 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             SettingRow(
                 "Second subtitle",
                 "Show a second language with every video that has it. You can also choose one while watching, under Subtitles",
-                org.phoenicx.nova.data.Lang.name(secondLang) ?: "Off",
+                org.phoenicx.nova.data.Lang.name(secondLang)?.let { org.phoenicx.nova.i18n.I18n.spoken(it) } ?: "Off",
                 requester = secondRowRequester,
             ) { pickSecond = true }
             SettingRow("Auto-play next episode", "Start the next episode when one ends", if (autoNext) "On" else "Off") {
@@ -208,6 +214,12 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
 
             SectionLabel("Appearance")
             SettingRow(
+                "Language",
+                "The language of the app. Films and their descriptions stay as they are on your server",
+                org.phoenicx.nova.i18n.I18n.languages.first { it.code == org.phoenicx.nova.i18n.I18n.code }.name.let { if (prefs.language.isEmpty()) tr("Automatic · {0}", it) else it },
+                requester = langRowRequester,
+            ) { pickLanguage = true }
+            SettingRow(
                 "Theme",
                 "Change the colours of the whole app",
                 org.phoenicx.nova.ui.theme.NovaThemes.current.name.substringBefore(" (default)"),
@@ -216,12 +228,12 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             SettingRow(
                 "Seasonal themes",
                 "Decorates Home on festival days, like Onam, Vishu and Christmas. Your theme stays the same",
-                org.phoenicx.nova.season.Season.region.value.title,
+                org.phoenicx.nova.season.Season.let { if (it.auto) tr("Automatic · {0}", tr(it.region.title)) else tr(it.region.title) },
             ) { nav.push(Screen.Seasons) }
             SettingRow(
                 "Card size",
                 "Make posters and thumbnails smaller or bigger",
-                UiScale.labels[UiScale.cardSizeIndex],
+                tr(UiScale.labels[UiScale.cardSizeIndex]),
             ) { UiScale.set((UiScale.cardSizeIndex + 1) % 3) }
             SettingRow("Rotate featured carousel", "Cycle the home banner automatically", if (heroRotate) "On" else "Off") {
                 heroRotate = !heroRotate; prefs.heroAutoRotate = heroRotate
@@ -359,13 +371,24 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
             onDismiss = { showThemes = false; refocusTheme++ },
         )
     }
+    if (pickLanguage) {
+        val i18n = org.phoenicx.nova.i18n.I18n
+        val now = prefs.language
+        org.phoenicx.nova.ui.components.OptionSheet(
+            title = "Language",
+            options = listOf(org.phoenicx.nova.ui.components.SheetOption("Automatic", "Follows this device's language", now.isEmpty())) +
+                i18n.languages.map { org.phoenicx.nova.ui.components.SheetOption(it.name, "", it.code == now) },
+            onSelect = { i -> i18n.choose(if (i == 0) "" else i18n.languages[i - 1].code); pickLanguage = false; refocusLang++ },
+            onDismiss = { pickLanguage = false; refocusLang++ },
+        )
+    }
     if (pickSecond) {
         val langs = org.phoenicx.nova.data.RemoteSubs.languages
         val now = prefs.secondSubLang
         org.phoenicx.nova.ui.components.OptionSheet(
             title = "Second subtitle",
             options = listOf(org.phoenicx.nova.ui.components.SheetOption("Off", "Only when you choose one while watching", now == null)) +
-                langs.map { org.phoenicx.nova.ui.components.SheetOption(it.second, "", it.first == now) },
+                langs.map { org.phoenicx.nova.ui.components.SheetOption(org.phoenicx.nova.i18n.I18n.spoken(it.second), "", it.first == now) },
             onSelect = { i -> prefs.secondSubLang = if (i == 0) null else langs[i - 1].first; pickSecond = false; refocusSecond++ },
             onDismiss = { pickSecond = false; refocusSecond++ },
         )

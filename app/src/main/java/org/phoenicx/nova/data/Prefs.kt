@@ -61,11 +61,12 @@ class Prefs(context: Context) {
 
     /** Whose festivals Home dresses up for ("" = off), and whether that was offered once */
     var seasonRegion: String
-        get() = sp.getString("seasonRegion", "") ?: ""
+        get() = sp.getString("seasonRegion", "auto") ?: "auto"
         set(v) = sp.edit().putString("seasonRegion", v).apply()
-    var seasonOffered: Boolean
-        get() = sp.getBoolean("seasonOffered", false)
-        set(v) = sp.edit().putBoolean("seasonOffered", v).apply()
+/** Language of the app: "" follows the device */
+    var language: String
+        get() = sp.getString("language", "") ?: ""
+        set(v) = sp.edit().putString("language", v).apply()
 
     /** TV: how many seconds each screensaver picture stays */
     val saverTimes = listOf(3, 5, 7, 9, 11, 13, 15, 17, 19, 20)

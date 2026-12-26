@@ -82,7 +82,7 @@ private fun parseDate(s: String?): Calendar? {
     }.getOrNull()
 }
 
-private fun prettyDate(c: Calendar): String = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(c.time)
+private fun prettyDate(c: Calendar): String = SimpleDateFormat(if (org.phoenicx.nova.i18n.I18n.code in setOf("zh", "ja")) "yyyy年M月d日" else "d MMMM yyyy", org.phoenicx.nova.i18n.I18n.locale).format(c.time)
 
 private fun ageBetween(birth: Calendar, end: Calendar): Int {
     var age = end.get(Calendar.YEAR) - birth.get(Calendar.YEAR)
@@ -288,7 +288,7 @@ fun PersonScreen(nav: Navigator, personId: String, name: String) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 56.dp)) {
                 SectionTitle("Movies & Shows")
                 Spacer(Modifier.weight(1f))
-                GlassChip("${list.size} title${if (list.size == 1) "" else "s"} on your server", accent = Nova.Violet)
+                GlassChip(tr("{0} titles on your server", list.size), accent = Nova.Violet)
             }
             if (list.isEmpty()) {
                 Spacer(Modifier.height(20.dp))
@@ -379,8 +379,8 @@ private fun PhoneHeader(
 @Composable
 private fun Stats(nMovies: Int, nShows: Int, span: String?, center: Boolean = false) {
     val cells = buildList {
-        if (nMovies > 0) add("$nMovies" to if (nMovies == 1) "Movie" else "Movies")
-        if (nShows > 0) add("$nShows" to if (nShows == 1) "Show" else "Shows")
+        if (nMovies > 0) add("$nMovies" to if (nMovies == 1) tr("Movie") else "Movies")
+        if (nShows > 0) add("$nShows" to if (nShows == 1) tr("Show") else "Shows")
         if (span != null) add(span to "Years")
     }
     if (cells.isEmpty()) return

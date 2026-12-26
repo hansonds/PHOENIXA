@@ -904,7 +904,7 @@ private fun PlayerScreen(
                         Text("Finished watching?", style = NovaType.Title, color = Nova.Text)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Delete ${item0?.name ?: "this"} from your downloads" +
+                            "Delete ${item0?.name ?: tr("this")} from your downloads" +
                                 (rec?.let { " to free " + org.phoenicx.nova.download.formatSize(it.doneBytes) } ?: "") + ".",
                             style = NovaType.Body, color = Nova.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
@@ -991,7 +991,7 @@ private fun Overlay(
         }
         if (c.mode != StreamMode.Direct) {
             Text(
-                c.mode.label.uppercase(), style = NovaType.Caption, color = Nova.Gold,
+                tr(c.mode.label).uppercase(), style = NovaType.Caption, color = Nova.Gold,
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 48.dp),
             )
         }
@@ -1051,7 +1051,7 @@ private fun Overlay(
                 Text(formatTime(c.position), style = NovaType.Label, color = Nova.TextDim)
                 Spacer(Modifier.weight(1f))
                 if (c.duration > 0) {
-                    val ends = SimpleDateFormat("h:mm a", Locale.getDefault())
+                    val ends = SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale)
                         .format(Date(System.currentTimeMillis() + (c.duration - c.position)))
                     Text("Ends at $ends   ·   ", style = NovaType.Label, color = Nova.TextFaint)
                 }
@@ -1301,8 +1301,8 @@ private fun SubLookPanel(c: PlayerController, onAdjust: (Int) -> Unit) {
             item { PanelRow("Move and resize the second", how) { onAdjust(2) } }
             item { PanelRow("Place", if (SubLook.together) "Both together" else "Apart, one at the top") { SubLook.toggleTogether() } }
         }
-        item { PanelRow(if (two) "Colour of the first" else "Colour", SubLook.colours[SubLook.colour1].first) { SubLook.nextColour(false) } }
-        if (two) item { PanelRow("Colour of the second", SubLook.colours[SubLook.colour2].first) { SubLook.nextColour(true) } }
+        item { PanelRow(if (two) "Colour of the first" else "Colour", tr(SubLook.colours[SubLook.colour1].first)) { SubLook.nextColour(false) } }
+        if (two) item { PanelRow("Colour of the second", tr(SubLook.colours[SubLook.colour2].first)) { SubLook.nextColour(true) } }
         item { PanelRow("Back to normal", "Size, place and colour") { SubLook.reset() } }
     }
 }
@@ -1417,7 +1417,7 @@ private fun SubSearchPanel(c: PlayerController, second: Boolean = false, onDone:
             .border(1.dp, Nova.Stroke)
             .padding(28.dp)
     ) {
-        Text(if (lang == null) "Find subtitles" else "${lang!!.second} subtitles", style = NovaType.Title, color = Nova.Text)
+        Text(if (lang == null) "Find subtitles" else "${org.phoenicx.nova.i18n.I18n.spoken(lang!!.second)} subtitles", style = NovaType.Title, color = Nova.Text)
         Spacer(Modifier.height(6.dp))
         Text(
             if (lang == null) "Pick a language" else "Best matches first",
@@ -1432,12 +1432,12 @@ private fun SubSearchPanel(c: PlayerController, second: Boolean = false, onDone:
             if (lang == null) {
                 items(subLanguages.size) { i ->
                     val l = subLanguages[i]
-                    SubRow(l.second, "", if (i == 0) first else null) {
+                    SubRow(org.phoenicx.nova.i18n.I18n.spoken(l.second), "", if (i == 0) first else null) {
                         lang = l; results = null; message = null
                         scope.launch {
                             val (list, err) = c.searchSubtitles(l.first)
                             results = list
-                            message = err ?: if (list.isEmpty()) "No ${l.second} subtitles found for this video. (Your server needs the OpenSubtitles plugin.)" else null
+                            message = err ?: if (list.isEmpty()) "No ${org.phoenicx.nova.i18n.I18n.spoken(l.second)} subtitles found for this video. (Your server needs the OpenSubtitles plugin.)" else null
                         }
                     }
                 }

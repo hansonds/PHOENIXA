@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         // Draw behind the system bars and camera cut-out (Android 15+ default), handled with insets
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        org.phoenicx.nova.i18n.I18n.refresh() // (the device's language may have changed)
         org.phoenicx.nova.ui.theme.Lay.update(resources.configuration)
         if (!NovaApp.instance.isTv) {
             requestedOrientation = if (NovaApp.instance.isTablet) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
@@ -178,6 +179,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        org.phoenicx.nova.i18n.I18n.refresh()
         org.phoenicx.nova.ui.theme.Lay.update(newConfig)
     }
 

@@ -54,7 +54,7 @@ fun FavoritesScreen(nav: Navigator) {
     Column(Modifier.fillMaxSize()) {
         TopNav(nav, Screen.Favorites)
         PageHeader("Favorites", items?.let { "${it.size} titles" }) {
-            filters.forEachIndexed { i, f -> SortChip(f.first, i == filter) { filter = i } }
+            filters.forEachIndexed { i, f -> SortChip(tr(f.first), i == filter) { filter = i } }
         }
         val list = items
         when {

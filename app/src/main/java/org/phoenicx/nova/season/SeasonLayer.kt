@@ -49,7 +49,7 @@ fun SeasonLayer(fest: Fest, on: Boolean, modifier: Modifier = Modifier, day: Int
         context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true ||
             android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    val art = remember(fest, density, narrow, day) { SeasonArt(fest.id, density, narrow, light).also { it.day = day } }
+    val art = remember(fest, density, narrow, day) { SeasonArt(Season.scene(fest), density, narrow, light).also { it.day = day } }
     var time by remember { mutableFloatStateOf(3.3f) }
     val alpha by animateFloatAsState(if (on) 1f else 0f, tween(500), label = "season")
     LaunchedEffect(art, on, still) {
@@ -73,7 +73,7 @@ fun SeasonLayer(fest: Fest, on: Boolean, modifier: Modifier = Modifier, day: Int
 fun SeasonGreeting(fest: Fest, modifier: Modifier = Modifier) {
     val y = if (fest == Fest.NewYear) java.util.Calendar.getInstance().let { it.get(java.util.Calendar.YEAR) + if (it.get(java.util.Calendar.MONTH) == 11) 1 else 0 }.let { " $it" } else ""
     Text(
-        fest.greeting + y, style = NovaType.Button, color = Color(0xFFFFE3A0), maxLines = 1,
+        fest.greetingIn(Season.region) + y, style = NovaType.Button, color = Color(0xFFFFE3A0), maxLines = 1,
         modifier = modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
             .border(1.dp, Color(0x66FFD479), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
     )
@@ -95,7 +95,7 @@ fun SeasonTrialNotice(nav: Navigator, modifier: Modifier = Modifier) {
     }
     BackHandler { Season.endTrial(nav) }
     Text(
-        "Only a preview: ${trial.fest.title} goes away in $left s",
+        "Only a preview: ${tr(trial.fest.title)} goes away in $left s",
         style = NovaType.Button, color = Nova.Text, maxLines = 2,
         modifier = modifier.background(Nova.Surface.copy(alpha = 0.96f), RoundedCornerShape(22.dp))
             .border(1.dp, Nova.Cyan.copy(alpha = 0.6f), RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 11.dp),

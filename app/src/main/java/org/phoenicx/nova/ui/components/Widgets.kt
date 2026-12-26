@@ -139,7 +139,7 @@ fun MetaRow(item: Item, modifier: Modifier = Modifier, showEpisode: Boolean = tr
         if (showEpisode) item.episodeLabel?.let { Text(it, modifier = Modifier.align(Alignment.CenterVertically), style = NovaType.Label, color = Nova.Cyan) }
         when {
             item.isSeries && item.childCount != null ->
-                Text("${item.childCount} Season${if (item.childCount == 1) "" else "s"}", modifier = Modifier.align(Alignment.CenterVertically), style = NovaType.Label, color = Nova.TextDim)
+                Text(if (item.childCount == 1) tr("1 season") else tr("{0} seasons", item.childCount), modifier = Modifier.align(Alignment.CenterVertically), style = NovaType.Label, color = Nova.TextDim)
             item.runtimeMinutes > 0 -> Text(formatRuntime(item.runtimeMinutes), modifier = Modifier.align(Alignment.CenterVertically), style = NovaType.Label, color = Nova.TextDim)
         }
         item.officialRating?.let { GlassChip(it, Modifier.align(Alignment.CenterVertically)) }

@@ -33,6 +33,7 @@ class NovaApp : Application(), ImageLoaderFactory {
         instance = this
         installCrashLog()
         prefs = Prefs(this)
+        org.phoenicx.nova.i18n.I18n.refresh()
         api = JellyfinApi(prefs)
         // Warm up the decoder scan in the background so playback starts faster later
         Thread { runCatching { org.phoenicx.nova.player.DeviceProfile.get() } }.start()

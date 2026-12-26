@@ -238,7 +238,7 @@ fun Clock(big: Boolean = false) {
     LaunchedEffect(Unit) {
         while (true) { now = Date(); delay(15_000) }
     }
-    val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    val fmt = remember { SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale) }
     Text(
         fmt.format(now),
         style = NovaType.Label.copy(fontSize = if (big) 17.sp else 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
