@@ -183,7 +183,7 @@ fun RemoteTab(nav: Navigator, modifier: Modifier = Modifier) {
     var up by rememberSaveable { mutableFloatStateOf(0f) }
     var words by remember { mutableStateOf(true) }
     // The words are there for a moment, then only the picture stays, out of the way
-    LaunchedEffect(show) { if (show) { words = true; delay(8000); words = false } }
+    LaunchedEffect(show) { if (show) { words = true; delay(15_000); words = false } }
     val view = LocalView.current
     AnimatedVisibility(
         show, modifier.offset { IntOffset(0, up.toInt()) },

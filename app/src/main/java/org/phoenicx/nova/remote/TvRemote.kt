@@ -187,6 +187,15 @@ object TvRemote {
     /** Exactly what the TV's own remote does: a real press in PHOENIXA's window (menus and questions included) */
     private fun press(code: Int) = keys.execute {
         if (showing <= 0) return@execute
+        // Back on the first page would leave PHOENIXA, and the phone couldn't open it again: not from there
+        if (code == KeyEvent.KEYCODE_BACK) {
+            val stay = java.util.concurrent.FutureTask {
+                val a = top as? MainActivity
+                a != null && a.hasWindowFocus() && !a.onBackPressedDispatcher.hasEnabledCallbacks()
+            }
+            main.post(stay)
+            if (runCatching { stay.get(2, TimeUnit.SECONDS) }.getOrDefault(false)) return@execute
+        }
         val sent = runCatching {
             keyboard.sendKeySync(KeyEvent(KeyEvent.ACTION_DOWN, code))
             keyboard.sendKeySync(KeyEvent(KeyEvent.ACTION_UP, code))
