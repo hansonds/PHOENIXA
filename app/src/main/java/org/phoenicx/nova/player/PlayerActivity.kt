@@ -1051,7 +1051,7 @@ private fun Overlay(
                 Text(formatTime(c.position), style = NovaType.Label, color = Nova.TextDim)
                 Spacer(Modifier.weight(1f))
                 if (c.duration > 0) {
-                    val ends = SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale)
+                    val ends = org.phoenicx.nova.i18n.I18n.clock()
                         .format(Date(System.currentTimeMillis() + (c.duration - c.position)))
                     Text(tr("Ends at {0}   ·", ends) + "   ", style = NovaType.Label, color = Nova.TextFaint)
                 }

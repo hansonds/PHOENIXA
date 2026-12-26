@@ -555,7 +555,7 @@ private fun DownloadsCard(sub: String, size: String, onClick: () -> Unit) {
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(tr("Downloads"), style = NovaType.Section, color = Nova.Text)
-                Text(sub, style = NovaType.Label, color = Nova.TextDim, maxLines = 2)
+                Text(sub, style = NovaType.Label, color = Nova.TextDim, maxLines = 4)
             }
             Spacer(Modifier.width(12.dp))
             Box(
@@ -704,14 +704,14 @@ private fun SettingRow(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = NovaType.Section, color = Nova.Text, modifier = Modifier.weight(1f), maxLines = 1,
+                Text(title, style = NovaType.Section, color = Nova.Text, modifier = Modifier.weight(1f), maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Spacer(Modifier.width(12.dp))
                 Box(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(Nova.Cyan.copy(alpha = 0.16f))
+                    Modifier.widthIn(max = if (Lay.phone) 180.dp else 420.dp).clip(RoundedCornerShape(14.dp)).background(Nova.Cyan.copy(alpha = 0.16f))
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                 ) {
-                    Text(value, style = NovaType.Button, color = Nova.Cyan, maxLines = 1)
+                    Text(value, style = NovaType.Button, color = Nova.Cyan, maxLines = 2)
                 }
             }
             Spacer(Modifier.height(if (subCentered) 10.dp else 4.dp))

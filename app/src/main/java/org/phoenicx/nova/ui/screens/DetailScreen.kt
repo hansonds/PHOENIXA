@@ -321,7 +321,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                     it.studios.firstOrNull()?.let { s -> add(s) }
                                     if (it.runtimeMinutes > 0 && !it.isSeries) {
                                         val remainingMs = (it.runTimeTicks - it.playbackPositionTicks) / 10_000
-                                        val ends = SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale).format(Date(System.currentTimeMillis() + remainingMs))
+                                        val ends = org.phoenicx.nova.i18n.I18n.clock().format(Date(System.currentTimeMillis() + remainingMs))
                                         add(tr("Ends at {0}", ends))
                                     }
                                 }
@@ -608,7 +608,7 @@ private fun StoryCard(it: Item, requester: FocusRequester) {
         it.studios.firstOrNull()?.let { s -> add(s) }
         if (it.runtimeMinutes > 0 && !it.isSeries) {
             val remainingMs = (it.runTimeTicks - it.playbackPositionTicks) / 10_000
-            val ends = SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale).format(Date(System.currentTimeMillis() + remainingMs))
+            val ends = org.phoenicx.nova.i18n.I18n.clock().format(Date(System.currentTimeMillis() + remainingMs))
             add(tr("Ends at {0}", ends))
         }
     }

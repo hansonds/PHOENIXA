@@ -33,6 +33,14 @@ object I18n {
     /** For dates and names of languages */
     val locale: Locale get() = if (now.code == "en") Locale.getDefault().takeIf { it.language == "en" } ?: Locale.ENGLISH else Locale.forLanguageTag(now.code)
 
+    /** Clock times: 24 hours where that is usual, AM and PM elsewhere */
+    fun clock(): java.text.SimpleDateFormat = when (code) {
+        "de", "fr", "it", "es", "pt", "zh", "ja" -> java.text.SimpleDateFormat("HH:mm", Locale.ENGLISH)
+        "ar" -> java.text.SimpleDateFormat("h:mm a", locale)
+        "en" -> java.text.SimpleDateFormat("h:mm a", Locale.getDefault())
+        else -> java.text.SimpleDateFormat("h:mm a", Locale.ENGLISH)
+    }
+
     private fun words(code: String): Map<String, String> = if (code == "en") emptyMap() else loaded.getOrPut(code) {
         runCatching {
             val o = JSONObject(NovaApp.instance.assets.open("lang/$code.json").bufferedReader().use { it.readText() })

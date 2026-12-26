@@ -137,7 +137,8 @@ For server administrators, in **Settings → Dashboard**. It isn't shown to anyo
 - The keyboard opens only when you press OK on a text box.
 - **11 colour themes** (Phoenix Ember, Nova, Midnight Blue, Emerald, Royal Purple, Crimson Noir, Ocean Teal, Sunset Gold, Rose Quartz, Graphite, Cyber Neon), changed instantly from Settings.
 - Card size setting (Small, Medium or Large) and a streaming quality limit.
-- **Seasonal themes:** Home dresses up on festival days, then goes back by itself. Choose **International** (New Year, Valentine's Day, Eid, Easter, Halloween, Christmas) or **Kerala** (Vishu, Thrissur Pooram, monsoon, Onam with a flower carpet that grows every day, Kerala Piravi, Republic Day, Independence Day and Diwali, together with the international ones). See a preview of each, or try it on Home for 20 seconds. Your theme and colours stay the same.
+- **Languages:** the everyday screens are in **14 languages**: English, Malayalam, Hindi, Tamil, Telugu, Kannada, German, French, Italian, Spanish, Portuguese, Arabic, Chinese and Japanese. The app follows the device's language (English when PHOENIXA doesn't have it), or choose one in Settings. The admin Dashboard is in English.
+- **Seasonal themes:** Home dresses up on festival days, then goes back by itself; your theme and colours stay as they are. **51 festivals in 14 regions**: International, Kerala, India, Germany, France, UK & Ireland, USA, Gulf countries, Italy, Spain, China & East Asia, Japan, Brazil and Portugal. Greetings are in the region's own language. The region is chosen by the country the device is in, without sending anything anywhere, and you can switch it, for example to Kerala while living in Germany. Open a festival to see a preview, or try it on Home for 20 seconds.
 - A **glass highlight** on TV that glides from tile to tile, tinted with your theme colour.
 - Calm, snappy scrolling tuned for Fire TV Sticks: the screen stays still while the highlight moves, and right at the end of a row continues on the next row.
 - Your server's **Devices** page shows each device by its own name ("Hanson's S23") and the real PHOENIXA version.
@@ -245,7 +246,8 @@ Google Play updates PHOENIXA by itself. For the APK, download and install the ne
 | **Auto-play next episode** | Starts the next episode when one ends. |
 | **Screensaver picture time** (TV) | How long each screensaver picture stays: 3 to 20 seconds. *5 seconds* is the default. |
 | **Theme** | Pick one of 11 colour themes. *Phoenix Ember* is the default. |
-| **Seasonal themes** | Decorates Home on festival days: *Off* (default), *International* or *Kerala*. |
+| **Language** | *Automatic* follows the device's language, or choose one of 14. |
+| **Seasonal themes** | Decorates Home on festival days. *Automatic* uses the country the device is in; or choose a region, or *Off*. |
 | **Card size** | Small / Medium / Large posters and thumbnails, applied instantly. |
 | **Rotate featured carousel** | Turns banner auto-rotation on or off. |
 | **Notifications** (phones, tablets) | New movies & shows on or off, and **Send a test notification**. |
