@@ -274,6 +274,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
 
             override fun onPlayerError(e: PlaybackException) {
                 val pos = player.currentPosition.coerceAtLeast(0)
+                // Too large a picture for this device (not a lost connection)
+                if (!isNetworkError(e) && !transcoding && tooBigText() != null) { tooBig(); return }
                 // A download plays only from this phone: never fall back to the server (the title may
                 // be gone from the server or TorBox, and there may be no internet)
                 if (offline) {
@@ -351,11 +353,68 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         if (fps > 0f && player.playWhenReady && !SyncPlay.inGroup) startAtRightRate(fps, id, startPaused = false)
     }
 
+    /** What to say when the video now loaded is larger than this device can play, else null */
+    private fun tooBigText(): String? {
+        val v = source?.streams?.firstOrNull { it.type == "Video" } ?: return null
+        return if (DeviceProfile.tooBig(v.codec, v.width, v.height)) DeviceProfile.tooBigText(v.codec, v.width, v.height) else null
+    }
+
+    private var bigJob: Job? = null
+
+    /**
+     * A video larger than the device says it can play is still tried as it is. Some devices give no error
+     * then, only a black or jerky picture: watch for that, and go on to [tooBig].
+     */
+    private fun watchBig(src: PlaybackSource) {
+        bigJob?.cancel()
+        if (src.isTranscoding || tooBigText() == null) return
+        val id = currentId
+        bigJob = scope.launch {
+            var shown = 0; var dropped = 0; var black = 0; var jerky = 0; var ticks = 0
+            // (About a minute of playing is enough to know)
+            while (isActive && ticks < 60) {
+                delay(1000)
+                if (currentId != id || source !== src || error != null) return@launch
+                val loaded = player.playbackState == Player.STATE_BUFFERING && player.totalBufferedDuration > 5_000
+                if (!player.isPlaying && !loaded) continue
+                ticks++
+                val c = player.videoDecoderCounters
+                c?.ensureUpdated()
+                val s = c?.renderedOutputBufferCount ?: 0
+                val d = c?.droppedBufferCount ?: 0
+                if (s <= shown) black++ else black = 0
+                if (s > shown && d - dropped > s - shown) jerky++ else if (s > shown) jerky = 0
+                shown = s; dropped = d
+                if (black >= 8 || jerky >= 8) { tooBig(); return@launch }
+            }
+        }
+    }
+
+    /** It can't be played as it is: the server converts it if you and the server allow that, else say why */
+    private fun tooBig() {
+        val why = tooBigText() ?: return
+        val id = currentId ?: return
+        bigJob?.cancel()
+        val pos = player.currentPosition.takeIf { it > 0 } ?: lastPos
+        lastPos = pos
+        if (!offline && !prefs.directPlayOnly && mode == StreamMode.Direct) {
+            android.widget.Toast.makeText(context, "$why The server is converting it.", android.widget.Toast.LENGTH_LONG).show()
+            load(id, pos * 10_000, StreamMode.Hls, startPaused = staysPaused(id))
+            return
+        }
+        player.stop()
+        error = why + when {
+            offline -> " Delete this download and download a smaller version."
+            prefs.directPlayOnly -> " Choose a smaller version, or turn off Direct play only in Settings if your server can convert videos."
+            else -> " The server couldn't convert it for this device. Choose a smaller version."
+        }
+    }
+
     /** 4K AV1 without a decoder chip for it: say why it may stutter */
     private fun warnHeavyAv1(src: PlaybackSource) {
         if (src.isTranscoding || av1Warned == currentId) return
         val v = src.streams.firstOrNull { it.type == "Video" } ?: return
-        if (!DeviceProfile.tooHeavy(v.codec, v.width, v.height)) return
+        if (!DeviceProfile.heavyAv1(v.codec, v.width, v.height)) return
         av1Warned = currentId
         android.widget.Toast.makeText(context, "This is a 4K AV1 file and this device has no AV1 chip, so it may stutter. Another version will play better.", android.widget.Toast.LENGTH_LONG).show()
     }
@@ -505,6 +564,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 if (streamMode == StreamMode.Direct && src.isTranscoding) mode = StreamMode.Hls
                 source = src
                 transcoding = src.isTranscoding
+                // Asked to convert a video that's too large, but the server may not or can't: no use trying it again
+                if (streamMode != StreamMode.Direct && !src.isTranscoding && tooBigText() != null) { tooBig(); return@launch }
 
                 val subs = src.externalSubs.map { s ->
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(s.url))
@@ -531,6 +592,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 rateChecked = false
                 startAtRightRate(src.streams.firstOrNull { s -> s.type == "Video" }?.fps ?: 0f, itemId, startPaused || !inFront())
                 warnHeavyAv1(src)
+                watchBig(src)
                 val it = itemD.await()
                 item = it
                 if (!pendingApplied && !player.currentTracks.isEmpty) applySelection()
@@ -599,6 +661,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         player.prepare()
         player.playWhenReady = true
         nextEpisode = null
+        watchBig(src)
         // Save where you are, now and then
         progressJob = scope.launch {
             var n = 0
@@ -1097,7 +1160,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     override fun syncStop() { player.playWhenReady = false; onSyncStop?.invoke() }
 
     fun release() {
-        stallJob?.cancel(); soundJob?.cancel()
+        stallJob?.cancel(); soundJob?.cancel(); bigJob?.cancel()
         if (offline) currentId?.let { id ->
             val pos = player.currentPosition
             if (!finished && pos > 0) org.phoenicx.nova.download.Downloads.saveResume(id, pos)

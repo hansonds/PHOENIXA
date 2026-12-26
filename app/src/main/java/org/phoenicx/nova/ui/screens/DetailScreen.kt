@@ -147,6 +147,12 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 audioSel = org.phoenicx.nova.data.RemoteSubs.renumber(audioSel, old, now)
                 subSel = org.phoenicx.nova.data.RemoteSubs.renumber(subSel, old, now)
             }
+            // Several versions: start on one this device can play
+            if (item == null && it.mediaSources.size > 1) {
+                fun heavy(m: org.phoenicx.nova.data.MediaSourceInfo) =
+                    m.video?.let { v -> org.phoenicx.nova.player.DeviceProfile.tooHeavy(v.codec, v.width, v.height) } == true
+                srcIdx = it.mediaSources.indexOfFirst { m -> !heavy(m) }.coerceAtLeast(0)
+            }
             item = it
             error = null
             val simD = async { runCatching { api.similar(itemId) }.getOrDefault(emptyList()) }

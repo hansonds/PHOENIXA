@@ -42,8 +42,60 @@ object DeviceProfile {
     }
 
     /** True for a video this device can only play by calculating, with too much to calculate */
-    fun tooHeavy(codec: String, width: Int, height: Int): Boolean =
+    fun heavyAv1(codec: String, width: Int, height: Int): Boolean =
         codec.equals("av1", true) && (width > 1920 || height > 1200) && !av1Chip
+
+    private fun mimeOf(codec: String): String? = when (codec.lowercase()) {
+        "h264", "avc" -> "video/avc"
+        "hevc", "h265" -> "video/hevc"
+        "vp9" -> "video/x-vnd.on2.vp9"
+        "av1" -> "video/av01"
+        else -> null
+    }
+
+    private val fitsKnown = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** The device's own decoder chips say they take pictures of this size (true when it can't be told) */
+    private fun fits(mime: String, width: Int, height: Int): Boolean = fitsKnown.getOrPut("$mime/$width/$height") {
+        try {
+            val all = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
+                .filter { i -> !i.isEncoder && i.supportedTypes.any { it.equals(mime, true) } }
+            // Android's own software decoders accept 4K on paper, but far too slowly
+            val chips = all.filterNot { it.name.startsWith("OMX.google.", true) || it.name.startsWith("c2.android.", true) }
+            val w = width / 16 * 16
+            val h = height / 16 * 16
+            val caps = chips.ifEmpty { all }.mapNotNull { runCatching { it.getCapabilitiesForType(mime).videoCapabilities }.getOrNull() }
+            caps.isEmpty() || caps.any { it.isSizeSupported(w, h) || it.isSizeSupported(h, w) }
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    /** True when the picture is larger than this device's decoder says it can play (4K on a Full HD stick) */
+    fun tooBig(codec: String, width: Int, height: Int): Boolean {
+        val mime = mimeOf(codec) ?: return false
+        return width > 0 && height > 0 && (width > 1280 || height > 720) && !fits(mime, width, height)
+    }
+
+    fun tooHeavy(codec: String, width: Int, height: Int): Boolean = heavyAv1(codec, width, height) || tooBig(codec, width, height)
+
+    private fun sizeName(width: Int, height: Int) = when {
+        width >= 7000 || height >= 4000 -> "8K"
+        width >= 3200 || height >= 1700 -> "4K"
+        width >= 2500 || height >= 1300 -> "1440p"
+        width >= 1800 || height >= 1000 -> "1080p"
+        else -> "${height}p"
+    }
+
+    /** "This is a 4K film and this device plays up to 1080p." */
+    fun tooBigText(codec: String, width: Int, height: Int): String {
+        val mime = mimeOf(codec) ?: "video/avc"
+        val most = listOf("4K" to (3840 to 2160), "1440p" to (2560 to 1440), "1080p" to (1920 to 1080), "720p" to (1280 to 720))
+            .firstOrNull { (_, s) -> fits(mime, s.first, s.second) }?.first
+        val name = sizeName(width, height)
+        return if (most == null || most == name) "This $name video is too large for this device."
+        else "This video is $name and this device plays up to $most."
+    }
 
     /** HDR formats the screen (TV, or the phone's own display) says it can show. */
     private fun screenHdr(): Set<Int> = try {
@@ -123,6 +175,11 @@ object DeviceProfile {
             )
             .put(JSONObject().put("Type", "Audio").put("Container", "mp3").put("AudioCodec", "mp3")
                 .put("Protocol", "http").put("Context", "Streaming"))
+
+        // A video the server converts must come out in a size this device can play
+        if (!fits("video/avc", 3840, 2160)) transcoding.getJSONObject(0).put("Conditions", JSONArray()
+            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Width").put("Value", "1920").put("IsRequired", false))
+            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Height").put("Value", "1080").put("IsRequired", false)))
 
         val subs = JSONArray()
         listOf("srt", "subrip", "ass", "ssa", "vtt", "webvtt", "pgs", "pgssub", "dvdsub", "dvbsub").forEach {

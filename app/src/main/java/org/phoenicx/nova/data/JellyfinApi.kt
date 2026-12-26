@@ -555,7 +555,7 @@ class JellyfinApi(private val prefs: Prefs) {
         val ms = (0 until sources.length()).mapNotNull { sources.optJSONObject(it) }
             .let { all ->
                 all.firstOrNull { it.optString("Id") == sel?.mediaSourceId }
-                    // Nothing chosen: skip a 4K AV1 version this device can't keep up with, if there's another
+                    // Nothing chosen: skip a version this device can't play (4K on a Full HD stick), if there's another
                     ?: all.firstOrNull { !tooHeavy(it) } ?: all.firstOrNull()
             }
             ?: throw ApiException("No playable media")
