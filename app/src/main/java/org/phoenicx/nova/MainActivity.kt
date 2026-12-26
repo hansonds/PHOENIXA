@@ -219,6 +219,7 @@ fun NovaRoot() {
         if (org.phoenicx.nova.syncplay.SyncPlay.inGroup) org.phoenicx.nova.syncplay.SyncPlay.leave()
         activity?.askNotifyPermission()
         homeState = HomeState()
+        org.phoenicx.nova.remote.PhoneRemote.tvs.value = emptyList()
         nav.libraries.value = emptyList()
         nav.librariesKnown.value = false
         nav.torvia.value = null
@@ -272,6 +273,24 @@ fun NovaRoot() {
         if (onAppPage && app.api.isLoggedIn) org.phoenicx.nova.season.Season.share()
     }
 
+    // Phones: is this person's TV on? (Then it can be used as its remote)
+    val remoteOpen = nav.current == Screen.Remote
+    androidx.compose.runtime.LaunchedEffect(prefs.activeKey, onAppPage, remoteOpen) {
+        if (app.isTv) return@LaunchedEffect
+        if (!onAppPage || !app.api.isLoggedIn) { org.phoenicx.nova.remote.PhoneRemote.tvs.value = emptyList(); return@LaunchedEffect }
+        life.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { org.phoenicx.nova.remote.PhoneRemote.look(); kotlinx.coroutines.delay(if (remoteOpen) 3000 else 10_000) }
+        }
+    }
+    // TV: "Home" on the phone
+    val goHome = org.phoenicx.nova.remote.TvRemote.home.intValue
+    val homeSeen = remember { intArrayOf(goHome) }
+    androidx.compose.runtime.LaunchedEffect(goHome) {
+        if (goHome == homeSeen[0]) return@LaunchedEffect
+        homeSeen[0] = goHome
+        if (nav.current != Screen.Login && nav.current != Screen.Profiles) nav.tab(Screen.Home)
+    }
+
     val voiceAsk = org.phoenicx.nova.search.VoiceSearch.pending.value
     androidx.compose.runtime.LaunchedEffect(voiceAsk, nav.current) {
         val ask = voiceAsk ?: return@LaunchedEffect
@@ -282,7 +301,7 @@ fun NovaRoot() {
 
     // Phones: a bottom bar (Home · Movies · Shows · Search · Profile) on the main pages
     val showBottom = org.phoenicx.nova.ui.theme.Lay.phone &&
-        nav.current != Screen.Login && nav.current != Screen.Profiles
+        nav.current != Screen.Login && nav.current != Screen.Profiles && nav.current != Screen.Remote
     // TV: the shared glass pane that glides between highlighted cards
     val glass = remember { org.phoenicx.nova.ui.components.GlassState() }
     // Opening another page: the glass must not stay on the picked card while the old page fades away
@@ -348,6 +367,7 @@ fun NovaRoot() {
                 nav.reset(if (prefs.profiles.isNotEmpty()) Screen.Profiles else Screen.Login)
             })
             is Screen.Detail -> DetailScreen(nav, screen.itemId)
+            Screen.Remote -> org.phoenicx.nova.remote.RemoteScreen(nav)
             Screen.Downloads -> org.phoenicx.nova.ui.screens.DownloadsScreen(nav)
             Screen.Seasons -> org.phoenicx.nova.ui.screens.SeasonsScreen(nav)
             Screen.Dashboard -> org.phoenicx.nova.ui.screens.DashboardScreen(nav)
@@ -361,6 +381,7 @@ fun NovaRoot() {
     }
     if (showBottom) org.phoenicx.nova.ui.components.BottomNav(nav, haze, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
     if (app.isTv) GlassLayer(glass)
+    else org.phoenicx.nova.remote.RemoteTab(nav, Modifier.align(androidx.compose.ui.BiasAlignment(1f, 0.35f)))
     org.phoenicx.nova.season.SeasonTrialNotice(nav, Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
         .padding(start = 16.dp, end = 16.dp, bottom = if (showBottom) 128.dp else 28.dp))
     }

@@ -352,8 +352,14 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
         LaunchedEffect(heroItem) { heroItem?.let { org.phoenicx.nova.season.Season.picture = api.backdrop(it) } }
         if (fest != null && heroItem != null) {
             val navH = with(androidx.compose.ui.platform.LocalDensity.current) { navHeightPx.toDp() }
-            // TV: the words have no panel now (it would hide the boat); a soft shade under the decoration keeps them readable
-            if (tv) {
+            // The words have no panel now (it would hide the boat); a soft shade under the decoration keeps them readable
+            if (!tv) Box(
+                Modifier.padding(top = navH).fillMaxWidth().height(heroH)
+                    .graphicsLayer {
+                        translationY = if (state.listState.firstVisibleItemIndex == 0) -state.listState.firstVisibleItemScrollOffset.toFloat() else -size.height
+                    }
+                    .background(Brush.verticalGradient(0.28f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.66f)))
+            ) else {
                 val shade by androidx.compose.animation.core.animateFloatAsState(if (heroArea) 1f else 0f, tween(300), label = "shade")
                 Box(
                     Modifier.fillMaxWidth().height(navH + heroH).graphicsLayer { alpha = shade }.background(
@@ -580,8 +586,8 @@ private fun HeroInfo(item: Item) {
         label = "hero",
     ) { it ->
         // The text sits on a dark glass panel (phones, tablets and TVs), so it stays readable on bright pictures
-        // (TV on festival days: no panel, so the decoration passing behind the words is seen)
-        val glass = Lay.phone || org.phoenicx.nova.season.Season.showing() == null
+        // (Festival days: no panel, so the decoration passing behind the words is seen)
+        val glass = org.phoenicx.nova.season.Season.showing() == null
         val soft = if (glass) null else androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), androidx.compose.ui.geometry.Offset(0f, 1f), 8f)
         Column(Modifier.widthIn(max = 620.dp)) {
             Text(

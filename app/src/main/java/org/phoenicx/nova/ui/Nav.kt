@@ -17,6 +17,8 @@ sealed class Screen {
     data object Settings : Screen()
     /** Phones: downloads for offline viewing */
     data object Downloads : Screen()
+    /** Phones: a remote for the TV */
+    data object Remote : Screen()
     /** Settings → Seasonal themes */
     data object Seasons : Screen()
     /** Settings → Dashboard (server admins) */

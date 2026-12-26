@@ -251,8 +251,13 @@ object SyncPlay {
             }
             "SyncPlayGroupUpdate" -> onGroupUpdate(msg.optJSONObject("Data") ?: return)
             "SyncPlayCommand" -> onCommand(msg.optJSONObject("Data") ?: return)
+            // (A phone used as the TV's remote: the server may send its buttons here)
+            else -> org.phoenicx.nova.remote.TvRemote.command(msg)
         }
     }
+
+    /** A watch party's message that came through the remote's connection */
+    fun heardElsewhere(text: String) { if (ws != null || inGroup) runCatching { onSocketMessage(text) } }
 
     /** Works out how far our clock is from the server's (a few quick round trips; the fastest wins) */
     private fun startClockSync() {

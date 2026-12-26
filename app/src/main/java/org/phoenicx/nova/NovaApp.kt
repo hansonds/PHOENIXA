@@ -35,6 +35,8 @@ class NovaApp : Application(), ImageLoaderFactory {
         prefs = Prefs(this)
         org.phoenicx.nova.i18n.I18n.refresh()
         api = JellyfinApi(prefs)
+        // TVs: a phone can be the remote
+        if (isTv) org.phoenicx.nova.remote.TvRemote.start(this)
         // Warm up the decoder scan in the background so playback starts faster later
         Thread { runCatching { org.phoenicx.nova.player.DeviceProfile.get() } }.start()
         // Phones: "New on PHOENIXA" notifications come as pushes from the server
