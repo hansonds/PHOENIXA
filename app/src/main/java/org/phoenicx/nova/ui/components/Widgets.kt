@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.components
 
+import org.phoenicx.nova.i18n.tr
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
