@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,7 +95,7 @@ fun SeasonsScreen(nav: Navigator) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(tr("Whose festivals"), style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(tr("Whose festivals"), style = NovaType.Section, color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 when {
                                     Season.auto -> tr("Chosen by the country this device is in. Greetings are in the language of that region")
@@ -105,7 +106,8 @@ fun SeasonsScreen(nav: Navigator) {
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Text(if (Season.auto) tr("Automatic · {0}", tr(region.title)) else tr(region.title), style = NovaType.Button, color = Nova.Cyan, maxLines = 2)
+                        Text(if (Season.auto) tr("Automatic · {0}", tr(region.title)) else tr(region.title), style = NovaType.Button, color = Nova.Cyan, maxLines = 3,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.widthIn(max = if (Lay.phone) 120.dp else 420.dp))
                     }
                 }
                 Text(
@@ -123,7 +125,7 @@ fun SeasonsScreen(nav: Navigator) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(tr(f.title), style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(tr(f.title), style = NovaType.Section, color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val local = f.localIn(region)
                             if (local != tr(f.title)) Text(local, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
