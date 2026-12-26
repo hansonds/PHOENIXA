@@ -533,6 +533,11 @@ class JellyfinApi(private val prefs: Prefs) {
         return org.phoenicx.nova.player.DeviceProfile.tooHeavy(v.optString("Codec"), v.optInt("Width"), v.optInt("Height"))
     }
 
+    /** Whether the server lets this user have videos converted (when it can't be told: yes, so it's tried) */
+    suspend fun mayConvert(): Boolean = runCatching {
+        getObj("/Users/Me").optJSONObject("Policy")?.optBoolean("EnableVideoPlaybackTranscoding", true) ?: true
+    }.getOrDefault(true)
+
     suspend fun playbackInfo(itemId: String, startTicks: Long, profile: JSONObject, allowDirect: Boolean, forceDirect: Boolean = false, sel: PlaySelection? = null): PlaybackSource {
         val maxBitrate = if (prefs.maxBitrateMbps > 0) prefs.maxBitrateMbps * 1_000_000 else 200_000_000
         val body = JSONObject()

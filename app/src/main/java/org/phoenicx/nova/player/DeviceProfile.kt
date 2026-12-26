@@ -124,6 +124,18 @@ object DeviceProfile {
     @Volatile private var cached: JSONObject? = null
     @Volatile private var cachedProgressive: JSONObject? = null
 
+    /** False: videos the server converts for this device must be made Full HD */
+    val converts4k: Boolean by lazy { fits("video/avc", 3840, 2160) }
+
+    /** For a request where the server converts: the result must come out in a size this device can play */
+    fun converting(progressive: Boolean): JSONObject {
+        val p = JSONObject(get(progressive).toString())
+        if (!converts4k) p.getJSONArray("CodecProfiles").put(JSONObject().put("Type", "Video").put("Codec", "h264").put("Conditions", JSONArray()
+            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Width").put("Value", "1920").put("IsRequired", false))
+            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Height").put("Value", "1080").put("IsRequired", false))))
+        return p
+    }
+
     /** Built once per app run — scanning the TV's decoders is slow. */
     @Synchronized
     fun get(progressive: Boolean = false): JSONObject =
@@ -175,11 +187,6 @@ object DeviceProfile {
             )
             .put(JSONObject().put("Type", "Audio").put("Container", "mp3").put("AudioCodec", "mp3")
                 .put("Protocol", "http").put("Context", "Streaming"))
-
-        // A video the server converts must come out in a size this device can play
-        if (!fits("video/avc", 3840, 2160)) transcoding.getJSONObject(0).put("Conditions", JSONArray()
-            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Width").put("Value", "1920").put("IsRequired", false))
-            .put(JSONObject().put("Condition", "LessThanEqual").put("Property", "Height").put("Value", "1080").put("IsRequired", false)))
 
         val subs = JSONArray()
         listOf("srt", "subrip", "ass", "ssa", "vtt", "webvtt", "pgs", "pgssub", "dvdsub", "dvbsub").forEach {

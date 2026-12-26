@@ -275,7 +275,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             override fun onPlayerError(e: PlaybackException) {
                 val pos = player.currentPosition.coerceAtLeast(0)
                 // Too large a picture for this device (not a lost connection)
-                if (!isNetworkError(e) && !transcoding && tooBigText() != null) { tooBig(); return }
+                if (!isNetworkError(e) && (!transcoding || isDecoderCrash(e)) && tooBigText() != null) { tooBig(); return }
                 // A download plays only from this phone: never fall back to the server (the title may
                 // be gone from the server or TorBox, and there may be no internet)
                 if (offline) {
@@ -367,7 +367,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
      */
     private fun watchBig(src: PlaybackSource) {
         bigJob?.cancel()
-        if (src.isTranscoding || tooBigText() == null) return
+        if (tooBigText() == null) return
         val id = currentId
         bigJob = scope.launch {
             var shown = 0; var dropped = 0; var black = 0; var jerky = 0; var ticks = 0
@@ -375,6 +375,11 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             while (isActive && ticks < 60) {
                 delay(1000)
                 if (currentId != id || source !== src || error != null) return@launch
+                // Converted to a size that fits: fine (some servers send the original when they may not convert)
+                if (src.isTranscoding) {
+                    val f = player.videoFormat ?: continue
+                    if (f.width <= 1920) return@launch
+                }
                 val loaded = player.playbackState == Player.STATE_BUFFERING && player.totalBufferedDuration > 5_000
                 if (!player.isPlaying && !loaded) continue
                 ticks++
@@ -398,8 +403,16 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         val pos = player.currentPosition.takeIf { it > 0 } ?: lastPos
         lastPos = pos
         if (!offline && !prefs.directPlayOnly && mode == StreamMode.Direct) {
-            android.widget.Toast.makeText(context, "$why The server is converting it.", android.widget.Toast.LENGTH_LONG).show()
-            load(id, pos * 10_000, StreamMode.Hls, startPaused = staysPaused(id))
+            val paused = staysPaused(id)
+            player.stop()
+            buffering = true
+            bigJob = scope.launch {
+                val may = api.mayConvert()
+                if (currentId != id) return@launch
+                if (!may) { buffering = false; error = "$why The server doesn't convert videos for you. Choose a smaller version."; return@launch }
+                android.widget.Toast.makeText(context, "$why The server is converting it.", android.widget.Toast.LENGTH_LONG).show()
+                load(id, pos * 10_000, StreamMode.Hls, startPaused = paused)
+            }
             return
         }
         player.stop()
@@ -551,13 +564,19 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 // Ask the server for the item and the stream at the same time (faster start)
                 val itemD = scope.async { api.item(itemId) }
                 val srcD = scope.async {
-                    api.playbackInfo(
+                    val direct = streamMode == StreamMode.Direct
+                    val progressive = streamMode == StreamMode.Progressive
+                    val first = api.playbackInfo(
                         itemId, startTicks,
-                        DeviceProfile.get(progressive = streamMode == StreamMode.Progressive),
-                        allowDirect = streamMode == StreamMode.Direct,
-                        forceDirect = streamMode == StreamMode.Direct && prefs.directPlayOnly,
+                        if (direct) DeviceProfile.get() else DeviceProfile.converting(progressive),
+                        allowDirect = direct,
+                        forceDirect = direct && prefs.directPlayOnly,
                         sel = sel,
                     )
+                    // The server wants to convert it: ask again, with the largest size this device can play
+                    if (direct && first.isTranscoding && !DeviceProfile.converts4k)
+                        api.playbackInfo(itemId, startTicks, DeviceProfile.converting(false), allowDirect = false, sel = sel)
+                    else first
                 }
                 val src = srcD.await()
                 // If the server can't direct play it, we're really transcoding (HLS)
