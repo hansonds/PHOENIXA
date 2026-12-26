@@ -98,7 +98,7 @@ fun SeasonsScreen(nav: Navigator) {
                             Text(tr("Whose festivals"), style = NovaType.Section, color = Nova.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 when {
-                                    Season.auto -> tr("Chosen by the country this device is in. Greetings are in the language of that region")
+                                    Season.auto -> tr("Chosen by the place this device is in")
                                     region == Region.Off -> tr("Home stays plain on every day")
                                     else -> tr("Chosen by you. It stays like this wherever you are")
                                 },

@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        org.phoenicx.nova.season.Season.lookAgain() // (perhaps in another country, or a new SIM)
         // Back in the app: send positions that are still waiting (does nothing when there are none)
         runCatching { org.phoenicx.nova.data.WatchPosition.sync() }
     }
@@ -219,6 +220,7 @@ fun NovaRoot() {
         activity?.askNotifyPermission()
         homeState = HomeState()
         nav.libraries.value = emptyList()
+        nav.librariesKnown.value = false
         nav.torvia.value = null
         nav.libraryPos.clear()
     }
@@ -250,6 +252,24 @@ fun NovaRoot() {
     }
     androidx.compose.runtime.LaunchedEffect(prefs.activeKey, onAppPage) {
         if (onAppPage && app.api.isLoggedIn && nav.torvia.value == null) nav.refreshTorvia()
+    }
+
+    // The person's libraries, whatever page opens first (a notification opens a title before Home has loaded);
+    // asked again until the server answers
+    androidx.compose.runtime.LaunchedEffect(prefs.activeKey, onAppPage, nav.librariesKnown.value) {
+        if (!onAppPage || nav.librariesKnown.value) return@LaunchedEffect
+        // (Home asks for them itself: only step in when it hasn't got them)
+        if (nav.current == Screen.Home) kotlinx.coroutines.delay(1500)
+        var wait = 1500L
+        while (app.api.isLoggedIn) {
+            val got = try { app.api.libraries() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            if (got != null) { nav.showLibraries(got); break }
+            kotlinx.coroutines.delay(wait)
+            wait = (wait * 2).coerceAtMost(15_000)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(prefs.activeKey, onAppPage) {
+        if (onAppPage && app.api.isLoggedIn) org.phoenicx.nova.season.Season.share()
     }
 
     val voiceAsk = org.phoenicx.nova.search.VoiceSearch.pending.value

@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,14 +55,11 @@ import org.phoenicx.nova.ui.theme.NovaType
 /** Phones: every library on one page (the bottom bar's "Library" tab), plus Favorites */
 @Composable
 fun LibrariesScreen(nav: Navigator) {
-    LaunchedEffect(Unit) {
-        if (nav.libraries.value.isEmpty()) runCatching { api.libraries() }.onSuccess { nav.libraries.value = it }
-    }
     // Something was added on the server: a new library or changed picture shows too
     val news = org.phoenicx.nova.notify.Push.news.intValue
     val newsAtOpen = androidx.compose.runtime.remember { news }
     LaunchedEffect(news) {
-        if (news != newsAtOpen) runCatching { api.libraries() }.onSuccess { nav.libraries.value = it }
+        if (news != newsAtOpen) runCatching { api.libraries() }.onSuccess { nav.showLibraries(it) }
     }
     val libs = nav.libraries.value.filter { it.collectionType in setOf("movies", "tvshows", "boxsets", null, "homevideos") }
     // Back from a library: the tile you opened gets the highlight again
@@ -81,6 +79,13 @@ fun LibrariesScreen(nav: Navigator) {
         ) {
             item(key = "fav") {
                 Tile(tr("Favorites"), null, Icons.Filled.Favorite, gf.req(0), { gf.focused(0) }) { nav.push(Screen.Favorites) }
+            }
+            // Still on their way (NovaRoot asks until the server answers): empty tiles in their place
+            if (!nav.librariesKnown.value) items(3, key = { "wait$it" }) {
+                Column(Modifier.fillMaxWidth()) {
+                    ShimmerBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)))
+                    Spacer(Modifier.height(26.dp))
+                }
             }
             items(libs.size, key = { libs[it].id }) { i ->
                 val lib = libs[i]

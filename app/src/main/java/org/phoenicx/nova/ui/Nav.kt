@@ -35,6 +35,11 @@ class Navigator(start: Screen) {
     val stack = mutableStateListOf(start)
     val libraries = mutableStateOf<List<Library>>(emptyList())
 
+    /** The list of libraries has been answered by the server for this person */
+    val librariesKnown = mutableStateOf(false)
+
+    fun showLibraries(l: List<Library>) { libraries.value = l; librariesKnown.value = true }
+
     /** Search & Add status from the server's Torvia plugin; null = not available (button hidden) */
     val torvia = mutableStateOf<org.phoenicx.nova.data.TorviaStatus?>(null)
 

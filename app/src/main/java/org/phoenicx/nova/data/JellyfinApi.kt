@@ -388,6 +388,19 @@ class JellyfinApi(private val prefs: Prefs) {
     private val fields = "Overview,Genres,PrimaryImageAspectRatio,ChildCount,MediaStreams"
     private val imgParams = "&EnableImageTypes=Primary,Backdrop,Logo,Thumb&ImageTypeLimit=1"
 
+    // A small note in the person's own account: the region their phone found
+    private val noteAt get() = "/DisplayPreferences/phoenixa?userId=$userId&client=PHOENIXA"
+
+    suspend fun sharedRegion(): String? = getObj(noteAt).optJSONObject("CustomPrefs")?.optStringOrNull("region")
+
+    suspend fun setSharedRegion(region: String) {
+        val o = getObj(noteAt)
+        val c = o.optJSONObject("CustomPrefs") ?: JSONObject().also { o.put("CustomPrefs", it) }
+        if (c.optString("region") == region) return
+        c.put("region", region)
+        call("POST", noteAt, o)
+    }
+
     suspend fun libraries(): List<Library> {
         val o = getObj("/UserViews?userId=$userId")
         val arr = o.optJSONArray("Items") ?: return emptyList()

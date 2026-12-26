@@ -68,6 +68,11 @@ class Prefs(context: Context) {
         get() = sp.getString("language", "") ?: ""
         set(v) = sp.edit().putString("language", v).apply()
 
+    /** "person region": what was last shared with (phones) or read from (TVs) their account */
+    var sharedRegion: String?
+        get() = sp.getString("sharedRegion", null)
+        set(v) = sp.edit().putString("sharedRegion", v).apply()
+
     /** TV: how many seconds each screensaver picture stays */
     val saverTimes = listOf(3, 5, 7, 9, 11, 13, 15, 17, 19, 20)
     var saverSeconds: Int

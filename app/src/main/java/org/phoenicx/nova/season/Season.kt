@@ -91,10 +91,10 @@ enum class Fest(val id: String, val title: String, val greeting: String, private
     Santos("santos", "Popular Saints", "Happy Popular Saints", "Santos Populares", "Bons Santos Populares"),
     ;
 
-    /** Its name in the language of [r] */
-    fun localIn(r: Region): String = local ?: I18n.text(r.lang ?: I18n.code, title)
-    /** Its greeting in the language of [r] */
-    fun greetingIn(r: Region): String = native ?: I18n.text(r.lang ?: I18n.code, greeting)
+    /** A region's own festivals speak its language; the worldwide ones that of the app */
+    private fun langIn(r: Region) = r.lang?.takeIf { this in r.own } ?: I18n.code
+    fun localIn(r: Region): String = local ?: I18n.text(langIn(r), title)
+    fun greetingIn(r: Region): String = native ?: I18n.text(langIn(r), greeting)
 }
 
 /** Which festivals someone sees. Every region also has the worldwide ones; its own come first when two meet. */
@@ -272,19 +272,56 @@ object Season {
 
     fun choose(r: Region?) { val k = r?.key ?: AUTO; choice.value = k; NovaApp.instance.prefs.seasonRegion = k }
 
+    private class Place(val country: String, val keralaSim: Boolean, val hasNetwork: Boolean)
+    /** Kerala's own codes of Jio, Airtel, Vi and BSNL: in India every state's network has a code of its own */
+    private val KERALA = setOf("405862", "40495", "40446", "40419", "40472")
+    private val place = mutableStateOf(look())
+    /** Person → region that their phone found, kept in their account on the server (for TVs, which have no SIM) */
+    private val fromPhone = mutableStateOf<Pair<String, String>?>(null)
+
     /**
-     * The region of this place. The country comes from the phone network, or else (TVs, tablets) from the time zone;
-     * nothing is sent anywhere, and a VPN doesn't change it.
+     * Where this device is: from the phone network, or else (TVs, tablets) the time zone.
+     * Nothing is sent anywhere for it, and a VPN doesn't change it.
      */
-    val here: Region by lazy {
-        val app = NovaApp.instance
-        val net = runCatching { app.getSystemService(android.telephony.TelephonyManager::class.java)?.networkCountryIso }.getOrNull()
-        val country = net?.takeIf { it.length == 2 }
-            ?: runCatching { android.icu.util.TimeZone.getRegion(TimeZone.getDefault().id) }.getOrNull().orEmpty()
+    private fun look(): Place {
+        val tm = runCatching { NovaApp.instance.getSystemService(android.telephony.TelephonyManager::class.java) }.getOrNull()
+        val net = runCatching { tm?.networkCountryIso }.getOrNull()?.takeIf { it.length == 2 }
+        val codes = listOf(runCatching { tm?.networkOperator }.getOrNull(), runCatching { tm?.simOperator }.getOrNull())
+        val country = net ?: runCatching { android.icu.util.TimeZone.getRegion(TimeZone.getDefault().id) }.getOrNull().orEmpty()
+        return Place(country, codes.any { it in KERALA }, net != null)
+    }
+
+    fun lookAgain() { place.value = look() }
+
+    /** The region of this place */
+    val here: Region get() {
+        val p = place.value
+        val prefs = NovaApp.instance.prefs
         val list = android.content.res.Resources.getSystem().configuration.locales
-        val malayalam = I18n.code == "ml" || (0 until list.size()).any { list[it].language == "ml" } ||
-            org.phoenicx.nova.data.Lang.name(app.prefs.audioLang) == "Malayalam"
-        Region.ofCountry(country, malayalam)
+        val kerala = p.keralaSim || I18n.code == "ml" || (0 until list.size()).any { list[it].language == "ml" } ||
+            org.phoenicx.nova.data.Lang.name(prefs.audioLang) == "Malayalam" ||
+            // (A phone on another state's network knows better than what was kept before)
+            !p.hasNetwork && fromPhone.value?.let { it.first == prefs.activeKey && it.second == Region.Kerala.key } == true
+        return Region.ofCountry(p.country, kerala)
+    }
+
+    /** A phone in Kerala tells the person's account, and a TV in India asks it */
+    suspend fun share() {
+        val p = place.value
+        val prefs = NovaApp.instance.prefs
+        val who = prefs.activeKey ?: return
+        if (!p.country.equals("IN", true)) return
+        val api = NovaApp.instance.api
+        if (p.hasNetwork) {
+            val mine = here.key
+            if (prefs.sharedRegion == "$who $mine") return
+            runCatching { api.setSharedRegion(mine) }.onSuccess { prefs.sharedRegion = "$who $mine" }
+        } else {
+            prefs.sharedRegion?.takeIf { it.startsWith("$who ") }?.let { fromPhone.value = who to it.substringAfterLast(' ') }
+            runCatching { api.sharedRegion() }.onSuccess { r ->
+                if (prefs.activeKey == who) { fromPhone.value = who to r.orEmpty(); prefs.sharedRegion = "$who ${r.orEmpty()}" }
+            }
+        }
     }
 
     /** The banner picture last seen on Home, to show previews on something familiar */
