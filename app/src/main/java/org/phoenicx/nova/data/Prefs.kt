@@ -59,6 +59,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("matchFrameRate", true)
         set(v) = sp.edit().putBoolean("matchFrameRate", v).apply()
 
+    /** Whose festivals Home dresses up for ("" = off), and whether that was offered once */
+    var seasonRegion: String
+        get() = sp.getString("seasonRegion", "") ?: ""
+        set(v) = sp.edit().putString("seasonRegion", v).apply()
+    var seasonOffered: Boolean
+        get() = sp.getBoolean("seasonOffered", false)
+        set(v) = sp.edit().putBoolean("seasonOffered", v).apply()
+
     /** TV: how many seconds each screensaver picture stays */
     val saverTimes = listOf(3, 5, 7, 9, 11, 13, 15, 17, 19, 20)
     var saverSeconds: Int

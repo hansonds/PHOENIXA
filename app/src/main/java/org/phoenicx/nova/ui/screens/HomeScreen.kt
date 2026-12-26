@@ -342,6 +342,23 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
             } else Modifier,
         )
 
+        // Festival days: decoration between the picture and the words
+        val fest = org.phoenicx.nova.season.Season.showing()
+        val tv = !Lay.phone
+        LaunchedEffect(heroItem) { heroItem?.let { org.phoenicx.nova.season.Season.picture = api.backdrop(it) } }
+        if (fest != null && heroItem != null) {
+            val navH = with(androidx.compose.ui.platform.LocalDensity.current) { navHeightPx.toDp() }
+            val atTop by remember { androidx.compose.runtime.derivedStateOf { state.listState.firstVisibleItemIndex == 0 } }
+            org.phoenicx.nova.season.SeasonLayer(
+                fest, on = if (NovaApp.instance.isTv) heroArea else atTop,
+                modifier = Modifier.padding(top = if (tv) 0.dp else navH).fillMaxWidth().height(if (tv) navH + heroH else heroH)
+                    .graphicsLayer {
+                        if (!NovaApp.instance.isTv) translationY =
+                            if (state.listState.firstVisibleItemIndex == 0) -state.listState.firstVisibleItemScrollOffset.toFloat() else -size.height
+                    },
+            )
+        }
+
         Column(Modifier.fillMaxSize()) {
             // Top bar stays put, always reachable with UP
             Box(
@@ -445,6 +462,10 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                                     Spacer(Modifier.height(8.dp))
                                 }
                             }
+                            if (fest != null) org.phoenicx.nova.season.SeasonGreeting(
+                                fest, Modifier.align(if (Lay.phone) Alignment.TopStart else Alignment.TopEnd)
+                                    .padding(top = if (Lay.phone) 44.dp else if (NovaApp.instance.isTv) 10.dp else 66.dp, start = Lay.side, end = Lay.side),
+                            )
                             // Phones: Watch together (SyncPlay), small, top right of the banner (TV has it in the top bar)
                             if (!NovaApp.instance.isTv) org.phoenicx.nova.syncplay.SyncPlayButton(
                                 item = null, compact = true, focusRequester = syncRequester,
@@ -481,6 +502,25 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
             }
         }
     }
+    }
+
+    // The first festival after this came: offer it once, never again
+    var offer by remember { mutableStateOf<org.phoenicx.nova.season.Fest?>(null) }
+    LaunchedEffect(Unit) {
+        val prefs = NovaApp.instance.prefs
+        if (prefs.seasonOffered || org.phoenicx.nova.season.Season.region.value != org.phoenicx.nova.season.Region.Off) return@LaunchedEffect
+        val f = org.phoenicx.nova.season.Season.now(org.phoenicx.nova.season.Region.Kerala) ?: return@LaunchedEffect
+        delay(2500)
+        prefs.seasonOffered = true
+        offer = f
+    }
+    offer?.let { f ->
+        ConfirmDialog(
+            "${f.title} is here", "PHOENIXA can decorate Home on festival days like this one. Your own theme and colours stay the same. Have a look?",
+            "Show me", onConfirm = { offer = null; nav.push(Screen.Seasons) },
+            onDismiss = { offer = null; scope.launch { delay(80); runCatching { heroRequester.requestFocus() } } },
+            icon = Icons.Outlined.Info,
+        )
     }
 
     // Restore focus when coming back to Home (the top bar handles it when opened from the top bar)

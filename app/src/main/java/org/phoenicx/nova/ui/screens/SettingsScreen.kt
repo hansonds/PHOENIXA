@@ -214,6 +214,11 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 requester = themeRowRequester,
             ) { showThemes = true }
             SettingRow(
+                "Seasonal themes",
+                "Decorates Home on festival days, like Onam, Vishu and Christmas. Your theme stays the same",
+                org.phoenicx.nova.season.Season.region.value.title,
+            ) { nav.push(Screen.Seasons) }
+            SettingRow(
                 "Card size",
                 "Make posters and thumbnails smaller or bigger",
                 UiScale.labels[UiScale.cardSizeIndex],

@@ -327,6 +327,7 @@ fun NovaRoot() {
             })
             is Screen.Detail -> DetailScreen(nav, screen.itemId)
             Screen.Downloads -> org.phoenicx.nova.ui.screens.DownloadsScreen(nav)
+            Screen.Seasons -> org.phoenicx.nova.ui.screens.SeasonsScreen(nav)
             Screen.Dashboard -> org.phoenicx.nova.ui.screens.DashboardScreen(nav)
             is Screen.Person -> PersonScreen(nav, screen.id, screen.name)
             Screen.Torvia -> org.phoenicx.nova.ui.screens.TorviaScreen(nav)
@@ -338,6 +339,8 @@ fun NovaRoot() {
     }
     if (showBottom) org.phoenicx.nova.ui.components.BottomNav(nav, haze, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
     if (app.isTv) GlassLayer(glass)
+    org.phoenicx.nova.season.SeasonTrialNotice(nav, Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+        .padding(start = 16.dp, end = 16.dp, bottom = if (showBottom) 128.dp else 28.dp))
     }
     }
     }

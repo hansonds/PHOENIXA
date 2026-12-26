@@ -17,6 +17,8 @@ sealed class Screen {
     data object Settings : Screen()
     /** Phones: downloads for offline viewing */
     data object Downloads : Screen()
+    /** Settings → Seasonal themes */
+    data object Seasons : Screen()
     /** Settings → Dashboard (server admins) */
     data object Dashboard : Screen()
     data class Detail(val itemId: String) : Screen()
