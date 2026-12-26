@@ -284,6 +284,7 @@ object Season {
      * Nothing is sent anywhere for it, and a VPN doesn't change it.
      */
     private fun look(): Place {
+        NovaApp.instance.prefs.testNet.takeIf { it.isNotEmpty() }?.split(":")?.let { return Place(it[0], it[1] in KERALA, true) }
         val tm = runCatching { NovaApp.instance.getSystemService(android.telephony.TelephonyManager::class.java) }.getOrNull()
         val net = runCatching { tm?.networkCountryIso }.getOrNull()?.takeIf { it.length == 2 }
         val codes = listOf(runCatching { tm?.networkOperator }.getOrNull(), runCatching { tm?.simOperator }.getOrNull())

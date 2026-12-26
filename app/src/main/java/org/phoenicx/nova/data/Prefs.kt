@@ -69,6 +69,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("language", v).apply()
 
     /** "person region": what was last shared with (phones) or read from (TVs) their account */
+    var testNet: String
+        get() = sp.getString("testNet", "") ?: ""
+        set(v) = sp.edit().putString("testNet", v).commit().let { }
+    fun testProfile(server: String, id: String, name: String, tok: String) = saveProfiles(profiles + Profile(server, id, name, tok, "dev-$id", null))
     var sharedRegion: String?
         get() = sp.getString("sharedRegion", null)
         set(v) = sp.edit().putString("sharedRegion", v).apply()

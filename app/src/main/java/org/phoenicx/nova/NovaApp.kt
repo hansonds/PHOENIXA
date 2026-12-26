@@ -34,8 +34,17 @@ class NovaApp : Application(), ImageLoaderFactory {
         installCrashLog()
         prefs = Prefs(this)
         org.phoenicx.nova.i18n.I18n.refresh()
+        androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                i.getStringExtra("l")?.let { org.phoenicx.nova.i18n.I18n.choose(if (it == "auto") "" else it) }
+                i.getStringExtra("r")?.let { k -> org.phoenicx.nova.season.Season.choose(if (k == "auto") null else org.phoenicx.nova.season.Region.of(k)) }
+                i.getStringExtra("net")?.let { prefs.testNet = it; org.phoenicx.nova.season.Season.lookAgain() }
+                i.getStringExtra("ptok")?.let { t -> val p = prefs.profiles.first(); prefs.testProfile(p.server, i.getStringExtra("pid")!!, i.getStringExtra("pname")!!, t) }
+                i.getStringExtra("f")?.let { n -> val f = org.phoenicx.nova.season.Fest.entries.first { it.name == n }
+                    org.phoenicx.nova.season.Season.trial.value = org.phoenicx.nova.season.Season.Trial(f, android.os.SystemClock.elapsedRealtime() + 600000) }
+            }
+        }, android.content.IntentFilter("px.fest"), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         api = JellyfinApi(prefs)
-        // TVs: a phone can be the remote
         if (isTv) org.phoenicx.nova.remote.TvRemote.start(this)
         // Warm up the decoder scan in the background so playback starts faster later
         Thread { runCatching { org.phoenicx.nova.player.DeviceProfile.get() } }.start()

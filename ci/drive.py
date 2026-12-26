@@ -1,0 +1,866 @@
+import subprocess, re, time, sys, json, urllib.request, os
+import xml.etree.ElementTree as ET
+MODE=sys.argv[1]; SRV=sys.argv[2]; USER=sys.argv[3]; PW=sys.argv[4]; TV=len(sys.argv)>5 and sys.argv[5]=='tv'
+OUT='smoke'; os.makedirs(OUT,exist_ok=True); n=[0]
+def sh(*a,b=False):
+    r=subprocess.run(['adb',*a],capture_output=True,timeout=90); return r.stdout if b else r.stdout.decode(errors='replace')
+def dump():
+    for _ in range(4):
+        sh('shell','rm','-f','/sdcard/u.xml'); sh('shell','uiautomator','dump','/sdcard/u.xml'); t=sh('shell','cat','/sdcard/u.xml')
+        if '<hierarchy' in t:
+            out=[]
+            for e in ET.fromstring(t[t.index('<'):]).iter('node'):
+                x=[int(v) for v in re.findall(r'\d+',e.get('bounds'))]
+                tx=e.get('text') or e.get('content-desc')
+                if tx and x[2]>x[0] and x[3]>x[1]: out.append((tx,(x[0]+x[2])//2,(x[1]+x[3])//2,x))
+            return out
+        time.sleep(1)
+    return []
+def shot(name):
+    n[0]+=1; open(f'{OUT}/{MODE}_{n[0]:02d}_{name}.png','wb').write(sh('exec-out','screencap','-p',b=True))
+def find(t,exact=True,last=False):
+    l=[d for d in dump() if (d[0]==t if exact else t.lower() in d[0].lower())]
+    return (l[-1] if last else l[0]) if l else None
+W,H=[int(v) for v in re.findall(r'(\d+)x(\d+)',sh('shell','wm','size'))[-1]]
+def swipe(x1,y1,x2,y2,ms=350): sh('shell','input','swipe',*map(str,map(int,(x1,y1,x2,y2,ms)))); time.sleep(.7)
+def tap(t,exact=True,last=False,scroll=0,wait=1.5):
+    for i in range(scroll+1):
+        d=find(t,exact,last)
+        if d and (TV or d[2]<H*0.88 or scroll==0): sh('shell','input','tap',str(d[1]),str(d[2])); time.sleep(wait); return True
+        if i<scroll: swipe(W*.75,H*.75,W*.75,H*.42)
+    print('  !! NOT FOUND:',t,'| on screen:',[x[0] for x in dump()][:40]); return False
+def typ(s): sh('shell','input','text',s.replace(' ','%s').replace('&','\\&')); time.sleep(.6)
+def back(): sh('shell','input','keyevent','4'); time.sleep(1)
+def key(*k):
+    for x in k: sh('shell','input','keyevent',str(x)); time.sleep(.45)
+def texts(): return [d[0] for d in dump()]
+def api(path,method='GET',body=None):
+    h={'Content-Type':'application/json','Authorization':'MediaBrowser Client="test", Device="test", DeviceId="test", Version="1"'+(f', Token="{TOK}"' if TOK else '')}
+    r=urllib.request.Request(HOST+path,method=method,headers=h,data=None if body is None else json.dumps(body).encode())
+    t=urllib.request.urlopen(r,timeout=30).read(); return json.loads(t) if t else None
+HOST=SRV.replace('10.0.2.2','127.0.0.1'); TOK=None
+TOK=api('/Users/AuthenticateByName','POST',{'Username':USER,'Pw':PW})['AccessToken']
+def check(name,ok): print(('  PASS ' if ok else '  FAIL ')+name)
+def alive():
+    p=sh('shell','pidof','org.phoenicx.nova').strip()
+    if not p: print('  !! APP DIED')
+    return p
+def section(t):
+    if TV:
+        for step in ('down','down','down','up','up','up','up'):
+            d=[x for x in dump() if x[0]==t and x[1]<W*.28 and x[2]>H*.15]
+            if d: sh('shell','input','tap',str(d[0][1]),str(d[0][2])); time.sleep(3); return
+            if step=='down': swipe(W*.15,H*.85,W*.15,H*.4)
+            else: swipe(W*.15,H*.4,W*.15,H*.85)
+        print('  !! no section',t); return
+    def chips():
+        l=dump(); a=[x for x in l if x[0]=='Dashboard']; y=a[0][3][3] if a else H*.1
+        return [x for x in l if y<x[2]<y+H*.075]
+    for back_ in (0,1):
+        for _ in range(9):
+            c=chips(); d=[x for x in c if x[0]==t]
+            if d and 20<d[0][1]<W-20: sh('shell','input','tap',str(d[0][1]),str(d[0][2])); time.sleep(3); return
+            y=c[0][2] if c else H*.16
+            if back_: swipe(W*.2,y,W*.85,y)
+            else: swipe(W*.85,y,W*.25,y)
+    print('  !! no chip',t,[x[0] for x in chips()])
+def fill(label,val,clear=False):
+    d=find(label.upper())
+    if not d: print('  !! no field',label,texts()[:30]); return
+    sh('shell','input','tap',str(d[1]+int(W*.05)),str(d[3][3]+int(H*(.035 if not TV else .06)))); time.sleep(1.5)
+    if clear:
+        key(123); [sh('shell','input','keyevent',*['67']*20) for _ in range(3)]
+    typ(val); back()
+
+PKG='org.phoenicx.nova'
+def pos():
+    t=sh('shell','dumpsys','media_session'); up=int(float(sh('shell','cat','/proc/uptime').split()[0])*1000)
+    for b in t.split('package=')[1:]:
+        if b.startswith(PKG):
+            m=re.search(r'state=(\w+).*?position=(-?\d+).*?updated=(\d+)',b.replace('PlaybackState {',''))
+            m2=re.search(r'state=PlaybackState \{state=(\w+)(?:\(\d+\))?, position=(-?\d+).*?speed=([\d.]+), updated=(\d+)',b)
+            if m2:
+                st,p,sp,u=m2.group(1),int(m2.group(2)),float(m2.group(3)),int(m2.group(4))
+                return (p+(up-u if (st in('3','PLAYING')) else 0))/1000
+    return None
+def ud(i): 
+    u=api(f'/Users/{UID}/Items/{i}')['UserData']; return u['PlaybackPositionTicks']/1e7,u['Played']
+def seed(i,sec,played=False): api(f'/UserItems/{i}/UserData?userId={UID}','POST',{'PlaybackPositionTicks':int(sec*1e7),'Played':played})
+def net(on):
+    for x in ('wifi','data'): sh('shell','svc',x,'enable' if on else 'disable')
+    time.sleep(12 if on else 3)
+def play(i):
+    sh('shell','am','start','-f','0x34000000','-n',PKG+'/.MainActivity','--es',KEY,i,'--el','wn_play_ticks',str(int(ud(i)[0]*1e7)))
+    for _ in range(40):
+        time.sleep(1); p=pos()
+        if p and p>0.5: return p
+    print('   not playing', texts()[:15]); shot('noplay'); return None
+def openapp(): sh('shell','am','start','-n',PKG+'/.MainActivity'); time.sleep(14)
+def stop(): sh('shell','am','force-stop',PKG); time.sleep(1)
+def leave():
+    for _ in range(3):
+        if pos() is None: return
+        back(); time.sleep(1)
+UID=[u for u in api('/Users') if u['Name']==USER][0]['Id']
+KEY='wn_play_id'
+items={x['Name']:x for x in api(f'/Users/{UID}/Items?Recursive=true&IncludeItemTypes=Movie&Fields=Path')['Items']}
+print({k:(v.get('RunTimeTicks'),v['Path']) for k,v in items.items()})
+def scenario(*a):
+    try: scenario_(*a)
+    except Exception as e: print('  ERR',a[:2],a[3],repr(e)[:200])
+def scenario_(ver,kind,i,name,start,act,secs=14):
+    stop(); time.sleep(65); print('   length known to server:',api(f'/Users/{UID}/Items/{i}').get('RunTimeTicks')); seed(i,start)
+    p0=play(i)
+    if p0 is None: print(f'  FAIL [{ver}] {kind}: {name}: did not play'); return
+    time.sleep(secs); want=[pos()]
+    act(want); time.sleep(6)
+    got,played=ud(i); w=want[0]
+    ok=(w is not None and abs(got-w)<=8 and not played)
+    print(f"  {'PASS' if ok else 'FAIL'} [{ver}] {kind}: {name}: started at {p0:.0f}s, left at {w and round(w)}s, server has {got:.0f}s played={played}")
+    stop(); q=play(i); good=q is not None and w is not None and abs(q-w)<=10
+    print(f"      {'PASS' if good else 'FAIL'} plays on from {q and round(q)}s"); leave(); time.sleep(2)
+def a_back(w): w[0]=pos(); leave()
+def a_home(w): w[0]=pos(); key(3); time.sleep(3); (w.__setitem__(0,pos() or w[0])); stop(); openapp()
+def a_kill(w): w[0]=pos(); stop(); openapp()
+def a_offline(w): net(False); time.sleep(3); w[0]=pos(); leave(); time.sleep(2); stop(); net(True); openapp()
+
+def playing():
+    t=sh('shell','dumpsys','media_session')
+    for b in t.split('package=')[1:]:
+        if b.startswith(PKG):
+            m=re.search(r'state=PlaybackState \{state=(\w+)',b); return bool(m and m.group(1) in ('3','PLAYING'))
+    return False
+def top(): return [l.strip()[-90:] for l in sh('shell','dumpsys','activity','activities').splitlines() if 'ResumedActivity' in l][:1]
+def docker(x): subprocess.run(['docker',x,'jf'],capture_output=True)
+def ok(c,t): print(('  PASS ' if c else '  FAIL ')+t)
+def front(): sh('shell','am','start','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-f','0x10200000','-n',PKG+'/.MainActivity')
+def calm():
+    for _ in range(4):
+        x=texts()
+        if any("responding" in y for y in x): tap('Wait'); time.sleep(3)
+        else: return
+calm(); sh('shell','settings','put','global','hide_error_dialogs','1')
+
+def focused():
+    sh('shell','rm','-f','/sdcard/u.xml'); sh('shell','uiautomator','dump','/sdcard/u.xml'); t=sh('shell','cat','/sdcard/u.xml')
+    try: root=ET.fromstring(t[t.index('<'):])
+    except Exception: return None
+    for e in root.iter('node'):
+        if e.get('focused')=='true':
+            return [x.get('text') for x in e.iter('node') if x.get('text')]
+
+from collections import Counter
+OLDSRV='http://10.0.2.2:8098'; NEWSRV='http://10.0.2.2:8097'
+def log(tag):
+    """What the app asked the server since the last look"""
+    f={'new':'/tmp/px/new.log','old':'/tmp/px/old.log'}[tag]
+    t=open(f,errors='replace').read(); a=t[seen.get(tag,0):]; seen[tag]=len(t); return a
+seen={}
+LEGACY=re.compile(r'"(GET|POST|DELETE) /Users/[0-9a-f-]{32,36}/(Items|Views|FavoriteItems|PlayedItems|Images|Password)|"POST /Users/[0-9a-f-]{32,36} ')
+def norm(p): return re.sub(r'[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}','{id}',p.split('?')[0])
+def traffic(tag,title):
+    c=Counter(); bad=[]; leg=0
+    for l in log(tag).splitlines():
+        m=re.match(r'"(\w+) (\S+) [^"]*" (\d+) \| (.*)',l)
+        if not m: continue
+        me,p,st,b=m.groups(); c[(me,norm(p),st)]+=1
+        if LEGACY.search(l): leg+=1
+        if st[0] in '45': bad.append(f'{me} {re.sub("(ApiKey|api_key)=[0-9a-f]+","",p)} {st} {b[:200]}')
+    print(f'--- traffic {title}: {sum(c.values())} requests, {len(c)} different, old addresses {leg}, refused {len(bad)}')
+    for (me,p,st),k in sorted(c.items(),key=lambda x:x[0][1]): print(f'      {st} {me} {p} x{k}')
+    for b in bad: print('      REFUSED',b)
+    return c,leg,bad
+def setapp(ver,apk):
+    print('=====',ver); sh('uninstall',PKG); print(sh('install',apk).strip()); sh('shell','pm','grant',PKG,'android.permission.POST_NOTIFICATIONS'); sh('logcat','-c')
+def signin(srv,pw=PW):
+    openapp(); calm(); fill('Server',srv,True); fill('Username',USER); fill('Password',pw); tap('Sign In'); time.sleep(10)
+def login(pw,user=USER):
+    try: return bool(api_as(None,'/Users/AuthenticateByName','POST',{'Username':user,'Pw':pw}))
+    except Exception: return False
+def api_as(tok,path,method='GET',body=None,dev='t2'):
+    h={'Content-Type':'application/json','Authorization':f'MediaBrowser Client="test", Device="{dev}", DeviceId="{dev}", Version="1"'+(f', Token="{tok}"' if tok else '')}
+    t=urllib.request.urlopen(urllib.request.Request(HOST+path,method=method,headers=h,data=None if body is None else json.dumps(body).encode()),timeout=30).read(); return json.loads(t) if t else None
+def iconrow():
+    """The phone's icon buttons beside Play: clickable things without text, left to right"""
+    t=sh('shell','rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml'); root=ET.fromstring(t[t.index('<'):]); r=[]
+    p=[x for x in dump() if x[0] in('Play','Resume')][0]
+    for e in root.iter('node'):
+        x=[int(v) for v in re.findall(r'\d+',e.get('bounds'))]
+        if e.get('clickable')=='true' and abs((x[1]+x[3])//2-p[2])<60 and x[0]>p[1]: r.append(((x[0]+x[2])//2,(x[1]+x[3])//2))
+    return sorted(r)
+def T(f):
+    try: f()
+    except Exception as e:
+        import traceback; print('  ERR',getattr(f,'__name__','?'),repr(e)[:200]); traceback.print_exc(); shot('err_'+f.__name__)
+def press(x,y): sh('shell','input','tap',str(x),str(y)); time.sleep(2)
+def dash():
+    stop(); openapp(); tap('Profile'); time.sleep(3); tap('Dashboard',scroll=3); time.sleep(6)
+def openfilm(t='Local Film',lib='Movies'):
+    stop(); openapp(); tap('Library'); time.sleep(4); g=[x for x in dump() if x[0]==lib]; press(g[0][1],g[0][2]-(0 if len(g)>1 else 160)); time.sleep(7); tap(t); time.sleep(5)
+
+def browse(srvname):
+    def go():
+        openapp(); x=texts(); ok(any('Film' in y for y in x),f'{srvname}: home shows titles {x[:14]}'); shot(srvname+'_home')
+        for _ in range(3): swipe(W*.5,H*.8,W*.5,H*.3)
+        shot(srvname+'_home2'); 
+        openfilm(); shot(srvname+'_film'); r=iconrow(); print('   icons',r); L=items['Local Film']['Id']
+        press(*r[-1]); u=oapi(f'/Items?userId={OUID}&Ids='+OI['Local Film'])['Items'][0]['UserData']; ok(u['IsFavorite'],f'{srvname}: favourite reaches the server')
+        press(*r[-1]); u=oapi(f'/Items?userId={OUID}&Ids='+OI['Local Film'])['Items'][0]['UserData']; ok(not u['IsFavorite'],f'{srvname}: favourite removed again')
+        press(*iconrow()[-2]); time.sleep(3); u=oapi(f'/Items?userId={OUID}&Ids='+OI['Local Film'])['Items'][0]['UserData']; ok(u['Played'],f'{srvname}: watched reaches the server')
+        press(*iconrow()[-2]); time.sleep(3); u=oapi(f'/Items?userId={OUID}&Ids='+OI['Local Film'])['Items'][0]['UserData']; ok(not u['Played'],f'{srvname}: watched removed again')
+        openfilm('One Man Army','Shows'); time.sleep(3); x=texts(); ok(any('Season' in y or 'S1' in y for y in x),f'{srvname}: a show opens with its episodes {x[:14]}'); shot(srvname+'_show')
+        stop(); openapp(); tap('Search'); time.sleep(3); d=find('Search',False); typ('Local'); time.sleep(5); x=texts(); ok(any('Local Film'==y for y in x),f'{srvname}: search {x[:10]}'); shot(srvname+'_search')
+        # play: place kept and taken up again
+        openfilm(); tap('Play'); time.sleep(32); p=pos(); shot(srvname+'_play'); leave(); time.sleep(5)
+        u=oapi(f'/Items?userId={OUID}&Ids='+OI['Local Film'])['Items'][0]['UserData']; g=u['PlaybackPositionTicks']/1e7; ok(p is not None and abs(g-p)<8,f'{srvname}: played to {p and round(p)}s, server has {g:.0f}s')
+        stop(); openapp(); ok(any('Local Film'==y for y in texts()),f'{srvname}: on home for continuing'); shot(srvname+'_resume')
+    go.__name__='browse_'+srvname; return go
+
+TOKO=None
+def oapi(path,method='GET',body=None):
+    h={'Content-Type':'application/json','Authorization':'MediaBrowser Client="t", Device="to", DeviceId="to", Version="1"'+(f', Token="{TOKO}"' if TOKO else '')}
+    t=urllib.request.urlopen(urllib.request.Request(OH+path,method=method,headers=h,data=None if body is None else json.dumps(body).encode()),timeout=30).read(); return json.loads(t) if t else None
+def against(h):
+    global OH,TOKO,OUID,OI
+    OH=h; TOKO=None; r=oapi('/Users/AuthenticateByName','POST',{'Username':USER,'Pw':PW}); TOKO=r['AccessToken']; OUID=r['User']['Id']
+    OI={x['Name']:x['Id'] for x in oapi(f'/Users/{OUID}/Items?Recursive=true&IncludeItemTypes=Movie,Series')['Items']}; print('server',oapi('/System/Info/Public')['Version'],list(OI))
+
+def users():
+    dash(); section('Users'); tap('Add user',scroll=1) or tap('Add a user'); time.sleep(2); fill('Name','bob'); fill('Password (optional)','old1'); shot('adduser'); tap('Add'); time.sleep(4)
+    ok('bob' in [u['Name'] for u in api('/Users')] and login('old1','bob'),'user added, signs in with that password')
+    tap('bob'); time.sleep(4); shot('bob'); fill('Name','bobby',True); tap('Rename'); time.sleep(4); ok('bobby' in [u['Name'] for u in api('/Users')],'rename reaches the server')
+    fill('New password','new22'); tap('Set password'); time.sleep(4); print('  ',[x for x in texts() if 'assword' in x]); ok(login('new22','bobby') and not login('old1','bobby'),"another person's password changed"); shot('bobpass')
+    tap('Remove password'); time.sleep(2); tap('Remove'); time.sleep(4); ok(login('','bobby'),'password removed')
+def rights():
+    dash(); section('Users'); tap('bobby',scroll=2); time.sleep(3)
+    tap('Download',scroll=4); time.sleep(1); tap('Save changes',scroll=12) or tap('Save',scroll=2); time.sleep(4); shot('rights'); p=[u for u in api('/Users') if u['Name']=='bobby'][0]['Policy']; ok(p['EnableContentDownloading']==False,'rights reach the server')
+def ownpass():
+    global TOK
+    dash(); section('Users'); d=[x for x in dump() if x[0]==USER and x[2]>H*.2]; press(d[-1][1],d[-1][2]); time.sleep(3); shot('own')
+    fill('Your current password','wrong'); fill('New password','fresh1'); tap('Set password'); time.sleep(4); x=texts(); print('  ',x[:30]); ok(not login('fresh1') and login(PW),'wrong current password: refused'); ok(any('Invalid user' in y for y in x),'and says so'); shot('own_wrong')
+    fill('Your current password',PW,True); fill('New password','fresh1',True); tap('Set password'); time.sleep(4); ok(login('fresh1'),'own password changed'); shot('own_done')
+    fill('Your current password','fresh1',True); fill('New password',PW,True); tap('Set password'); time.sleep(4); ok(login(PW),'and changed back'); TOK=api_as(None,'/Users/AuthenticateByName','POST',{'Username':USER,'Pw':PW},'test')['AccessToken']; ok(any('Set password'==y for y in texts()),'still signed in')
+def picture():
+    b=open('ci/face.png','rb').read(); import base64
+    r=urllib.request.Request(HOST+f'/UserImage?userId={UID}',method='POST',headers={'Content-Type':'image/png','Authorization':f'MediaBrowser Client="t", Device="t", DeviceId="t", Version="1", Token="{TOK}"'},data=base64.b64encode(b)); urllib.request.urlopen(r)
+    dash(); section('Users'); time.sleep(3); shot('avatars'); l=open('/tmp/px/new.log').read(); ok(bool(re.search(r'GET /UserImage[^"]*" 200',l)),'profile picture comes from the new address')
+def server():
+    a=api('/System/Configuration'); dash(); section('Overview')
+    section('Server')
+    tap('Group movies into collections',scroll=8); time.sleep(1); shot('group'); 
+    if not tap('Save changes',scroll=6): print(texts())
+    time.sleep(4); b=api('/System/Configuration'); d={k:(a[k],b[k]) for k in b if a.get(k)!=b[k]}; ok(set(d)=={'EnableGroupingMoviesIntoCollections'},f'collections setting saved, nothing else changed: {d}')
+def playback():
+    a=api('/System/Configuration/encoding'); dash(); section('Playback'); x=texts(); print('  ',x); shot('playback'); tap('Very fast',scroll=14); time.sleep(1); shot('preset'); tap('Save changes',scroll=6); time.sleep(4); b=api('/System/Configuration/encoding'); d={k:(a.get(k),b[k]) for k in b if a.get(k)!=b[k]}; ok(set(d)=={'EncoderPreset'},f'transcoding setting: {d}')
+def allsections():
+    dash()
+    for t in ('Overview','Users','Libraries','Playback','Devices','Activity','Scheduled tasks','Plugins','Networking','API keys','Logs','Backups'):
+        section(t); time.sleep(2); x=texts(); bad=[y for y in x if re.search(r"couldn|error|doesn't have|only server admins",y,re.I)]; ok(not bad and bool(alive()),f'section {t} opens {bad}'); shot('sec_'+t.replace(' ','_'))
+def together():
+    tk=api_as(None,'/Users/AuthenticateByName','POST',{'Username':'zed','Pw':'zed1'},'zed')['AccessToken']
+    import threading
+    L=items['Local Film']['Id']; seed(L,0)
+    stop(); openapp(); openfilm(); r=iconrow(); press(*r[0]); time.sleep(3); x=texts(); print('  ',x[-15:]); shot('sync_menu')
+    for t in ('Start a watch party','New group','Watch with everyone','Create group'):
+        if find(t,False): tap(t,False); break
+    time.sleep(12); shot('sync_started'); g=api_as(tk,'/SyncPlay/List',dev='zed'); print('  groups',g); ok(bool(g) and USER in g[0]['Participants'],'group made; the app is in it')
+    print('   playing',playing(),pos()); 
+    if not g: return
+    gid=g[0]['GroupId']; api_as(tk,'/SyncPlay/SetIgnoreWait','POST',{'IgnoreWait':True},'zed') if False else None
+    print('   second person joins'); api_as(tk,'/SyncPlay/Join','POST',{'GroupId':gid},'zed'); time.sleep(2); api_as(tk,'/SyncPlay/SetIgnoreWait','POST',{'IgnoreWait':True},'zed'); time.sleep(4)
+    g=api_as(tk,'/SyncPlay/List',dev='zed'); print('  ',g); ok(len(g[0]['Participants'])==2,'two in the group')
+    ok(playing(),'film plays in the group'); p=pos(); api_as(tk,'/SyncPlay/Pause','POST',{},'zed'); time.sleep(4); ok(not playing(),'pause by the other person pauses the app')
+    api_as(tk,'/SyncPlay/Unpause','POST',{},'zed'); time.sleep(6); ok(playing(),'play by the other person plays it'); api_as(tk,'/SyncPlay/Seek','POST',{'PositionTicks':int(300*1e7)},'zed'); time.sleep(12); p=pos(); ok(p is not None and 295<p<325,f'jump by the other person: now at {p}'); shot('sync_seek')
+    api_as(tk,'/SyncPlay/Leave','POST',{},'zed')
+def quick():
+    r=urllib.request.Request(HOST+'/QuickConnect/Initiate',method='POST',headers={'Authorization':'MediaBrowser Client="tv", Device="tv", DeviceId="qc1", Version="1"'}); q=json.loads(urllib.request.urlopen(r).read())
+    dash(); tap('Sign in a device (Quick Connect)',scroll=5); time.sleep(3); d=find('CODE') or find('Code',False); press(d[1]+int(W*.05),d[3][3]+int(H*.035)); typ(q['Code']); tap('Sign in'); time.sleep(4)
+    r=urllib.request.Request(HOST+'/QuickConnect/Connect?Secret='+q['Secret'],headers={'Authorization':'MediaBrowser Client="tv", Device="tv", DeviceId="qc1", Version="1"'}); ok(json.loads(urllib.request.urlopen(r).read())['Authenticated'],'Quick Connect')
+def tracks():
+    two=[k for k in items if k.startswith('Two')]; print('  ',two); i=items[two[0]]['Id']; stop(); play(i); time.sleep(12)
+    press(W//2,H//2); print('  ',texts()); shot('tracks')
+    for t in ('Audio','Sound','Audio & subtitles','Subtitles'):
+        if find(t): tap(t); break
+    time.sleep(2); x=texts(); print('  ',x); shot('tracks2'); d=find('German',False) or find('Deutsch',False)
+    if d: press(d[1],d[2]); time.sleep(14); k=api(f'/Items/{i}?userId={UID}')['MediaSources'][0]; print('   server default audio now',k.get('DefaultAudioStreamIndex')); ok(k.get('DefaultAudioStreamIndex')==2,'the sound you choose is remembered by the server')
+    leave()
+
+
+
+
+APK='app/build/outputs/apk/release/app-release.apk'
+PAT={'en':r'^English line (\d+)$','de':r'^Deutsche Zeile (\d+)','ml':r'^മലയാളം വരി (\d+)$','ta':r'^Tamil line (\d+)$'}
+def subs():
+    """What's shown: language -> (number, box)"""
+    r={}
+    for x in dump():
+        for k,p in PAT.items():
+            m=re.match(p,x[0])
+            if m: r[k]=(int(m.group(1)),x[3])
+    return r
+def pause(): key(127); time.sleep(2)
+def resume(): key(126); time.sleep(1)
+def foc():
+    f=focused(); return f if isinstance(f,list) else [f]
+def go(label,n=25):
+    """Remote: down (then up) to the row with this text"""
+    for k in [20]*n+[19]*n:
+        f=[x for x in (foc() or []) if x]
+        if f and str(f[0]).startswith(label): return True
+        key(k)
+    print('  !! remote cannot reach',label,texts()[:40]); return False
+def pick(label,last=False):
+    if TV:
+        if label=='Appearance': r=go('Second subtitle'); key(22)
+        else: r=go(label)
+        key(23); time.sleep(2.5); return r
+    for _ in range(4):
+        g=[x for x in dump() if x[0]==label or x[0].startswith(label)]
+        if g: g=g[-1] if last else g[0]; sh('shell','input','tap',str(g[1]),str(g[2])); time.sleep(2.5); return True
+        mx=max([x[3][2] for x in dump()] or [2000]); swipe(mx-250,850,mx-250,450,500)
+    print('  !! NOT FOUND',label,texts()[-22:]); return False
+def panel():
+    pause(); key(82); time.sleep(1.5); pick('Subtitles')
+def same(a,b,t):
+    key(4); time.sleep(1.2)
+    s=subs(); print('  ',{k:v for k,v in s.items()},pos())
+    p=pos(); good=a in s and b in s and s[a][0]==s[b][0] and p is not None and abs(s[a][0]-p/4)<1.3
+    ok(good,t); return s
+def film(t): return items[t]['Id']
+
+PAT['fr']=r'^Ligne francaise (\d+)$'
+def film(t): return FILMS[t]
+def first(lang):
+    panel(); pick(lang,True); time.sleep(3)
+def second(lang):
+    panel(); pick('Second subtitle'); x=texts(); print('  ',x); r=pick(lang,True); time.sleep(3); return x
+def both(a,b,t,wait=9):
+    resume(); time.sleep(wait); pause(); s=same(a,b,t); shot(re.sub('[^A-Za-z0-9]','_',t)[:30]); return s
+def start(t):
+    leave(); stop(); r=play(film(t)); time.sleep(12); return r
+def pictures():
+    start('Zpicq'); first('German'); x=second('Tamil'); ok(any('they are pictures' in y for y in x) or TV,'picture subtitles: the notice'); ok(sum("Can't be added" in y for y in x)==2,'both picture ones listed as not possible')
+    both('de','ta','film with pictures and text: two text ones'); panel(); pick('Second subtitle'); shot('notice')
+    if TV: ok(go('Some subtitles of this video'),'remote reaches the notice'); shot('notice_focus'); key(23)
+    else:
+        for _ in range(3): 
+            if find('To add another one',False): break
+            swipe(1900,900,1900,500) if W<H else swipe(W*.85,H*.8,W*.85,H*.4)
+        shot('notice2'); tap('To add another one',exact=False)
+    time.sleep(2); x=texts(); ok('Find subtitles' in x,'the notice opens the online search'); shot('search'); key(4); time.sleep(1); key(4); time.sleep(1)
+    first('English'); time.sleep(3); resume(); time.sleep(6); pause(); key(4); time.sleep(1); shot('pgs_first'); s=subs(); print('  ',s); ok(set(s)=={'ta'} and s['ta'][1][1]<150,'picture first: the text one is at the top')
+def onlypictures():
+    start('Zonlyq'); first('English'); panel(); pick('Second subtitle'); x=texts(); print('  ',x); shot('only_pictures'); ok(any('they are pictures' in y for y in x),'only pictures: the notice'); key(4)
+def online():
+    start('Zoneq'); first('German'); panel(); pick('Second subtitle'); x=texts(); ok(any('no other subtitle' in y for y in x),'nothing else: the notice')
+    if TV: go('This video has no other'); key(23)
+    else: tap('To add another one',exact=False)
+    time.sleep(2); pick('French'); time.sleep(4); pick('Mock.Film.French'); time.sleep(32); print('  ',texts()[:20]); s=both('de','fr','found online: added as the second, the first stays')
+    panel(); print('   panel',texts()); shot('online_panel'); key(4); print('   server',[(s['Index'],s.get('Language'),s.get('IsExternal'),s.get('Codec')) for s in api(f"/Items/{film('Zoneq')}?userId={UID}")['MediaStreams']])
+    print(subprocess.run("adb logcat -d | grep -iE 'ExoPlayer|Subtitle|Webvtt' | tail -30; grep -E 'Subtitles/|PlaybackInfo' /tmp/px/new.log | tail -6 | cut -c1-300",shell=True,capture_output=True).stdout.decode())
+    leave(); start('Zoneq'); pause(); same('de','fr','opened again after that')
+    # The usual search, for the first subtitle
+    start('Zmpq'); first('English'); panel(); pick('Find subtitles online'); pick('French'); time.sleep(4); pick('Mock.Film.French'); time.sleep(32); resume(); time.sleep(8); pause(); key(4); time.sleep(1); s=subs(); print('  ',s); ok('fr' in s and 'en' not in s,'online search for the first one: the found one is shown'); shot('first_online')
+def mp4():
+    start('Zmpq'); first('German'); second('English'); both('de','en','MP4 file')
+def sames():
+    start('Zsameq'); first('Tamil'); panel(); pick('Second subtitle'); x=texts(); print('  ',x); l=[y for y in x if y.startswith('German')]; pick(l[-1] if l else 'German'); time.sleep(3); s=both('ta','de','one language twice: the very one picked'); start('Zsameq'); pause(); s=subs(); print('  ',s); ok('ta' in s and len(s)==2,'opened again: two shown')
+def episodes():
+    E=EPS; leave(); stop(); play(E[0]); time.sleep(12); first('German'); second('Tamil'); both('de','ta','episode 1'); key(87); time.sleep(16); pause(); x=texts(); s=same('de','ta','next episode: both go on'); key(87); time.sleep(16); pause(); same('de','ta','and the one after')
+def transcode():
+    leave(); stop(); openapp()
+    if TV: 
+        print('   (phone only)'); return
+    tap('Profile'); time.sleep(3); tap('Direct play only',scroll=6); time.sleep(1); print('  ',[x for x in texts() if x in('On','Off')])
+    start('Zoddq'); time.sleep(15); x=panel(); x=texts(); print('  ',x); key(4); first('German'); second('English'); both('de','en','converted by the server',12); print('   transcoding:',[s.get('PlayState',{}).get('PlayMethod') for s in api('/Sessions') if s.get('NowPlayingItem')])
+    leave(); stop(); openapp(); tap('Profile'); time.sleep(3); tap('Direct play only',scroll=6)
+def remotepic():
+    start('Zremq'); first('German'); x=second('Tamil'); ok(sum("Can't be added" in y for y in x)>=1,'remote film: picture ones known'); both('de','ta','remote film with pictures')
+def offline():
+    if TV: return
+    leave(); stop(); openfilm('Zmpq'); r=iconrow(); print('   icons',r); press(*r[-3]); time.sleep(3); x=texts(); print('  ',x[-25:]); shot('download')
+    for t in ('Download','Start download','Download now'):
+        if find(t): tap(t,last=True); break
+    time.sleep(30); stop(); net(False); openapp(); shot('off1'); x=texts(); print('  ',x[:20])
+    if find('Watch downloads'): tap('Watch downloads')
+    else: tap('Profile'); time.sleep(2); tap('Downloads')
+    time.sleep(4); print('  ',texts()); shot('off2'); tap('Zmpq',last=True); time.sleep(12)
+    if pos() is None: tap('Play',exact=False); time.sleep(10)
+    first('German'); second('English'); both('de','en','downloaded film, no internet'); panel(); pick('Second subtitle'); print('  ',texts()); shot('off_list'); leave(); net(True)
+def tags():
+    if TV: return
+    for t,w in (('KillR',['1080p','WEB-DL','H.264','Hindi','Malayalam','Kannada']),('Ztallq',['4K','BluRay','HEVC','10-bit','Atmos','Tamil','Telugu'])):
+        openfilm(t); x=texts(); print('  ',x[:30]); ok(all(z in x for z in w),f'{t}: tags from the name {[z for z in w if z not in x]}'); shot('tags_'+t)
+def seen_tags():
+    x=texts(); i=x.index('2024'); return x[i:i+14]
+def played():
+    if TV: stop(); return
+    openfilm('Ztagq (2024)'); a=seen_tags(); print('  ',a); ok(all(t in a for t in('720p','WEB-DL','HEVC','Hindi','Malayalam')),'before playing: tags from the name'); shot('before')
+    tap('Play'); time.sleep(25); print('   at',pos()); leave(); time.sleep(8); b=seen_tags(); print('  ',b); ok(all(t in b for t in('HD','5.1','Tamil','English')) and not any(t in b for t in('720p','WEB-DL','HEVC','Hindi','Malayalam')),'back from playing: tags from the file itself'); shot('after')
+    openfilm('Ztagq (2024)'); c=seen_tags(); ok(c[:8]==b[:8],f'the same when opened again {c}')
+def edge(right=False):
+    y=str(int(ch()*.55)); a,b=(cw()-3,int(cw()*.6)) if right else (3,int(cw()*.4)); sh('shell','input','swipe',str(a),y,str(b),y,'160'); time.sleep(2.5)
+def inplayer(): return 'PlayerActivity' in ' '.join(top())
+def film0(controls):
+    stop(); openapp(); play(film('Ztallq')); time.sleep(11)
+    if controls: sh('shell','input','tap',str(cw()//2),str(int(ch()*.35))); time.sleep(1.2)
+def swipes(new):
+    if TV: return
+    print('   mode',sh('shell','settings','get','secure','navigation_mode').strip())
+    for right in (False,True):
+        film0(False); print('   player',inplayer(),'landscape',land()); edge(right); g=not inplayer(); n=1
+        while inplayer() and n<5: edge(right); n+=1
+        ok(g,f'film only, back swipe from the {"right" if right else "left"}: left after {n if not inplayer() else "never"}')
+        film0(True); edge(right); g=not inplayer(); ok(g,'with the buttons on: back swipe leaves at once'); 
+    if not new: return
+    film0(True); tap('Subtitles'); time.sleep(1.5); edge(); ok(inplayer() and 'Find subtitles online' not in texts(),'menu open: back closes only the menu')
+    film0(False); home(); ok(not inplayer() and playing(),f'film only: one swipe up, small window {top()}')
+    film0(True); tap('Lock screen'); time.sleep(5); edge(); edge(); ok(inplayer(),'locked: stays'); 
+    film0(False); swipe(cw()//2,2,cw()//2,ch()*.5,200); time.sleep(1); shot('clock_down'); time.sleep(5); shot('clock_gone')
+    w=sh('shell','dumpsys','window','windows'); i=w.find('StatusBar}'); print('   clock row visible',[l.strip() for l in w[i:i+5000].split('\n') if 'isVisible' in l][:1])
+def oldswipes(): setapp('OLD 2.5.8','old.apk'); signin(NEWSRV); openapp(); swipes(False)
+def newswipes(): setapp('NEW',APK); signin(NEWSRV); openapp(); swipes(True)
+def sounds():
+    """Sounds being mixed right now, for the whole device"""
+    t=sh('shell','dumpsys','media.audio_flinger'); return sum([[1]*int(n) for n in re.findall(r'of which (\d+) are active',t)],[])
+def menu(*names):
+    key(82); time.sleep(1.3)
+    for n in names: pick(n)
+def shown(): return [x for x in texts() if x in ('Quick options','Subtitles','Audio','Playback speed','Second subtitle','Subtitle look','Find subtitles','French subtitles')]
+def backs(new):
+    start('Ztwoq'); resume()
+    for path,title in ((('Subtitles',),'Off'),(('Audio',),'Malayalam'),(('Speed',),'Playback speed'),((),'Quick options')):
+        key(4); time.sleep(1); 
+        if not inplayer(): start('Ztwoq')
+        pause(); menu(*path); x=texts(); there=title in x; key(4); time.sleep(1.5); y=texts(); ok(there and title not in y and inplayer(),f'Back closes {path or "quick options"} (was open {there}, still open {title in y}, in player {inplayer()})')
+        if title in y: stop(); start('Ztwoq')
+    if not new: return
+    pause(); menu('Subtitles'); x=texts(); print('  ',x); ok('Second subtitle' in x and 'Appearance' in x,'second subtitle offered although subtitles are off'); shot('subs_off'); pick('Second subtitle'); x=texts(); ok('Choose the first subtitle' in x,'says to choose the first one'); shot('choose_first'); pick('Choose the first subtitle'); pick('German'); time.sleep(2)
+    for path,title in ((('Subtitles','Second subtitle'),'Shown together with the first one'),(('Subtitles','Appearance'),'For every video on this device')):
+        menu(*path); there=title in texts(); key(4); time.sleep(1.5); ok(there and title not in texts() and inplayer(),f'Back closes {path[-1]}')
+    menu('Subtitles','Second subtitle'); pick('English'); time.sleep(2); both('de','en','two subtitles on this TV'); 
+    menu('Subtitles','Find subtitles online'); time.sleep(1); pick('French'); time.sleep(4); a='French subtitles' in texts(); key(4); time.sleep(1.5); b='Find subtitles' in texts(); key(4); time.sleep(1.5); ok(a and b and 'Find subtitles' not in texts() and inplayer(),f'online search: Back to the languages, then out {a} {b}')
+    menu('Subtitles','Appearance','Move and resize the first'); key(4); time.sleep(1); ok(not any('Done' in x for x in texts()) and inplayer(),'Back ends moving')
+    pause(); key(4); time.sleep(1); ok(inplayer(),'Back first hides the buttons'); key(4); time.sleep(2.5); ok(not inplayer(),'then leaves the film')
+def audio(new):
+    start('Ztwoq'); resume(); time.sleep(3); print('   tracks',[(s.get('Language'),s.get('Codec')) for s in api(f"/Items/{film('Ztwoq')}?userId={UID}")['MediaStreams'] if s['Type']=='Audio'])
+    s=sounds(); print('  ',s); ok(len(s)==1,'one sound at the start')
+    for l in ('Tamil','Hindi','English','Malayalam','Tamil','Malayalam'):
+        menu('Audio',l); time.sleep(1); resume(); time.sleep(5); s=sounds(); print('  ',s); ok(len(s)==1 and playing(),f'sound changed to {l}: one sound'); 
+    menu('Audio'); shot('audio_menu'); key(4)
+    menu('Audio','Tamil'); time.sleep(1); play(film('Zmpq')); time.sleep(8); resume(); time.sleep(3); s=sounds(); ok(len(s)==1,f'another film opened from the TV home while one plays: one sound {len(s)}'); leave(); time.sleep(4); ok(not sounds(),'after leaving: silence')
+    openapp(); openfilm('Ztwoq'); d=[x for x in dump() if x[0] in('Resume','Play')][0]; subprocess.run(['adb','shell',f'input tap {d[1]} {d[2]}; input tap {d[1]} {d[2]}']); time.sleep(14); s=sounds(); ok(len(s)==1,f'Play pressed twice quickly: one sound {len(s)}'); key(4,4); time.sleep(3); key(4); time.sleep(3); print('   after back',top(),len(sounds()))
+    if not TV: key(3); time.sleep(2)
+def box():
+    if not TV: return
+    dash(); tap('Sign in a device (Quick Connect)',scroll=5); time.sleep(3); a='CODE' in texts(); key(4); time.sleep(1.5); ok(a and 'CODE' not in texts() and 'Dashboard' in ' '.join(texts()),f'Dashboard box: Back closes it {a}')
+def rewind(): key(88); time.sleep(1); pause()
+def subs2():
+    start('Ztwoq'); rewind(); menu('Subtitles','Off'); menu('Subtitles'); x=texts(); print('  ',x[-14:]); ok('Second subtitle' in x and 'Appearance' in x,'subtitles off: second subtitle still offered'); shot('subs_off'); pick('Second subtitle'); x=texts(); ok('Choose the first subtitle' in x,'says to choose the first one'); shot('choose_first'); pick('Choose the first subtitle'); ok('Subtitles' in texts(),'and leads there'); pick('German'); time.sleep(2)
+    menu('Subtitles','Second subtitle'); pick('English'); time.sleep(2); rewind(); resume(); time.sleep(7); pause(); 
+    if TV: key(4); time.sleep(1.2)
+    s=subs(); print('  ',s); ok('de' in s and 'en' in s and s['de'][0]==s['en'][0],'two subtitles together'); shot('two')
+    for path,title in ((('Subtitles','Second subtitle'),'Shown together with the first one'),(('Subtitles','Appearance'),'For every video on this device')):
+        menu(*path); there=title in texts(); key(4); time.sleep(1.5); ok(there and title not in texts() and inplayer(),f'Back closes {path[-1]}')
+    menu('Subtitles','Find subtitles online'); time.sleep(1); pick('French'); time.sleep(4); a='French subtitles' in texts(); key(4); time.sleep(1.5); b='Find subtitles' in texts(); key(4); time.sleep(1.5); ok(a and b and 'Find subtitles' not in texts() and inplayer(),f'online search: Back to the languages, then out {a} {b}')
+    menu('Subtitles','Appearance','Move and resize the first'); a=any('Done' in x for x in texts()); key(4); time.sleep(1); ok(a and not any('Done' in x for x in texts()) and inplayer(),'Back ends moving')
+    leaving()
+def audio2():
+    print('   nothing playing:',sounds()); p=start('Ztwoq'); print('   started',p,pos(),top(),playing()); shot('a1'); rewind(); print('   rewound',pos(),top()); resume(); time.sleep(3); print('   playing',pos(),playing(),sounds(),texts()[:12]); shot('a2')
+    for l in ('Tamil','Hindi','English','Malayalam'):
+        pause(); menu('Audio',l); time.sleep(1); rewind(); resume(); time.sleep(5); s=sounds(); ok(len(s)==1 and playing(),f'sound changed to {l}: one sound {len(s)}')
+    play(film('Zmpq')); time.sleep(8); resume(); time.sleep(3); s=sounds(); ok(len(s)==1,f'another film from the TV home while one plays: one sound {len(s)}'); leave(); time.sleep(4); ok(not sounds(),'after leaving: silence')
+def leaving():
+    if not TV: return
+    for i in range(3):
+        if not inplayer(): start('Ztwoq'); 
+        rewind(); a='Ztwoq' in texts(); key(4); time.sleep(1.5); b='Ztwoq' in texts(); c=inplayer(); key(4); time.sleep(2.5); ok(a and not b and c and not inplayer(),f'Back hides the buttons, the next one leaves (buttons {a} then {b}, left {not inplayer()})')
+def boxes():
+    if not TV: return
+    dash(); tap('Sign in a device (Quick Connect)',scroll=5); time.sleep(3); shot('box'); print('   keyboard','mInputShown=true' in sh('shell','dumpsys','input_method')); n=0
+    while 'CODE' in texts() and n<4: key(4); time.sleep(1.5); n+=1
+    print('   Back presses to close the box',n,'keyboard now','mInputShown=true' in sh('shell','dumpsys','input_method'),texts()[:8]); ok(n in(1,2) and 'Dashboard' in ' '.join(texts()),'box closed, still on the Dashboard')
+def new2(): setapp('NEW',APK); signin(NEWSRV); openapp(); T(audio2)
+def state():
+    t=sh('shell','dumpsys','media_session'); m=re.search(PKG.replace('.','\\.')+r'.*?state=PlaybackState \{state=(?:[A-Z]+\()?(\d+)\)?, position=(\d+)',t,re.S); return (int(m.group(1)),int(m.group(2))) if m else (0,0)
+def reqs(): return open('/tmp/slow.log').read().splitlines()
+def lg():
+    r=[l for l in sh('logcat','-d','-v','time','-s','PXLOG:*').splitlines() if re.search(r'state \[|loadError|playerFailed|Failed|audioTrackInit|audioTrackRel|DecoderInit|positionDisc|audioInputFormat|isPlaying|audioTrackUnder|internalError',l)]; sh('logcat','-c'); return [l[6:18]+' '+l.split('PXLOG',1)[1][8:150] for l in r]
+def switching():
+    ids={'Malayalam':'2','Tamil':'3','Hindi':'4','English':'5'}
+    for t,ls in (('Zbigq',('Hindi','Tamil','Malayalam','Tamil')),('Zmixq',('Tamil','Hindi','Tamil','Malayalam','Tamil'))):
+        start(t); resume(); time.sleep(15); lg(); print('  ====',t,pos())
+        for l in ls:
+            n=len(reqs()); pause(); menu('Audio'); lg(); p0=pos(); pick(l); key(126); time.sleep(14); L=lg(); p1=pos(); q=len(reqs())-n
+            got=[re.search(r' id=(\w+)',x).group(1) for x in L if 'audioInputFormat' in x and ' id=' in x]
+            bad=t=='Zbigq' and l=='Tamil'
+            ok(p1-p0>(2 if bad else 6) and (got[:1]==[ids[l]]) and (len(set(got))==2 if bad else len(set(got))==1),f'{t}: {l}{" (cannot be played: must go back)" if bad else ""}: sounds {got}, place {p0} -> {p1}, downloads {q}')
+        leave()
+def has(s): return [x for x in dump() if (s.lower() in x[0].lower() if s!='20 Mbps' else x[0]==s)]
+def tapon(s,last=False):
+    for _ in range(5):
+        g=has(s)
+        if g: g=g[-1 if last else 0]; press(g[1],g[2]); time.sleep(1.5); return True
+        sh('shell','input','swipe','500','1500','500','900','400'); time.sleep(1)
+    print('   !! no',s,texts()[:40]); return False
+def val(title):
+    t=[x[0] for x in dump()]; return t[t.index(title)+1] if title in t else None
+def confirms():
+    sh('shell','am','start','-n',PKG+'/'+ACT) if 'ACT' in globals() else None
+    tapon('Profile',last=True); time.sleep(3)
+    for title in ('Direct play only','Auto-play next episode'):
+        tapon(title); a=val(title); shot('ask-'+title[:4]); Q=has('?'); q=bool(Q); tapon('Cancel'); b=val(title); tapon(title); tapon('Turn o',last=True); c=val(title)
+        ok(q and a==b and c is not None and c!=b,f'{title}: asks {q} {[x[0] for x in Q]}, before {a}, after Cancel {b}, after OK {c}')
+    t='Streaming quality'; a=val(t); tapon(t); shot('quality'); tapon('20 Mbps'); shot('ask-quality'); tapon('Cancel'); b=val(t); tapon(t); tapon('20 Mbps'); tapon('Change',last=True); c=val(t)
+    ok(a==b and c=='20 Mbps',f'{t}: before {a}, after Cancel {b}, after OK {c}')
+def addfilm(n):
+    open(f'media/movies/{n} (2019).strm','w').write('http://172.17.0.1:8110/x.mkv'); api('/Library/Refresh','POST')
+    for _ in range(40):
+        time.sleep(2)
+        if api(f'/Items?Recursive=true&IncludeItemTypes=Movie&SearchTerm={n}')['TotalRecordCount']: return True
+FESTS='NewYear Vishu Pooram Monsoon Onam Piravi Republic Independence Diwali Valentine EidFitr Easter Halloween Christmas'.split()
+import json as _j,glob as _g
+LG={os.path.basename(f)[:-5]:_j.load(open(f)) for f in _g.glob('app/src/main/assets/lang/*.json')}; LG['en']={}
+def L(l,k): return LG[l].get(k,k)
+def bc(**k): sh('shell','am','broadcast','-a','px.fest',*[x for a,b in k.items() for x in ('--es',a,b)]); time.sleep(1.5)
+def settings(l):
+    stop(); openapp(); time.sleep(2)
+    if 'zed' in texts(): who(0); time.sleep(8)
+    if TV:
+        for q in range(5): key(19)
+        for q in range(8):
+            f=focused() or []
+            if 'H' in f or L(l,'Profile') in f: break
+            key(22)
+        key(23); time.sleep(2)
+        if L(l,'Settings') not in texts(): print('   where',texts()[:12],focused())
+    else: tapon(L(l,'Profile'),last=True); time.sleep(2)
+def down(t,n=30):
+    for q in range(n):
+        if TV:
+            if t in (focused() or []): return True
+            key(20)
+        else:
+            d=[x for x in dump() if x[0]==t and x[2]<H*.8]
+            if d: return True
+            swipe(W//2,H*.6,W//2,H*.4)
+    return False
+def langs():
+    time.sleep(5); print('   home',texts()[:20]); shot('home-en')
+    settings('en'); t=texts(); print('   settings',t[:16]); ok(down('Language'),f'Language row {focused()}')
+    time.sleep(1); shot('set-en'); 
+    if TV: key(23)
+    else: d=[x for x in dump() if x[0]=='Language'][0]; press(d[1],d[2])
+    time.sleep(2); t=texts(); ok('Deutsch' in t and any('Follows this' in x for x in t),f'Languages: {[x for x in t if x][-16:]}'); shot('lang-list')
+    if TV: [key(20) for _ in range(7)]; print('   on',focused()); key(23)
+    else: tapon('Deutsch')
+    time.sleep(2); t=texts(); ok('Sprache' in t and 'Design' in t,f'German at once: {t[:14]} highlight {focused()}'); shot('set-de')
+    stop(); openapp(); time.sleep(3); t=texts(); ok('Start' in t,f'German kept after restart {t[:10]}')
+    bc(l='auto'); time.sleep(1); ok('Home' in texts(),'Automatic: English system, English app')
+def regions():
+    settings('en'); ok(down('Seasonal themes'),'row'); 
+    if TV: key(23)
+    else: tapon('Seasonal themes')
+    time.sleep(3); t=texts(); print('   ',t[:44],focused()); ok(any('Automatic' in x for x in t),'Automatic region'); shot('page-auto')
+    if TV: key(23)
+    else: tapon('Whose festivals')
+    time.sleep(2); t=texts(); print('   ',[x for x in t if x][-24:]); shot('region-list'); ok('Germany' in t and any('By the country' in x for x in t),'Region list')
+    if TV: [key(20) for _ in range(4)]; print('   on',focused()); key(23)
+    else: tapon('Germany')
+    time.sleep(2); t=texts(); print('   ',t[:44],focused()); shot('page-germany'); ok(any('Chosen by you' in x for x in t) and (TV or any('Weihnachten' in x for x in t)),'Germany chosen, German names')
+    if TV: key(20); print('   on',focused()); key(23)
+    else: tapon('Epiphany') if 'Epiphany' in t else tapon('Carnival')
+    time.sleep(3); t=texts(); ok(any('Try for 20' in x for x in t),f'Preview {[x for x in t if x][-7:]}'); shot('prev')
+    if TV: key(23)
+    else: tapon('Try for 20')
+    time.sleep(3); t=texts(); shot('try'); ok(any('goes away in' in x for x in t),f'Trying {[x for x in t if "goes away" in x]}'); time.sleep(22); ok('Whose festivals' in texts(),f'Back on the page {focused()}')
+    stop(); openapp(); time.sleep(2); settings('en'); down('Seasonal themes'); ok('Germany' in texts(),'Germany kept after restart')
+def allof(page):
+    for l in 'ml hi ta te kn ar de fr it es pt zh ja en'.split():
+        bc(l=l); time.sleep(.6); shot(f'l-{l}-{page}'); t=texts(); en=[x for x in t if x in LG['ml'] and L(l,x)!=x and len(x)>3]; ok(l=='en' or not en,f'{l}: page {page} {en[:6]}')
+    bc(l='en')
+def every():
+    bc(l='en',r='auto'); settings('en'); allof(1)
+    if TV: [key(20) for _ in range(9)]
+    else: swipe(W//2,H*.75,W//2,H*.25); swipe(W//2,H*.75,W//2,H*.25)
+    allof(2)
+    down('Seasonal themes'); 
+    if TV: key(23)
+    else: tapon('Seasonal themes')
+    time.sleep(2); allof(4)
+    stop(); openapp(); time.sleep(3); allof(0)
+    if TV: key(20); key(23); time.sleep(5)
+    else: tapon('Library',last=True); time.sleep(2); tapon('Movies'); time.sleep(3); tapon('Local Film'); time.sleep(4)
+    allof(3); bc(l='auto')
+REG=dict(india='Pongal Holi Rakhi Ganesh Navaratri Diwali Republic',germany='Karneval Oktoberfest UnityDe Martin Nikolaus Advent Christmas',france='Epiphanie Musique Bastille Easter',britain='Patrick Bonfire',usa='July4 Thanksgiving',gulf='Ramadan Saudi Uae EidFitr',italy='Carnevale Repubblica',spain='Reyes SanJuan NewYear',china='Lunar MidAutumn',japan='Sakura Tanabata NewYear',brazil='Carnaval Junina Brazil',portugal='Entrudo Liberdade PortugalDay Santos')
+def fests():
+    stop(); openapp(); time.sleep(3)
+    for r,f in REG.items():
+        for x in f.split(): bc(r=r,f=x); time.sleep(2.2); shot(f'f-{r}-{x}')
+        ok(alive(),r)
+    bc(r='auto')
+def sysl():
+    if TV: return
+    if not TV: print(sh('root')); time.sleep(4)
+    for loc,want in (('ta-IN','ta'),('pl-PL','en'),('en-US','en')):
+        print(sh('shell','su','0','setprop','persist.sys.locale',loc),sh('shell','setprop','persist.sys.locale',loc)); sh('shell','su 0 stop; su 0 start'); sh('shell','stop'); sh('shell','start'); time.sleep(25)
+        for q in range(30):
+            if sh('shell','getprop','sys.boot_completed').strip()=='1' and 'package:' in sh('shell','pm','path',PKG): break
+            time.sleep(3)
+        time.sleep(15); key(82); openapp(); time.sleep(6); t=texts(); w=L(want,'Home'); ok(w in t,f'System {loc} ({sh("shell","getprop","persist.sys.locale").strip()}): {want} {t[:8]}'); shot('sys-'+loc)
+def auto():
+    if not TV: return
+    for z,want in (('Europe/Berlin','Germany'),('Asia/Kolkata','India'),('Asia/Dubai','Gulf countries'),('America/Sao_Paulo','Brazil'),('Europe/London','UK & Ireland'),('Asia/Tokyo','Japan')):
+        print('  ',sh('shell','service','call','alarm','3','s16',z).strip(),sh('shell','getprop','persist.sys.timezone').strip()); settings('en'); down('Seasonal themes'); f=focused(); ok(f'Automatic · {want}' in (f or []),f'Time zone {z}: {f}')
+    sh('shell','service','call','alarm','3','s16','Asia/Kolkata'); bc(l='ml'); settings('ml'); down(L('ml','Seasonal themes')); f=focused(); ok(any(L('ml','Kerala') in x for x in f or []),f'Malayalam in India {f}'); bc(l='auto')
+def p4(): bc(r="germany"); settings("en"); down("Seasonal themes"); tapon("Seasonal themes"); allof(4); bc(r="auto",l="auto")
+import base64
+FILMID=lambda t: [x['Id'] for x in api('/Items?Recursive=true&IncludeItemTypes=Movie')['Items'] if x['Name']==t][0]
+MYID=lambda: api('/Users/Me')['Id']
+CONF=open('/tmp/px/px.conf').read()
+def views(okay):
+    c=CONF if okay else CONF.replace('listen 8097;','listen 8097; location ~ /(UserViews|Views) { return 503; }')
+    open('/tmp/px/px.conf','w').write(c); subprocess.run(['docker','exec','px','nginx','-s','reload']); time.sleep(2)
+def notif(t='Local Film'):
+    stop(); sh('shell',f"am start -n {PKG}/.MainActivity --es open_item_id {FILMID(t)} --es open_item_name '{t}'"); time.sleep(12)
+def who(n):
+    if TV: key(21); key(21); key(21); print('   on',focused()); [key(22) for _ in range(n)]; print('   on',focused()); key(23)
+    else: g=[x for x in dump() if x[0]==('hanson','zed')[n]][0]; press(g[1],g[2]-int(W*.12))
+def golib():
+    if TV:
+        if 'Ends at' in ' '.join(texts()): back(); time.sleep(3)
+        for _ in range(8): key(19)
+        for _ in range(6):
+            if 'Library' in (focused() or []): break
+            key(21)
+        for _ in range(6):
+            if 'Library' in (focused() or []): break
+            key(22)
+        key(23)
+    else: tapon('Library',last=True)
+    time.sleep(3)
+def libs(): t=texts(); return 'Movies' in t and 'Shows' in t
+def zed():
+    try: api('/Users/New','POST',{'Name':'zed','Password':'zed1'})
+    except Exception as x: print('  zed',x)
+    r=api_as(None,'/Users/AuthenticateByName','POST',{'Username':'zed','Pw':'zed1'},dev='zz'); return r['User']['Id'],r['AccessToken']
+def old():
+    subprocess.run(['curl','-sL','-o','rel.apk','https://github.com/hansonds/PHOENIXA/releases/latest/download/PHOENIXA.apk']); setapp('2.9.0 as released','rel.apk'); signin(NEWSRV)
+    views(False); notif(); print('   film page',texts()[:14]); golib(); time.sleep(4); print('   libraries (server busy)',libs()); views(True); time.sleep(25); print('   OLD: libraries once the server answers:',libs(),texts()[-14:]); shot('old-lib')
+def newlib():
+    notif(); t=texts(); ok('Local Film' in t and 'Play' in t or 'Resume' in t,f'Film page {t[:14]}'); golib(); time.sleep(2); ok(libs(),f'Libraries after a notification {texts()[-12:]}'); shot('lib-ok')
+    views(False); notif(); golib(); time.sleep(3); print('   busy',texts()[-10:]); shot('lib-wait'); views(True); time.sleep(20); ok(libs(),'Libraries appear when the server answers again'); shot('lib-came')
+    i,k=zed(); bc(pid=i,ptok=k,pname='zed'); time.sleep(1); notif(); t=texts(); ok('zed' in t,f"Who's watching {t}"); shot('who')
+    who(1)
+    time.sleep(9); t=texts(); ok('Local Film' in t,f'Film page as zed {t[:12]}'); golib(); time.sleep(2); ok(libs(),f'zed: libraries {texts()[-12:]}'); shot('lib-zed')
+    if TV:
+        key(20); 
+        for _ in range(4):
+            if 'Movies' in (focused() or []): break
+            key(22)
+        key(23)
+    else: g=[x for x in dump() if x[0]=='Movies'][-1]; press(g[1],g[2]-150)
+    time.sleep(6); t=texts(); ok('Local Film' in t or 'Dual Film' in t,f'Movies opens {t[:14]}')
+    stop(); openapp(); 
+    who(0)
+    time.sleep(8)
+def words():
+    for r,f,l,w in (('kerala','Onam','en','ഓണാശംസകൾ'),('kerala','Christmas','en','Merry Christmas'),('kerala','Christmas','ml','ക്രിസ്മസ് ആശംസകൾ'),('kerala','Diwali','en',LG['ml']['Happy Diwali']),('germany','Christmas','en','Merry Christmas'),('germany','Karneval','en','Helau & Alaaf!'),('germany','Christmas','de','Frohe Weihnachten'),('india','Holi','ta','होली की शुभकामनाएँ'),('india','NewYear','ta',LG['ta']['Happy New Year']),('gulf','Ramadan','en','رمضان كريم'),('gulf','EidFitr','en','Eid Mubarak')):
+        bc(r=r,f=f,l=l); time.sleep(2); t=texts(); ok(any(x.startswith(w) for x in t),f'{r} {f} {l}: {w}')
+    bc(r='auto',l='auto')
+def place():
+    note='/DisplayPreferences/phoenixa?userId='+MYID()+'&client=PHOENIXA'
+    if TV:
+        d=api(note); d.setdefault('CustomPrefs',{})['region']='kerala'; api(note,'POST',d)
+        sh('shell','service','call','alarm','3','s16','Asia/Kolkata'); settings('en'); time.sleep(3); down('Seasonal themes'); f=focused(); ok('Automatic · Kerala' in (f or []),f'TV in India, phone found Kerala: {f}')
+        d=api(note); d['CustomPrefs']['region']='india'; api(note,'POST',d); settings('en'); time.sleep(3); down('Seasonal themes'); f=focused(); ok('Automatic · India' in (f or []),f'TV, phone says India: {f}')
+        d['CustomPrefs']['region']='kerala'; api(note,'POST',d); sh('shell','service','call','alarm','3','s16','Europe/Berlin'); settings('en'); time.sleep(3); down('Seasonal themes'); f=focused(); ok('Automatic · Germany' in (f or []),f'TV in Germany: {f}')
+    else:
+        for net,w in (('in:405862','Kerala'),('in:40410','India'),('de:26201','Germany'),('in:40446','Kerala')):
+            bc(net=net); settings('en'); down('Seasonal themes'); t=texts(); ok(f'Automatic · {w}' in t,f'{net}: {[x for x in t if "Automatic" in x]} account: {(api(note).get("CustomPrefs") or {}).get("region")}')
+        ok(api(note)['CustomPrefs'].get('region')=='kerala','Kept in the account')
+def panel9():
+    try:
+        subprocess.run('ffmpeg -v error -y -f lavfi -i "gradients=s=1920x1080:c0=0xffffff:c1=0xbfe3ff:c2=0xffe9b0:n=3" -frames:v 1 white.jpg',shell=True)
+        for x in api('/Items?Recursive=true&IncludeItemTypes=Movie')['Items']:
+            d=api(f"/Users/{MYID()}/Items/{x['Id']}"); d['Overview']='A boatman returns to his village for the harvest feast and finds an old rival waiting at the river. Before the race begins, both must decide what the family house is really worth, and who should steer the last boat home.'; d['Genres']=['Drama','Family']; api('/Items/'+x['Id'],'POST',d)
+            if x['Name'] in ('Local Film','Remote Film'):
+                r=urllib.request.Request(HOST+f"/Items/{x['Id']}/Images/Backdrop/0",method='DELETE',headers={'Authorization':f'MediaBrowser Client="test", Device="test", DeviceId="test", Version="1", Token="{TOK}"'}); 
+                try: urllib.request.urlopen(r,timeout=20)
+                except Exception as q: print('  del',q)
+                r=urllib.request.Request(HOST+f"/Items/{x['Id']}/Images/Backdrop",method='POST',data=base64.b64encode(open('white.jpg','rb').read()),headers={'Content-Type':'image/jpeg','Authorization':f'MediaBrowser Client="test", Device="test", DeviceId="test", Version="1", Token="{TOK}"'}); print('  img',urllib.request.urlopen(r,timeout=20).status)
+    except Exception as x: print('  prep',repr(x))
+    bc(r='',l='en'); stop(); openapp(); time.sleep(4)
+    if 'zed' in texts(): who(0); time.sleep(8)
+    shot('p-none')
+    for f in ('Onam','Christmas','Pooram'):
+        bc(r='kerala',f=f)
+        for q in range(3): time.sleep(4); shot(f'p-{f}-{q}')
+PH=None
+def phone(): # the same person on "a phone"
+    global PH
+    if PH is None:
+        h='MediaBrowser Client="PHOENIXA", Device="Phone", DeviceId="ph1", Version="1"'
+        r=urllib.request.Request(HOST+'/Users/AuthenticateByName',method='POST',headers={'Content-Type':'application/json','Authorization':h},data=json.dumps({'Username':USER,'Pw':PW}).encode()); d=json.loads(urllib.request.urlopen(r,timeout=20).read()); PH=(h+f', Token="{d["AccessToken"]}"',d['User']['Id'],d['AccessToken'])
+    return PH
+def pa(path,body=None,method='POST'):
+    r=urllib.request.Request(HOST+path,method=method,headers={'Content-Type':'application/json','Authorization':phone()[0]},data=json.dumps(body).encode() if body is not None else (b'' if method=='POST' else None))
+    with urllib.request.urlopen(r,timeout=20) as x: t=x.read(); return json.loads(t) if t else x.status
+def tvs(): return [x for x in pa(f'/Sessions?controllableByUserId={phone()[1]}&activeWithinSeconds=1800',method='GET') if x['Client']=='PHOENIXA' and x['DeviceId']!='ph1' and x.get('SupportsRemoteControl')]
+def cmd(c,w=.6): pa(f"/Sessions/{tvs()[0]['Id']}/Command/{c}"); time.sleep(w)
+def pst(c,w=1.5): pa(f"/Sessions/{tvs()[0]['Id']}/Playing/{c}"); time.sleep(w)
+def remotetv():
+    stop(); openapp(); t=tvs(); ok(len(t)==1,f'TV is offered: {[(x["DeviceName"],x["SupportedCommands"]) for x in t]}')
+    for r in (1,2):
+        print('   round',r); cmd('GoHome',3)
+        for _ in range(4): cmd('MoveUp')
+        f0=focused(); print('   up:',f0); 
+        for _ in range(5): cmd('MoveLeft')
+        f1=focused(); cmd('MoveRight'); f2=focused(); ok(f1!=f2 and f2,f'right moves: {f1} → {f2}')
+        cmd('Select',4); t=texts(); ok('Library' in t and any('libraries' in x for x in t),f'OK opens Library {t[:12]}'); shot(f'r{r}-lib')
+        cmd('MoveDown'); cmd('MoveRight'); print('   on',focused()); cmd('Select',6); t=texts(); print('   ',t[:14]); ok('Recently Added' in t or 'A – Z' in t,'OK opens the library'); shot(f'r{r}-movies')
+        cmd('Back',3); t=texts(); ok(any('libraries' in x for x in t),'Back'); 
+        s=tvs()[0]['Id']; pa(f'/Sessions/{s}/Command',{'Name':'SendString','Arguments':{'String':'Local'}}); time.sleep(6); t=texts(); ok('Local Film' in t,f'Search from the phone {t[:16]}'); shot(f'r{r}-search')
+        cmd('GoHome',4); t=texts(); ok('More Info' in t,f'Home {t[:10]}')
+        pa(f"/Sessions/{s}/Playing?playCommand=PlayNow&itemIds={FILMID('Local Film')}"); time.sleep(14); ok('PlayerActivity' in ' '.join(top()),f'Plays {top()}')
+        p=lambda: (tvs()[0].get('PlayState') or {}); n=tvs()[0].get('NowPlayingItem') or {}; ok(n.get('Name')=='Local Film',f'Server says it plays {n.get("Name")}')
+        pst('PlayPause',4); a=p(); ok(a.get('IsPaused'),f'Pause {a.get("IsPaused")} {a.get("PositionTicks",0)//10**7}s'); shot(f'r{r}-paused'); pst('PlayPause',4); ok(not p().get('IsPaused'),'Play again')
+        b=p().get('PositionTicks',0)//10**7; pst('FastForward',1); pst('FastForward',1); pst('FastForward',12); c=p().get('PositionTicks',0)//10**7; ok(c-b>25,f'Forward {b} → {c} s')
+        cmd('MoveDown',2); print('   player',focused(),texts()[:12]); cmd('Back',2); cmd('Back',4); print('   ',top()); 
+        if 'PlayerActivity' in ' '.join(top()): cmd('Back',4)
+        ok('PlayerActivity' not in ' '.join(top()),'Back leaves the film')
+        cmd('GoHome',3)
+        for _ in range(3): cmd('Back',1)
+        time.sleep(2); ok('nova' in ' '.join(top()) and len(tvs())==1,f'Back on Home does not leave PHOENIXA {top()}')
+        # a question box is a window of its own
+        cmd('GoHome',3); settings('en'); time.sleep(2)
+        for _ in range(12):
+            if 'Direct play only' in (focused() or []): break
+            cmd('MoveDown')
+        cmd('Select',2); t=texts(); ok('Cancel' in t,f'Question {t[-6:]} {focused()}'); shot(f'r{r}-ask'); cmd('Back',2); ok('Cancel' not in texts(),'Back closes it')
+        if r==1: cmd('GoHome',3); home0()
+def home0():
+    sh('shell','input','keyevent','3'); time.sleep(5); t=tvs(); ok(not t,f'TV not offered after leaving PHOENIXA {len(t)}'); sh('shell','am','start','-n',PKG+'/.MainActivity'); time.sleep(9); t=tvs(); ok(len(t)==1,'Offered again when it is back')
+def party():
+    zed(); stop(); openapp(); cmd('GoHome',3); hit=False
+    for c in ['MoveUp']*4+['MoveRight']*6+['MoveDown']+['MoveRight']*3+['MoveUp']+['MoveRight']*4:
+        cmd(c)
+        if 'Watch together' in (focused() or []): hit=True; break
+    ok(hit,f'on Watch together {focused()}'); cmd('Select',3); t=texts(); ok('Start a watch party' in t,f'its box opens {t[-6:]}'); shot('w-box')
+    cmd('Back',2); ok('Start a watch party' not in texts(),'Back closes the box'); cmd('Select',3)
+    for _ in range(3):
+        if 'Start a watch party' in (focused() or []): break
+        cmd('MoveDown')
+    print('   on',focused()); cmd('Select',8); tk=api_as(None,'/Users/AuthenticateByName','POST',{'Username':'zed','Pw':'zed1'},'zed')['AccessToken']
+    g=api_as(tk,'/SyncPlay/List',dev='zed'); ok(bool(g),f'group {g}'); L=FILMID('Local Film')
+    api_as(tk,'/SyncPlay/Join','POST',{'GroupId':g[0]['GroupId']},'zed'); time.sleep(2); api_as(tk,'/SyncPlay/SetIgnoreWait','POST',{'IgnoreWait':True},'zed'); time.sleep(2); shot('w-group')
+    api_as(tk,'/SyncPlay/SetNewQueue','POST',{'PlayingQueue':[L],'PlayingItemPosition':0,'StartPositionTicks':0},'zed'); time.sleep(20); print('  ',top(),playing()); ok('PlayerActivity' in ' '.join(top()),'the other person starts a film: it opens here')
+    if not playing(): api_as(tk,'/SyncPlay/Unpause','POST',{},'zed'); time.sleep(6)
+    ok(playing(),'plays'); shot('w-play')
+    for r in (1,2):
+        api_as(tk,'/SyncPlay/Pause','POST',{},'zed'); time.sleep(5); ok(not playing(),'pause by the other person'); api_as(tk,'/SyncPlay/Unpause','POST',{},'zed'); time.sleep(6); ok(playing(),'play by the other person')
+        pst('PlayPause',5); ok(not playing(),"pause by the phone in the party"); pst('PlayPause',7); ok(playing(),'play by the phone')
+    cmd('Back',1); cmd('Back',4); print('  ',top()); cmd('GoHome',3); f=focused(); cmd('MoveDown'); cmd('MoveRight'); print('   ',f,focused()); ok(len(tvs())==1,'still a remote after the film')
+def words():
+    stop(); openapp(); time.sleep(4); v=FakeTv(); t0=time.time()
+    for i in range(12): shot(f'w{i:02d}'); print('   ',i,round(time.time()-t0,1)); time.sleep(1.5)
+    tapon('Library',last=True); time.sleep(2); shot('w-lib'); v.close()
+def fps():
+    t0=time.time(); 
+    for _ in range(10): cmd('MoveRight',0)
+    print(f'   10 presses in {time.time()-t0:.1f} s')
+# ---- phone: python plays the TV
+class FakeTv:
+    def __init__(s,name='Living Room TV',dev='tv1',user=USER,pw=PW,vol=True):
+        import websocket,threading
+        h=f'MediaBrowser Client="PHOENIXA", Device="{name}", DeviceId="{dev}", Version="1"'
+        r=urllib.request.Request(HOST+'/Users/AuthenticateByName',method='POST',headers={'Content-Type':'application/json','Authorization':h},data=json.dumps({'Username':user,'Pw':pw}).encode()); d=json.loads(urllib.request.urlopen(r,timeout=20).read()); s.h=h+f', Token="{d["AccessToken"]}"'; s.got=[]
+        s.ws=websocket.create_connection(HOST.replace('http','ws')+f'/socket?ApiKey={d["AccessToken"]}&deviceId={dev}',header=['Authorization: '+s.h])
+        def rd():
+            while True:
+                try: m=json.loads(s.ws.recv())
+                except Exception: return
+                if m['MessageType']=='ForceKeepAlive': s.ws.send('{"MessageType":"KeepAlive"}')
+                elif m['MessageType'] in('GeneralCommand','Playstate','Play'): x=m['Data']; s.got.append(x.get('Name') or x.get('Command')); s.args=x.get('Arguments')
+        threading.Thread(target=rd,daemon=True).start()
+        def ka():
+            while True:
+                time.sleep(20)
+                try: s.ws.send('{"MessageType":"KeepAlive"}')
+                except Exception: return
+        threading.Thread(target=ka,daemon=True).start()
+        s.post('/Sessions/Capabilities/Full',{'PlayableMediaTypes':['Video'],'SupportsMediaControl':True,'SupportedCommands':['MoveUp','MoveDown','MoveLeft','MoveRight','Select','Back','GoHome','GoToSearch','SendString']+(['VolumeUp','VolumeDown','ToggleMute'] if vol else [])})
+    def post(s,path,body): urllib.request.urlopen(urllib.request.Request(HOST+path,method='POST',headers={'Content-Type':'application/json','Authorization':s.h},data=json.dumps(body).encode()),timeout=20).read()
+    def close(s): s.ws.close()
+    def take(s): time.sleep(1.5); g=s.got[:]; s.got.clear(); return g
+def remotephone():
+    stop(); openapp(); time.sleep(3); ok('Use as remote' not in texts(),'No TV: no button'); shot('f-none')
+    zed(); z=FakeTv('Other TV','tvz','zed','zed1'); time.sleep(13); ok('Use as remote' not in texts(),"Another person's TV: no button"); z.close()
+    v=FakeTv(); time.sleep(12); ok('Use as remote' in texts(),'Same person: the button is there'); shot('f-tab'); time.sleep(12); shot('f-tab-small')
+    for p in ('Library','Search','Profile'): tapon(p,last=True); time.sleep(3); ok('Use as remote' in texts(),f'Button on {p}'); shot('f-'+p)
+    tapon('Home',last=True); time.sleep(2)
+    for r in (1,2):
+        print('   round',r); tapon('Use as remote'); time.sleep(3); t=texts(); print('   ',t); ok('Connected to Living Room TV' in t and 'Library' not in t,'Remote page'); shot(f'f-remote{r}'); v.take()
+        for n,w in (('Up','MoveUp'),('Down','MoveDown'),('Left','MoveLeft'),('Right','MoveRight'),('OK','Select'),('Back','Back'),('Home','GoHome'),('Search','GoToSearch'),('Rewind','Rewind'),('Play','PlayPause'),('Fast forward','FastForward'),('Next episode','NextTrack'),('Quieter','VolumeDown'),('Mute','ToggleMute'),('Louder','VolumeUp')):
+            d=[x for x in dump() if x[0]==n]
+            if not d or d[0][2]>H*.9: swipe(W*.04,H*.8,W*.04,H*.45); d=[x for x in dump() if x[0]==n]
+            if not d: ok(False,f'{n} not found'); continue
+            sh('shell','input','tap',str(d[0][1]),str(d[0][2])); g=v.take(); ok(g==[w],f'{n} → {g}')
+        d=[x for x in dump() if x[0]=='Right']
+        if not d: swipe(W*.04,H*.4,W*.04,H*.8); d=[x for x in dump() if x[0]=='Right']
+        x,y=str(d[0][1]),str(d[0][2]); sh('shell',f'input tap {x} {y}; input tap {x} {y}; input tap {x} {y}'); g=v.take(); ok(g==['MoveRight']*3,f'3 quick taps → {len(g)}')
+        sh('shell','input','swipe',x,y,x,y,'2000'); g=v.take(); ok(4<=len(g)<=14 and set(g)=={'MoveRight'},f'held 2 s → {len(g)}')
+        swipe(W*.04,H*.8,W*.04,H*.4); d=[x for x in dump() if 'Search on the TV' in x[0]]; print('   field',d); sh('shell','input','tap',str(d[0][1]),str(d[0][2])); time.sleep(2); typ('Local Film'); shot(f'f-type{r}'); sh('shell','input','keyevent','66'); g=v.take(); ok(g==['SendString'] and v.args=={'String':'Local Film'},f'Typing {g} {v.args}')
+        if 'Remote' not in texts(): swipe(W*.04,H*.4,W*.04,H*.8)
+        if r==1:
+            i=FILMID('Local Film'); v.post('/Sessions/Playing',{'ItemId':i,'MediaSourceId':i,'CanSeek':True,'PositionTicks':0,'PlayMethod':'DirectPlay'}); time.sleep(5); t=texts(); ok('Local Film' in t,f'Shows what plays {t}'); shot('f-playing'); v.post('/Sessions/Playing/Stopped',{'ItemId':i,'MediaSourceId':i,'PositionTicks':0}); time.sleep(2)
+        for _ in range(3):
+            if any('Connected' in x for x in texts()): back(); time.sleep(2)
+        ok('Library' in texts(),'Back to the app')
+    w2=FakeTv('Bedroom TV','tv2',vol=False); time.sleep(12); tapon('Use as remote'); time.sleep(3); tapon('Connected to'); time.sleep(2); t=texts(); ok('Bedroom TV' in t and 'Living Room TV' in t,f'Two TVs {t[-8:]}'); shot('f-two'); tapon('Bedroom TV'); time.sleep(2); tapon('Up'); g=w2.take(); ok(g==['MoveUp'],f'Bedroom {g}'); w2.close(); v.close(); time.sleep(8); t=texts(); ok(any("isn't connected" in x for x in t),f'Both off {t[:4]}'); shot('f-off'); back(); time.sleep(12); ok('Use as remote' not in texts(),'Button gone')
+def seasons():
+    for f in (() if TV else (words,)): print('##',f.__name__); T(f)
+    c=sh('logcat','-d','-s','AndroidRuntime:E'); ok('FATAL' not in c,f'No crash {c[-600:]}')
+def new3():
+    views(True)
+    setapp('APP',APK); signin(NEWSRV); openapp(); T(seasons)
+def sizes():
+    start('Zpicq'); first('German'); panel(); pick('Appearance'); pick('Move and resize')
+    if TV: key(*[22]*5); key(*[19]*4); key(23)
+    else:
+        for _ in range(4): tap('A +')
+        g=subs()['de'][1]; x=(g[0]+g[2])//2; y=(g[1]+g[3])//2; swipe(x,y,x,y-150,900); tap('Done')
+    def box():
+        for _ in range(6):
+            pause(); key(4); time.sleep(1); s=subs()
+            if 'de' in s and s['de'][0]%2==0: return s['de'][1]
+            resume(); time.sleep(2.5)
+    a=box(); shot('size_wide'); start('Ztallq'); first('German'); b=box(); shot('size_tall'); print('  ',a,b); ok(a and b and abs(a[1]-b[1])<6 and abs((a[3]-a[1])-(b[3]-b[1]))<4,'set once: same size and place in a film of another shape')
+    panel(); pick('Appearance'); pick('Back to normal'); leave()
+def bars():
+    t=sh('shell','dumpsys','window','windows'); i=t.find('NavigationBar'); b=t[i:i+6000]; return 'isVisible=true' in b.split('Window #')[0]
+def home(): sh('shell','input','swipe',str(cw()//2),str(ch()-4),str(cw()//2),str(ch()//2),'180'); time.sleep(3)
+def cw(): return W if not land() else H
+def ch(): return H if not land() else W
+def land():
+    m=re.search(r'mCurrentRotation=(?:ROTATION_)?(\d+)',sh('shell','dumpsys','window','displays')) or re.search(r'rotation=(\d)',sh('shell','dumpsys','window','displays')); return bool(m and m.group(1) in('1','3','90','270'))
+def infront(): return PKG in ' '.join(top())
+def gesture():
+    if TV: return
+    leave(); stop(); print(sh('shell','cmd','overlay','enable','com.android.internal.systemui.navbar.gestural')); time.sleep(8); print('   mode',sh('shell','settings','get','secure','navigation_mode').strip())
+    openapp(); shot('bar_home'); ok(infront() and bars(),f'the swipe bar is on the screen {top()}'); home(); ok(not infront(),f'one swipe up leaves the app {top()}')
+    openapp(); tap('Library'); time.sleep(4); shot('bar_library'); 
+    start('Ztallq'); resume(); time.sleep(9); shot('player_plain'); ok(not bars(),'film only: no bar'); sh('shell','input','tap',str(cw()//2),str(int(ch()*.35))); time.sleep(1.5); shot('player_buttons'); ok(bars(),'with the buttons: the bar is there'); home(); time.sleep(2); shot('player_left'); ok(playing(),'still playing in the small window'); print('  ',top(),'pip' , 'pinned' in sh('shell','dumpsys','activity','activities'))
+    stop(); print(sh('shell','cmd','overlay','enable','com.android.internal.systemui.navbar.threebutton')); time.sleep(6); openapp(); shot('buttons_home'); ok(not bars(),'phone with buttons: full screen as before')
+api('/Library/Refresh','POST')
+for q in range(40):
+    FILMS={re.split(r' \(|\.2019',os.path.basename(x['Path']))[0]:x['Id'] for x in api(f'/Users/{UID}/Items?Recursive=true&IncludeItemTypes=Movie&Fields=Path')['Items']}
+    EPS=[x['Id'] for x in sorted(api(f'/Users/{UID}/Items?Recursive=true&IncludeItemTypes=Episode&Fields=Path')['Items'],key=lambda x:x['Path'])]
+    if len([f for f in FILMS if f[0]=='Z'])>=2 and len(EPS)>=3: break
+    time.sleep(6)
+print(FILMS,len(EPS)); time.sleep(20)
+print({t:[(s.get('Language'),s.get('Codec'),s.get('IsTextSubtitleStream')) for s in api(f'/Items/{i}?userId={UID}')['MediaStreams'] if s['Type']=='Subtitle'] for t,i in FILMS.items() if t[0]=='Z'})
+def ud(i): return (0,False)
+setapp('NEW',APK); signin(NEWSRV); openapp()
+for f in (new3,): print('##',f.__name__); T(f)
+print('CRASHES'); print(subprocess.run("adb logcat -d | grep -E 'FATAL EXCEPTION|PlaybackException' -A12 | grep -v FA | head -60",shell=True,capture_output=True).stdout.decode()); print('alive',alive()); print(open('/tmp/mock.log').read()[-600:])

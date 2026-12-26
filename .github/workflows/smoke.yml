@@ -17,10 +17,13 @@ on:
         description: Device profile
         default: pixel_6
 
+permissions:
+  contents: write
+
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -37,6 +40,49 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Test servers
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk old.apk
+          sudo apt-get install -y -q ffmpeg >/dev/null 2>&1; mkdir -p media/movies remote
+          ffmpeg -v error -f lavfi -i testsrc=s=640x360:r=10 -f lavfi -i sine=440 -t 1200 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 20 -c:a aac "media/movies/Local Film (2008).mkv"
+          cp "media/movies/Local Film (2008).mkv" remote/r.mkv; echo "http://172.17.0.1:8099/r.mkv" > "media/movies/Remote Film (2009).strm"; echo "http://172.17.0.1:8099/r2.mkv" > "media/movies/Remote Two (2010).strm"; cp remote/r.mkv remote/r2.mkv
+          mkdir -p media/shows; python3 ci/subs.py
+          F="-v error -f lavfi -i color=0x305070:s=1280x536:r=10 -f lavfi -i sine=300 -i en.srt -i de.srt -i ta.ass -t 1200 -map 0 -map 1 -map 2 -map 3 -map 4 -metadata:s:s:0 language=eng -metadata:s:s:1 language=ger -metadata:s:s:2 language=tam -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 20 -c:a aac -c:s:0 srt -c:s:1 srt -c:s:2 ass -disposition:s 0"
+          ffmpeg $F "media/movies/Dual Film (2015).mkv"; cp ml.srt "media/movies/Dual Film (2015).mal.srt"; cp "media/movies/Dual Film (2015).mkv" remote/dual.mkv; echo "http://172.17.0.1:8099/dual.mkv" > "media/movies/Dual Remote (2016).strm"; ls -la media/movies
+          A4="-f lavfi -i sine=300 -f lavfi -i sine=500 -f lavfi -i sine=700 -f lavfi -i sine=900"; M="-map 0 -map 1 -map 2 -map 3 -map 4 -metadata:s:a:0 language=mal -metadata:s:a:1 language=tam -metadata:s:a:2 language=hin -metadata:s:a:3 language=eng -ac 2 -ar 48000 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 200 -b:v 3M -minrate 3M -maxrate 3M -bufsize 3M -x264-params nal-hrd=cbr"
+          echo "http://172.17.0.1:8110/big.mkv" > "media/movies/Zbigq (2018).strm"; echo "http://172.17.0.1:8110/mp.mp4" > "media/movies/Zmpfq (2018).strm"
+          echo "http://172.17.0.1:8110/mix.mkv" > "media/movies/Zmixq (2018).strm"; echo "http://172.17.0.1:8110/same.mkv" > "media/movies/Zallq (2018).strm"; ls -la remote
+          mkdir -p "media/shows/Wjkz Trio/Season 01"; for e in 1 2 3; do ffmpeg -v error -f lavfi -i color=red:s=320x180:r=5 -t 20 -c:v libx264 -pix_fmt yuv420p "media/shows/Wjkz Trio/Season 01/Wjkz Trio S01E0$e.mkv"; done
+          ffmpeg -v error -f lavfi -i "gradients=s=1920x1080:c0=0x14304a:c1=0xb5653a:c2=0x2a1b3a:x0=300:y0=100:x1=1700:y1=1000:n=3" -frames:v 1 bk.jpg
+          for f in "Local Film (2008)" "Dual Film (2015)" "Remote Film (2009)" "Remote Two (2010)"; do cp bk.jpg "media/movies/$f-backdrop.jpg"; done
+          (python3 ci/slow.py remote > /tmp/slow.log 2>&1 &)
+          ls -la media/movies media/shows/*/*; (python3 ci/mock.py > /tmp/mock.log 2>&1 &)
+          sudo mkdir -p /tmp/px; sudo chmod 777 /tmp/px
+          printf '%s\n' 'log_format x escape=none "\"$request\" $status | $request_body";' 'map $http_upgrade $cu { default upgrade; "" ""; }' 'client_max_body_size 50m;' 'client_body_buffer_size 1m;' 'server { listen 8097; access_log /px/new.log x; location ~ /RemoteSearch/Subtitles/ { proxy_pass http://127.0.0.1:8111; proxy_set_header Authorization $http_authorization; } location / { proxy_pass http://127.0.0.1:8096; proxy_http_version 1.1; proxy_set_header Host $http_host; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection $cu; proxy_buffering off; proxy_read_timeout 900s; } }' 'server { listen 8098; access_log /px/old.log x; location / { proxy_pass http://127.0.0.1:8095; proxy_http_version 1.1; proxy_set_header Host $http_host; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection $cu; proxy_buffering off; proxy_read_timeout 900s; } }' > /tmp/px/px.conf; cat /tmp/px/px.conf
+          touch /tmp/px/new.log /tmp/px/old.log; chmod 666 /tmp/px/*.log
+          docker run -d --name px --network host -v /tmp/px:/px -v /tmp/px/px.conf:/etc/nginx/conf.d/px.conf nginx:alpine; sleep 3; docker logs px 2>&1 | tail -3
+          docker run -d --name jfold -p 8095:8096 -v $PWD/media:/media jellyfin/jellyfin:10.8.13
+          for i in $(seq 1 60); do curl -sf localhost:8095/Startup/User && break; sleep 2; done
+          HO='Content-Type: application/json'; AO='X-Emby-Authorization: MediaBrowser Client="t", Device="t", DeviceId="t", Version="1"'
+          curl -s -XPOST -H "$HO" localhost:8095/Startup/Configuration -d '{"UICulture":"en-US","MetadataCountryCode":"IN","PreferredMetadataLanguage":"en"}'; curl -s -XPOST -H "$HO" localhost:8095/Startup/User -d '{"Name":"hanson","Password":"test1234"}'; curl -s -XPOST localhost:8095/Startup/Complete
+          TO=$(curl -s -XPOST -H "$HO" -H "$AO" localhost:8095/Users/AuthenticateByName -d '{"Username":"hanson","Pw":"test1234"}' | python3 -c "import json,sys;print(json.load(sys.stdin)['AccessToken'])")
+          curl -s -XPOST -H "$HO" -H "X-Emby-Token: $TO" localhost:8095/Users/New -d '{"Name":"zed","Password":"zed1"}' | head -c 80
+          for L in Movies:movies Shows:tvshows; do N=${L%%:*}; curl -s -w "[%{http_code}]" -XPOST -H "$HO" -H "X-Emby-Token: $TO" "localhost:8095/Library/VirtualFolders?name=$N&collectionType=${L##*:}&refreshLibrary=true&paths=%2Fmedia%2F$(echo $N | tr A-Z a-z)" -d '{"LibraryOptions":{"EnableInternetProviders":false,"TypeOptions":[]}}'; done
+          docker run -d -p 8099:80 -v $PWD/remote:/usr/share/nginx/html nginx:alpine
+          docker run -d --name jf -p 8096:8096 -v $PWD/media:/media jellyfin/jellyfin:latest
+          for i in $(seq 1 60); do curl -sf localhost:8096/Startup/User && break; sleep 2; done
+          H='Content-Type: application/json'
+          curl -s -XPOST -H "$H" localhost:8096/Startup/Configuration -d '{"UICulture":"en-US","MetadataCountryCode":"IN","PreferredMetadataLanguage":"en"}'
+          curl -s localhost:8096/Startup/User; curl -s -XPOST -H "$H" localhost:8096/Startup/User -d '{"Name":"hanson","Password":"test1234"}'
+          curl -s -XPOST localhost:8096/Startup/Complete; curl -s localhost:8096/System/Info/Public
+          A='Authorization: MediaBrowser Client="t", Device="t", DeviceId="t", Version="1"'
+          T=$(curl -s -XPOST -H "$H" -H "$A" localhost:8096/Users/AuthenticateByName -d '{"Username":"hanson","Pw":"test1234"}' | python3 -c "import json,sys;print(json.load(sys.stdin)['AccessToken'])")
+          curl -s -XPOST -H "$H" -H "$A, Token=\"$T\"" "localhost:8096/Library/VirtualFolders?name=Movies&collectionType=movies&refreshLibrary=true&paths=%2Fmedia%2Fmovies" -d '{"LibraryOptions":{"EnableInternetProviders":false,"TypeOptions":[]}}'
+          curl -s -XPOST -H "$H" -H "$A, Token=\"$T\"" "localhost:8096/Library/VirtualFolders?name=Shows&collectionType=tvshows&refreshLibrary=true&paths=%2Fmedia%2Fshows" -d '{"LibraryOptions":{"EnableInternetProviders":false,"TypeOptions":[]}}'
+          echo "token ${#T}"; ls -laR media
+          curl -s -w '[%{http_code}]' -H "$A, Token=\"$T\"" localhost:8096/Library/VirtualFolders
+          for i in $(seq 1 12); do sleep 10; N=$(curl -s -H "$A, Token=\"$T\"" "localhost:8096/Items?Recursive=true&IncludeItemTypes=Movie&Fields=Path"); echo "$N" | head -c 600; echo; echo "$N" | grep -q "Local Film" && echo "$N" | grep -q "Remote Film" && break; [ $i = 4 ] && curl -s -w '[%{http_code}]' -XPOST -H "$A, Token=\"$T\"" localhost:8096/Library/Refresh; done
+          echo "$N" | grep -q "Local Film" || { docker logs jf 2>&1 | tail -60; exit 1; }
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -45,29 +91,7 @@ jobs:
           arch: ${{ github.event.inputs.arch }}
           profile: ${{ github.event.inputs.profile }}
           disable-animations: true
-          script: |
-            mkdir -p smoke
-            adb install -r app/build/outputs/apk/release/app-release.apk
-            adb shell settings put secure immersive_mode_confirmations confirmed || true
-            adb logcat -c
-            adb shell am start -W -n org.phoenicx.nova/.MainActivity | tee smoke/start.txt
-            sleep 25
-            adb exec-out screencap -p > smoke/screen1.png
-            adb shell pidof org.phoenicx.nova | tee smoke/pid.txt || true
-            adb shell am force-stop org.phoenicx.nova
-            adb shell am start -W -n org.phoenicx.nova/.MainActivity | tee -a smoke/start.txt
-            sleep 15
-            adb exec-out screencap -p > smoke/screen2.png
-            adb logcat -d > smoke/logcat.txt
-            adb shell dumpsys activity activities | grep -i -A3 "phoenicx" > smoke/activities.txt || true
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/ui.xml smoke/ui.xml >/dev/null 2>&1 || true
-            echo "===== START ====="; cat smoke/start.txt
-            echo "===== PID ====="; cat smoke/pid.txt || true
-            echo "===== FOCUS ====="; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
-            echo "===== SCREEN TEXT ====="; grep -o 'text="[^"]*"' smoke/ui.xml | sort -u | head -60 || true
-            echo "===== CRASHES ====="; grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in|Process: org.phoenicx" -A25 smoke/logcat.txt | head -150 || true
-            echo "===== APP LOG ====="; grep -i "phoenicx\|nova" smoke/logcat.txt | grep -v "^--" | tail -60 || true
+          script: bash ci/run.sh ${{ github.event.inputs.target }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
