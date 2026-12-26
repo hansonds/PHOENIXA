@@ -1,5 +1,6 @@
 package org.phoenicx.nova.notify
 
+import org.phoenicx.nova.i18n.tr
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -88,7 +89,7 @@ object NewTitles {
         data class Entry(val openId: String, val title: String, val text: String, val image: String?, val hint: Hint)
         val entries = buildList {
             fresh.filter { it.type != "Episode" }.forEach { m ->
-                add(Entry(m.id, m.name + (m.year?.let { " ($it)" } ?: ""), if (m.type == "Series") "New series" else "New movie", poster(m.id), Hint(m.name, m.year, m.type == "Series")))
+                add(Entry(m.id, m.name + (m.year?.let { " ($it)" } ?: ""), if (m.type == "Series") tr("New series") else tr("New movie"), poster(m.id), Hint(m.name, m.year, m.type == "Series")))
             }
             // A brand-new show already has its own line, so its episodes aren't listed again
             val newShows = fresh.filter { it.type == "Series" }.map { it.id }.toSet()
@@ -96,14 +97,14 @@ object NewTitles {
                 val e = eps.first()
                 val name = e.seriesName ?: e.name
                 val label = if (e.season != null && e.episode != null) "S${e.season}:E${e.episode}" else null
-                val text = if (eps.size == 1) listOfNotNull(label, e.name).joinToString(" · ") else "${eps.size} new episodes"
+                val text = if (eps.size == 1) listOfNotNull(label, e.name).joinToString(" · ") else tr("{0} new episodes", eps.size)
                 add(Entry(sid, name, text, poster(e.seriesId ?: e.id), Hint(name, null, true)))
             }
         }
         val nm = NotificationManagerCompat.from(context)
         // More than one person on this phone: say who it's for
         val prefs = NovaApp.instance.prefs
-        val sub = if (prefs.profiles.size > 1) "New on PHOENIXA · ${prefs.userName}" else "New on PHOENIXA"
+        val sub = if (prefs.profiles.size > 1) tr("New on PHOENIXA · {0}", prefs.userName) else tr("New on PHOENIXA")
         entries.take(4).forEach { en ->
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notify)
@@ -119,11 +120,11 @@ object NewTitles {
         }
         if (entries.size > 1) {
             // Summary that holds them together (and lists the rest when there are many)
-            val style = NotificationCompat.InboxStyle().setSummaryText("New on PHOENIXA")
+            val style = NotificationCompat.InboxStyle().setSummaryText(tr("New on PHOENIXA"))
             entries.take(7).forEach { style.addLine("${it.title} · ${it.text}") }
             val summary = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notify)
-                .setContentTitle("${entries.size} new on PHOENIXA")
+                .setContentTitle(tr("{0} new on PHOENIXA", entries.size))
                 .setContentText(entries.joinToString(", ") { it.title })
                 .setStyle(style)
                 .setContentIntent(openIntent(context, null))
@@ -146,11 +147,11 @@ object NewTitles {
         fun label(t: PushTitle) = t.name + (t.year?.let { " ($it)" } ?: "")
         val one = gone.size == 1
         val title = when {
-            !one -> "Removed ${gone.size} titles"
-            gone[0].type == "Series" -> "Removed a show"
-            else -> "Removed a movie"
+            !one -> tr("Removed {0} titles", gone.size)
+            gone[0].type == "Series" -> tr("Removed a show")
+            else -> tr("Removed a movie")
         }
-        val text = if (one) "${label(gone[0])} removed" else gone.joinToString(", ") { label(it) }
+        val text = if (one) tr("{0} removed", label(gone[0])) else gone.joinToString(", ") { label(it) }
         val b = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
@@ -167,8 +168,8 @@ object NewTitles {
         channel(context)
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("PHOENIXA notifications work")
-            .setContentText("You'll hear here when new movies and shows are added")
+            .setContentTitle(tr("PHOENIXA notifications work"))
+            .setContentText(tr("You'll hear here when new movies and shows are added"))
             .setContentIntent(openIntent(context, null))
             .setAutoCancel(true)
             .build()
@@ -184,8 +185,8 @@ object NewTitles {
             val nm = context.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(MSG_CHANNEL) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(MSG_CHANNEL, "Messages from the server", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "Announcements written by your server's owner"
+                    NotificationChannel(MSG_CHANNEL, tr("Messages from the server"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = tr("Announcements written by your server's owner")
                     }
                 )
             }
@@ -207,8 +208,8 @@ object NewTitles {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) != null) return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "New movies & shows", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When something new is added to your server"
+            NotificationChannel(CHANNEL, tr("New movies & shows"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("When something new is added to your server")
             }
         )
     }

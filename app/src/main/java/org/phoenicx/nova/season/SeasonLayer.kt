@@ -1,5 +1,6 @@
 package org.phoenicx.nova.season
 
+import org.phoenicx.nova.i18n.tr
 import android.content.Context
 import android.os.PowerManager
 import androidx.activity.compose.BackHandler
@@ -95,7 +96,7 @@ fun SeasonTrialNotice(nav: Navigator, modifier: Modifier = Modifier) {
     }
     BackHandler { Season.endTrial(nav) }
     Text(
-        "Only a preview: ${tr(trial.fest.title)} goes away in $left s",
+        tr("Only a preview: {0} goes away in {1} s", tr(trial.fest.title), left),
         style = NovaType.Button, color = Nova.Text, maxLines = 2,
         modifier = modifier.background(Nova.Surface.copy(alpha = 0.96f), RoundedCornerShape(22.dp))
             .border(1.dp, Nova.Cyan.copy(alpha = 0.6f), RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 11.dp),

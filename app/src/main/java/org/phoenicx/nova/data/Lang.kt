@@ -1,5 +1,6 @@
 package org.phoenicx.nova.data
 
+import org.phoenicx.nova.i18n.tr
 import org.phoenicx.nova.NovaApp
 import org.phoenicx.nova.i18n.I18n
 import java.util.Locale
@@ -106,7 +107,7 @@ object Lang {
             title != null && lang != null && !title.contains(lang, true) -> "${I18n.spoken(lang)} · $title"
             title != null -> title
             lang != null -> I18n.spoken(lang)
-            else -> "Unknown language"
+            else -> tr("Unknown language")
         }
         val detail = buildList {
             if (s.codec.isNotBlank()) add(codecName(s.codec))
@@ -119,9 +120,9 @@ object Lang {
                     else -> "${s.channels}ch"
                 }
             )
-            if (s.isForced) add("Forced")
-            if (s.isExternal) add("External file")
-            if (s.isDefault) add("Default")
+            if (s.isForced) add(tr("Forced"))
+            if (s.isExternal) add(tr("External file"))
+            if (s.isDefault) add(tr("Default"))
         }.joinToString(" · ")
         return main to detail
     }

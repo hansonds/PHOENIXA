@@ -94,7 +94,7 @@ enum class Fest(val id: String, val title: String, val greeting: String, private
     /** Its name in the language of [r] */
     fun localIn(r: Region): String = local ?: I18n.text(r.lang ?: I18n.code, title)
     /** Its greeting in the language of [r] */
-    fun greetingIn(r: Region): String = native?.takeIf { r.lang != null } ?: I18n.text(r.lang ?: I18n.code, greeting)
+    fun greetingIn(r: Region): String = native ?: I18n.text(r.lang ?: I18n.code, greeting)
 }
 
 /** Which festivals someone sees. Every region also has the worldwide ones; its own come first when two meet. */

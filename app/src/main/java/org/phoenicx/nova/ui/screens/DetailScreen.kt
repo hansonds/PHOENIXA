@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.screens
 
+import org.phoenicx.nova.i18n.tr
 import org.phoenicx.nova.ui.components.sharedPoster
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Download
@@ -174,7 +175,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
             throw e // the page was left: not an error
         } catch (e: Exception) {
             missing = (e as? org.phoenicx.nova.data.ApiException)?.code in listOf(400, 404)
-            error = e.message ?: "Couldn't load"
+            error = e.message ?: tr("Couldn't load")
         }
         Unit
     }
@@ -195,8 +196,8 @@ fun DetailScreen(nav: Navigator, itemId: String) {
             otherUser = hint?.forUser?.takeIf { u ->
                 u != me && org.phoenicx.nova.NovaApp.instance.prefs.profiles.any { it.userName == u }
             }
-            error = otherUser?.let { "This notification was for $it. $me can't see this title." }
-                ?: "This title isn't on the server any more, or this profile can't see it."
+            error = otherUser?.let { tr("This notification was for {0}. {1} can't see this title.", it, me) }
+                ?: tr("This title isn't on the server any more, or this profile can't see it.")
         }
         opening = false
     }
@@ -250,14 +251,14 @@ fun DetailScreen(nav: Navigator, itemId: String) {
 
     val it = item
     if (it == null) {
-        if (error != null && !opening) CenterMessage(if (missing) "Title not found" else "Something went wrong", error) {
-            if (otherUser != null) NovaButton("Switch profile", primary = true, onClick = {
+        if (error != null && !opening) CenterMessage(if (missing) tr("Title not found") else tr("Something went wrong"), error) {
+            if (otherUser != null) NovaButton(tr("Switch profile"), primary = true, onClick = {
                 // Opens again once someone is chosen
                 org.phoenicx.nova.MainActivity.pendingOpen.value = itemId
                 nav.push(Screen.Profiles)
             })
-            else if (missing) NovaButton("Home", primary = true, onClick = { nav.tab(Screen.Home) })
-            else NovaButton("Try again", primary = true, onClick = { scope.launch { open() } })
+            else if (missing) NovaButton(tr("Home"), primary = true, onClick = { nav.tab(Screen.Home) })
+            else NovaButton(tr("Try again"), primary = true, onClick = { scope.launch { open() } })
         } else org.phoenicx.nova.ui.components.SkeletonDetail()
         return
     }
@@ -316,12 +317,12 @@ fun DetailScreen(nav: Navigator, itemId: String) {
 
                                 val credits = buildList {
                                     it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }
-                                        ?.let { l -> add("Directed by ${l.joinToString(", ")}") }
+                                        ?.let { l -> add(tr("Directed by {0}", l.joinToString(", "))) }
                                     it.studios.firstOrNull()?.let { s -> add(s) }
                                     if (it.runtimeMinutes > 0 && !it.isSeries) {
                                         val remainingMs = (it.runTimeTicks - it.playbackPositionTicks) / 10_000
                                         val ends = SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale).format(Date(System.currentTimeMillis() + remainingMs))
-                                        add("Ends at $ends")
+                                        add(tr("Ends at {0}", ends))
                                     }
                                 }
                                 if (credits.isNotEmpty()) {
@@ -348,7 +349,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                     runCatching {
                                         context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
                                     }.onFailure { _ ->
-                                        android.widget.Toast.makeText(context, "No app here can open the trailer", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, tr("No app here can open the trailer"), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }) else null,
                                 onFocusRow = { scope.launch { delay(170); listState.animateScrollToItem(0) } }, onPlay = { fromStart ->
@@ -368,20 +369,20 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                 Spacer(Modifier.height(16.dp))
                                 Row(Modifier.phoneScroll(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (it.mediaSources.size > 1) {
-                                        SelectorChip("VERSION", src.label, chipRequesters.getValue("version")) {
+                                        SelectorChip(tr("VERSION"), src.label, chipRequesters.getValue("version")) {
                                             lastSheet = "version"; sheet = "version"
                                         }
                                     }
                                     val aIdx = audioSel ?: Lang.pickAudio(src.streams, src.defaultAudioIndex, it.seriesId)
                                     val aStream = src.audioStreams.firstOrNull { a -> a.index == aIdx } ?: src.audioStreams.firstOrNull()
                                     if (src.audioStreams.isNotEmpty()) {
-                                        SelectorChip("AUDIO", aStream?.let { a -> Lang.label(a).let { (m, d) -> if (d.isEmpty()) m else "$m · ${d.substringBefore(" · Default")}" } } ?: "Default", chipRequesters.getValue("audio")) {
+                                        SelectorChip(tr("AUDIO"), aStream?.let { a -> Lang.label(a).let { (m, d) -> if (d.isEmpty()) m else "$m · ${d.substringBefore(" · " + tr("Default"))}" } } ?: tr("Default"), chipRequesters.getValue("audio")) {
                                             lastSheet = "audio"; sheet = "audio"
                                         }
                                     }
                                     val sIdx = subSel ?: Lang.pickSubtitle(src.streams, src.defaultSubtitleIndex, it.seriesId)
                                     val sStream = src.subtitleStreams.firstOrNull { x -> x.index == sIdx }
-                                    SelectorChip("SUBTITLES", sStream?.let { x -> Lang.label(x).first } ?: "Off", chipRequesters.getValue("subs")) {
+                                    SelectorChip(tr("SUBTITLES"), sStream?.let { x -> Lang.label(x).first } ?: tr("Off"), chipRequesters.getValue("subs")) {
                                         lastSheet = "subs"; sheet = "subs"
                                     }
                                 }
@@ -392,7 +393,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                     ProgressBar(it.progress, Modifier.width(240.dp))
                                     Spacer(Modifier.width(12.dp))
                                     val left = ((it.runTimeTicks - it.playbackPositionTicks) / 600_000_000L).toInt()
-                                    Text("${formatRuntime(left)} left", style = NovaType.Label, color = Nova.TextDim)
+                                    Text(tr("{0} left", formatRuntime(left)), style = NovaType.Label, color = Nova.TextDim)
                                 }
                             }
                         }
@@ -402,7 +403,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 if (it.isCollection && children.isNotEmpty()) {
                     item("children") {
                         Column(Modifier.padding(top = 8.dp)) {
-                            SectionTitle("In this collection · ${children.size}", Modifier.padding(start = Lay.side))
+                            SectionTitle(tr("In this collection · {0}", children.size), Modifier.padding(start = Lay.side))
                             EdgeScroll(Lay.side, Lay.side) {
                                 LazyRow(
                                     state = rememberLazyListState(if (back?.first == "children") (back.second - 1).coerceAtLeast(0) else 0),
@@ -423,7 +424,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 if (it.isSeries && seasons.isNotEmpty()) {
                     item("seasons") {
                         Column {
-                            SectionTitle("Episodes", Modifier.padding(start = Lay.side, top = 8.dp))
+                            SectionTitle(tr("Episodes"), Modifier.padding(start = Lay.side, top = 8.dp))
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = Lay.side, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -442,7 +443,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                             LandscapeCard(
                                                 e, width = (UiScale.landscapeWidth * 1.15f).toInt(),
                                                 subtitle = listOfNotNull(
-                                                    e.indexNumber?.let { n -> "Episode $n" },
+                                                    e.indexNumber?.let { n -> tr("Episode {0}", n) },
                                                     e.runtimeMinutes.takeIf { m -> m > 0 }?.let(::formatRuntime),
                                                 ).joinToString(" · "),
                                                 onClick = { Launcher.play(context, scope, e) },
@@ -463,7 +464,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 if (extras.isNotEmpty()) {
                     item("extras") {
                         Column(Modifier.padding(top = 12.dp)) {
-                            SectionTitle("Extras · ${extras.size}", Modifier.padding(start = Lay.side))
+                            SectionTitle(tr("Extras · {0}", extras.size), Modifier.padding(start = Lay.side))
                             EdgeScroll(Lay.side, Lay.side) {
                                 LazyRow(
                                     state = rememberLazyListState(if (back?.first == "extras") (back.second - 1).coerceAtLeast(0) else 0),
@@ -498,7 +499,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 if (cast.isNotEmpty()) {
                     item("cast") {
                         Column(Modifier.padding(top = 12.dp)) {
-                            SectionTitle("Cast & Crew", Modifier.padding(start = Lay.side))
+                            SectionTitle(tr("Cast & Crew"), Modifier.padding(start = Lay.side))
                             EdgeScroll(Lay.side, Lay.side) {
                                 val people = cast.distinctBy { p -> p.id + p.role }.take(30)
                                 LazyRow(
@@ -519,7 +520,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                 if (similar.isNotEmpty()) {
                     item("similar") {
                         Column(Modifier.padding(top = 12.dp)) {
-                            SectionTitle("More Like This", Modifier.padding(start = Lay.side))
+                            SectionTitle(tr("More Like This"), Modifier.padding(start = Lay.side))
                             EdgeScroll(Lay.side, Lay.side) {
                                 LazyRow(
                                     state = rememberLazyListState(if (back?.first == "similar") (back.second - 1).coerceAtLeast(0) else 0),
@@ -546,7 +547,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
         if (sheet != null && cur != null && curSrc != null) {
             when (sheet) {
                 "version" -> OptionSheet(
-                    "Version",
+                    tr("Version"),
                     cur.mediaSources.mapIndexed { i, m -> SheetOption(m.label, m.detail, i == srcIdx) },
                     onSelect = { i -> srcIdx = i; audioSel = null; subSel = null; sheet = null },
                     onDismiss = { sheet = null },
@@ -555,7 +556,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                     val list = curSrc.audioStreams
                     val current = audioSel ?: Lang.pickAudio(curSrc.streams, curSrc.defaultAudioIndex, cur.seriesId)
                     OptionSheet(
-                        "Audio",
+                        tr("Audio"),
                         list.map { a -> Lang.label(a).let { (m, d) -> SheetOption(m, d, a.index == current) } },
                         onSelect = { i -> audioSel = list[i].index; Lang.rememberAudio(list[i].language, cur.seriesId); sheet = null },
                         onDismiss = { sheet = null },
@@ -565,10 +566,10 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                     val list = curSrc.subtitleStreams
                     val current = subSel ?: Lang.pickSubtitle(curSrc.streams, curSrc.defaultSubtitleIndex, cur.seriesId)
                     OptionSheet(
-                        "Subtitles",
+                        tr("Subtitles"),
                         // First: missing your language? Search the internet (server's OpenSubtitles plugin)
-                        listOf(SheetOption("🔍  Find subtitles online", "Malayalam, English and more", false)) +
-                            listOf(SheetOption("Off", "", current == -1)) +
+                        listOf(SheetOption(tr("🔍  Find subtitles online"), tr("Malayalam, English and more"), false)) +
+                            listOf(SheetOption(tr("Off"), "", current == -1)) +
                             list.map { x -> Lang.label(x).let { (m, d) -> SheetOption(m, d, x.index == current) } },
                         onSelect = { i ->
                             if (i == 0) { sheet = "subsearch"; return@OptionSheet }
@@ -588,7 +589,7 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                         scope.launch { load(); subSel = added.index }
                         Lang.rememberSubtitle(added.language, off = false, seriesId = cur.seriesId)
                         sheet = null
-                        android.widget.Toast.makeText(context, "Subtitles added", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, tr("Subtitles added"), android.widget.Toast.LENGTH_SHORT).show()
                     },
                     onDismiss = { sheet = "subs" },
                 )
@@ -603,12 +604,12 @@ fun DetailScreen(nav: Navigator, itemId: String) {
 private fun StoryCard(it: Item, requester: FocusRequester) {
     val credits = buildList {
         it.people.filter { p -> p.type == "Director" }.take(2).map { p -> p.name }.takeIf { l -> l.isNotEmpty() }
-            ?.let { l -> add("Directed by ${l.joinToString(", ")}") }
+            ?.let { l -> add(tr("Directed by {0}", l.joinToString(", "))) }
         it.studios.firstOrNull()?.let { s -> add(s) }
         if (it.runtimeMinutes > 0 && !it.isSeries) {
             val remainingMs = (it.runTimeTicks - it.playbackPositionTicks) / 10_000
             val ends = SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale).format(Date(System.currentTimeMillis() + remainingMs))
-            add("Ends at $ends")
+            add(tr("Ends at {0}", ends))
         }
     }
     val st = org.phoenicx.nova.ui.components.rememberTvReadMore(it.id)
@@ -697,32 +698,32 @@ private fun ActionRow(
         val label = when {
             item.isSeries && nextUp != null -> {
                 val resume = nextUp.playbackPositionTicks > 0
-                (if (resume) "Resume " else "Play ") + (nextUp.episodeLabel ?: "")
+                (if (resume) tr("Resume") + " " else tr("Play") + " ") + (nextUp.episodeLabel ?: "")
             }
-            item.isSeries -> "Play"
-            item.playbackPositionTicks > 0 && !item.played -> "Resume"
-            else -> "Play"
+            item.isSeries -> tr("Play")
+            item.playbackPositionTicks > 0 && !item.played -> tr("Resume")
+            else -> tr("Play")
         }
         NovaButton(label.trim(), Icons.Filled.PlayArrow, primary = true, focusRequester = playRequester, compact = tv) { onPlay(false) }
         if (!item.isSeries && item.playbackPositionTicks > 0 && !item.played) {
-            NovaButton("From Start", Icons.Outlined.Replay, compact = tv) { onPlay(true) }
+            NovaButton(tr("From Start"), Icons.Outlined.Replay, compact = tv) { onPlay(true) }
         }
         // TV: every button has its name; phones: icons only (except Play) to fit the screen
-        if (onTrailer != null) NovaButton(if (tv) "Trailer" else "", Icons.Outlined.Theaters, compact = tv) { onTrailer() }
+        if (onTrailer != null) NovaButton(if (tv) tr("Trailer") else "", Icons.Outlined.Theaters, compact = tv) { onTrailer() }
         // SyncPlay: watch this with other people on the server, in sync
         org.phoenicx.nova.syncplay.SyncPlayButton(item, iconOnly = true, showLabel = tv)
         // Phones and tablets: save it to watch without internet
         if (!org.phoenicx.nova.NovaApp.instance.isTv && !item.isCollection) DownloadButton(item, nextUp, seasonEpisodes, seasonName)
         if (item.isEpisode && item.seriesId != null) {
-            NovaButton("Go to Series", Icons.Outlined.Tv, compact = tv) { onGoSeries(item.seriesId) }
+            NovaButton(tr("Go to Series"), Icons.Outlined.Tv, compact = tv) { onGoSeries(item.seriesId) }
         }
-        NovaButton(if (tv) "Watched" else "", if (item.played) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle, compact = tv) {
+        NovaButton(if (tv) tr("Watched") else "", if (item.played) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle, compact = tv) {
             val v = !item.played
             onChanged(item.copy(played = v, playbackPositionTicks = if (v) 0 else item.playbackPositionTicks, playedPercentage = null))
             onPlayedSet(v)
             scope.launch { runCatching { api.setPlayed(item.id, v) }; onReload() }
         }
-        NovaButton(if (tv) "Favourite" else "", if (item.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, compact = tv) {
+        NovaButton(if (tv) tr("Favourite") else "", if (item.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, compact = tv) {
             val v = !item.isFavorite
             onChanged(item.copy(isFavorite = v))
             scope.launch { runCatching { api.setFavorite(item.id, v) } }
@@ -755,16 +756,16 @@ private fun Modifier.phoneScroll(): Modifier =
 
 /** Friendly name for a kind of extra */
 private fun extraLabel(type: String?) = when (type) {
-    "Trailer" -> "Trailer"
-    "BehindTheScenes" -> "Behind the scenes"
-    "DeletedScene" -> "Deleted scene"
-    "Featurette" -> "Featurette"
-    "Interview" -> "Interview"
-    "Scene" -> "Scene"
-    "Sample" -> "Sample"
-    "Short" -> "Short"
-    "Clip" -> "Clip"
-    else -> "Extra"
+    "Trailer" -> tr("Trailer")
+    "BehindTheScenes" -> tr("Behind the scenes")
+    "DeletedScene" -> tr("Deleted scene")
+    "Featurette" -> tr("Featurette")
+    "Interview" -> tr("Interview")
+    "Scene" -> tr("Scene")
+    "Sample" -> tr("Sample")
+    "Short" -> tr("Short")
+    "Clip" -> tr("Clip")
+    else -> tr("Extra")
 }
 
 /** The Download menu is drawn over the whole page (not inside the button row) */
@@ -798,16 +799,16 @@ private fun DownloadButton(item: Item, nextUp: Item?, seasonEpisodes: List<Item>
             val todo = seasonEpisodes.filter { e -> org.phoenicx.nova.download.Downloads.get(e.id) == null }
             val opts = buildList {
                 if (nextUp != null && org.phoenicx.nova.download.Downloads.get(nextUp.id) == null) {
-                    add(SheetOption("Next episode", listOfNotNull(nextUp.episodeLabel, nextUp.name).joinToString(" · "), false) to listOf(nextUp))
+                    add(SheetOption(tr("Next episode"), listOfNotNull(nextUp.episodeLabel, nextUp.name).joinToString(" · "), false) to listOf(nextUp))
                 }
                 if (todo.isNotEmpty()) {
-                    add(SheetOption("All of ${seasonName ?: "this season"}", "${todo.size} episodes, one after another", false) to todo)
+                    add(SheetOption(tr("All of {0}", seasonName ?: tr("this season")), tr("{0} episodes, one after another", todo.size), false) to todo)
                 }
-                if (isEmpty()) add(SheetOption("Already downloaded", "See them in Settings → Downloads", false) to emptyList())
+                if (isEmpty()) add(SheetOption(tr("Already downloaded"), tr("See them in Settings → Downloads"), false) to emptyList())
             }
             dlSheet.value = {
                 OptionSheet(
-                    title = "Download",
+                    title = tr("Download"),
                     options = opts.map { it.first },
                     onSelect = { i -> close(); opts[i].second.takeIf { it.isNotEmpty() }?.let { start(it) } },
                     onDismiss = close,
@@ -831,19 +832,19 @@ private fun DownloadButton(item: Item, nextUp: Item?, seasonEpisodes: List<Item>
         if (rec == null) { start(listOf(item)); return@NovaButton }
         val removed = org.phoenicx.nova.download.Downloads.removedByAndroid(rec)
         val opts = buildList {
-            if (removed) add("Download again" to "retry")
-            else if (rec.done) add("Play offline" to "play")
-            if (rec.state == "failed") add("Try again" to "retry")
-            add((if (rec.done) "Delete download" else "Stop and delete") to "delete")
+            if (removed) add(tr("Download again") to "retry")
+            else if (rec.done) add(tr("Play offline") to "play")
+            if (rec.state == "failed") add(tr("Try again") to "retry")
+            add((if (rec.done) tr("Delete download") else tr("Stop and delete")) to "delete")
         }
         dlSheet.value = {
             OptionSheet(
                 title = rec.name,
                 options = opts.map { (l, k) ->
                     SheetOption(l, when (k) {
-                        "delete" -> if (rec.doneBytes > 0 && !removed) "Frees ${org.phoenicx.nova.download.formatSize(rec.doneBytes)}" else ""
-                        "retry" -> if (removed) "Android removed it to free up space" else rec.error ?: ""
-                        else -> "No internet needed"
+                        "delete" -> if (rec.doneBytes > 0 && !removed) tr("Frees {0}", org.phoenicx.nova.download.formatSize(rec.doneBytes)) else ""
+                        "retry" -> if (removed) tr("Android removed it to free up space") else rec.error ?: ""
+                        else -> tr("No internet needed")
                     }, false)
                 },
                 onSelect = { i ->

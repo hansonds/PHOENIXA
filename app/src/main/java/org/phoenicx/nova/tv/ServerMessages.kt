@@ -1,5 +1,6 @@
 package org.phoenicx.nova.tv
 
+import org.phoenicx.nova.i18n.tr
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -164,7 +165,7 @@ fun ServerMessageBanner() {
                     Spacer(Modifier.height(6.dp))
                     Text(m.body, style = NovaType.Body, color = Nova.TextDim, maxLines = 8, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(8.dp))
-                    Text("Message from your server", style = NovaType.Label, color = Nova.TextFaint)
+                    Text(tr("Message from your server"), style = NovaType.Label, color = Nova.TextFaint)
                 }
                 Spacer(Modifier.width(2.dp))
             }

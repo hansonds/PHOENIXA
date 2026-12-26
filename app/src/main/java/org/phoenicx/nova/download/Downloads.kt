@@ -1,5 +1,6 @@
 package org.phoenicx.nova.download
 
+import org.phoenicx.nova.i18n.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -199,16 +200,16 @@ object Downloads {
         val api = app().api
         if (get(item.id) != null) return@withContext null
         // The server owner decides who may download
-        val (code, body) = runCatching { api.raw("GET", "/Users/${api.userId}") }.getOrElse { return@withContext "Couldn't reach the server" }
+        val (code, body) = runCatching { api.raw("GET", "/Users/${api.userId}") }.getOrElse { return@withContext tr("Couldn't reach the server") }
         if (code == 200) {
             val allowed = runCatching { JSONObject(body).optJSONObject("Policy")?.optBoolean("EnableContentDownloading", true) }.getOrNull() ?: true
-            if (!allowed) return@withContext "Your account isn't allowed to download. The server owner can turn on \"Allow media downloading\" for you (Dashboard → Users)."
+            if (!allowed) return@withContext tr("Your account isn't allowed to download. The server owner can turn on \"Allow media downloading\" for you (Dashboard → Users).")
         }
         val full = runCatching { api.item(item.id) }.getOrElse { item }
         val ms = full.mediaSources.firstOrNull { it.id == sel?.mediaSourceId } ?: full.mediaSources.firstOrNull()
         val size = ms?.size ?: 0L
         if (size > 0 && size + 300L * 1024 * 1024 > freeBytes()) {
-            return@withContext "Not enough space: it needs ${formatSize(size)}, your phone has ${formatSize(freeBytes())} free."
+            return@withContext tr("Not enough space: it needs {0}, your phone has {1} free.", formatSize(size), formatSize(freeBytes()))
         }
         val rec = DownloadRec(
             id = full.id, name = full.name, type = full.type, year = full.year, overview = full.overview,
@@ -338,8 +339,8 @@ object Downloads {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Progress of movies and episodes downloading for offline viewing"
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Downloads"), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = tr("Progress of movies and episodes downloading for offline viewing")
                 })
             }
         }
@@ -379,13 +380,13 @@ fun formatSize(b: Long): String = when {
 /** Downloads the waiting titles one after another in the background (screen off is fine; resumes after a dropped connection) */
 class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     private val notifId = 0x0D10AD
-    private var currentTitle = "Downloading"
+    private var currentTitle = tr("Downloading")
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = info("Preparing download…", 0)
+    override suspend fun getForegroundInfo(): ForegroundInfo = info(tr("Preparing download…"), 0)
 
     private fun info(text: String, percent: Int, indeterminate: Boolean = percent == 0): ForegroundInfo {
         Downloads.channel(applicationContext)
-        val n = Downloads.notification(applicationContext, "Downloading · $currentTitle", text, percent, ongoing = true, indeterminate = indeterminate)
+        val n = Downloads.notification(applicationContext, tr("Downloading · {0}", currentTitle), text, percent, ongoing = true, indeterminate = indeterminate)
         return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else ForegroundInfo(notifId, n)
     }
@@ -394,7 +395,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         Downloads.ensureLoaded()
-        runCatching { setForeground(info("Starting…", 0)) }
+        runCatching { setForeground(info(tr("Starting…"), 0)) }
         while (isActive) {
             val next = Downloads.waiting().minByOrNull { it.addedAt }
                 ?: break
@@ -406,14 +407,14 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 if (gone(next.id)) { Downloads.dir(next.id).takeIf { Downloads.all.value.none { r -> r.id == next.id } }?.deleteRecursively(); continue }
                 if (e is java.io.IOException && runAttemptCount < 8) {
                     // Connection dropped: try again a little later, from where it stopped
-                    Downloads.update(next.id) { it.copy(state = "queued", error = "Connection lost, trying again…") }
+                    Downloads.update(next.id) { it.copy(state = "queued", error = tr("Connection lost, trying again…")) }
                     return@withContext Result.retry()
                 }
-                Downloads.update(next.id) { it.copy(state = "failed", error = e.message ?: "Download failed") }
+                Downloads.update(next.id) { it.copy(state = "failed", error = e.message ?: tr("Download failed")) }
                 runCatching {
                     androidx.core.app.NotificationManagerCompat.from(applicationContext).notify(
                         ("done" + next.id).hashCode(),
-                        Downloads.notification(applicationContext, "Download failed", next.title + " · tap to try again in Downloads", 0, ongoing = false),
+                        Downloads.notification(applicationContext, tr("Download failed"), next.title + " " + tr("· tap to try again in Downloads"), 0, ongoing = false),
                     )
                 }
             }
@@ -429,7 +430,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val sel = PlaySelection(mediaSourceId = rec.mediaSourceId, audioIndex = rec.audioIndex, subtitleIndex = rec.subtitleIndex)
         val src = api.playbackInfo(id, 0, DeviceProfile.get(progressive = false), allowDirect = true, forceDirect = true, sel = sel)
         if (src.isTranscoding) {
-            Downloads.update(id) { it.copy(state = "failed", error = "This video can't be downloaded as it is") }
+            Downloads.update(id) { it.copy(state = "failed", error = tr("This video can't be downloaded as it is")) }
             return
         }
         val dir = Downloads.makeDir(id)
@@ -447,9 +448,9 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val client = api.http.newBuilder().readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
         client.newCall(req).execute().use { r ->
             if (r.code != 416) {
-                if (!r.isSuccessful) error("The server answered ${r.code}")
+                if (!r.isSuccessful) error(tr("The server answered {0}", r.code))
                 if (have > 0 && r.code != 206) have = 0   // the server ignored the resume: start over
-                val body = r.body ?: error("Empty answer")
+                val body = r.body ?: error(tr("Empty answer"))
                 val total = if (r.code == 206) have + body.contentLength() else body.contentLength()
                 if (total > 0) Downloads.update(id) { it.copy(totalBytes = total) }
                 RandomAccessFile(part, "rw").use { out ->
@@ -475,9 +476,9 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                             val pct = if (total > 0) ((have * 100) / total).toInt() else 0
                             val waiting = Downloads.waiting().count { r -> r.id != id }
                             val text = buildString {
-                                append(if (total > 0) "$pct% · ${formatSize(have)} of ${formatSize(total)}" else formatSize(have))
+                                append(if (total > 0) tr("{0}% · {1} of {2}", pct, formatSize(have), formatSize(total)) else formatSize(have))
                                 append(" · ${formatSize(speed)}/s")
-                                if (waiting > 0) append(" · $waiting more waiting")
+                                if (waiting > 0) append(" " + tr("· {0} more waiting", waiting))
                             }
                             runCatching { setForeground(info(text, pct, indeterminate = total <= 0)) }
                         }
@@ -486,7 +487,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             }
         }
         if (gone(id)) { Downloads.dir(id).deleteRecursively(); return }
-        if (!part.renameTo(final)) error("Couldn't save the file")
+        if (!part.renameTo(final)) error(tr("Couldn't save the file"))
 
         // Subtitle files that sit next to the video on the server
         val subFiles = src.externalSubs.mapIndexedNotNull { i, s ->
@@ -500,7 +501,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         runCatching {
             androidx.core.app.NotificationManagerCompat.from(applicationContext).notify(
                 ("done" + id).hashCode(),
-                Downloads.notification(applicationContext, "Downloaded", rec.title + " · ready to watch offline", 100, ongoing = false),
+                Downloads.notification(applicationContext, tr("Downloaded"), rec.title + " " + tr("· ready to watch offline"), 100, ongoing = false),
             )
         }
     }

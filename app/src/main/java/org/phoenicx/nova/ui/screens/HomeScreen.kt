@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.screens
 
+import org.phoenicx.nova.i18n.tr
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -152,7 +153,7 @@ class HomeState {
                         val key = "latest-${lib.id}"
                         // (No answer for one library: keep the row it had)
                         val items = d.await() ?: rows.firstOrNull { it.key == key }?.items ?: return@mapNotNull null
-                        HomeRow(key, "Recently Added · ${lib.name}", items, landscape = false, playOnClick = false)
+                        HomeRow(key, tr("Recently Added · {0}", lib.name), items, landscape = false, playOnClick = false)
                     }.filter { it.items.isNotEmpty() }
                 show(rows.filter { it.key == "resume" || it.key == "next" } + fresh + rows.filter { it.key == "fav" })
             }
@@ -182,12 +183,12 @@ class HomeState {
                 val favD = async { runCatching { api.favorites() }.getOrDefault(emptyList()) }
 
                 val list = mutableListOf<HomeRow>()
-                list += HomeRow("resume", "Continue Watching", resumeD.await(), landscape = true, playOnClick = true)
-                list += HomeRow("next", "Next Up", nextD.await(), landscape = true, playOnClick = true)
+                list += HomeRow("resume", tr("Continue Watching"), resumeD.await(), landscape = true, playOnClick = true)
+                list += HomeRow("next", tr("Next Up"), nextD.await(), landscape = true, playOnClick = true)
                 latestD.forEach { (lib, d) ->
-                    list += HomeRow("latest-${lib.id}", "Recently Added · ${lib.name}", d.await(), landscape = false, playOnClick = false)
+                    list += HomeRow("latest-${lib.id}", tr("Recently Added · {0}", lib.name), d.await(), landscape = false, playOnClick = false)
                 }
-                list += HomeRow("fav", "My Favorites", favD.await(), landscape = false, playOnClick = false)
+                list += HomeRow("fav", tr("My Favorites"), favD.await(), landscape = false, playOnClick = false)
                 featured = featD.await()
                 show(list.filter { it.items.isNotEmpty() })
                 if (heroIndex >= featured.size) heroIndex = 0
@@ -201,8 +202,8 @@ class HomeState {
                     val row = HomeRow(key, title, items, landscape = true, playOnClick = true)
                     if (i >= 0) updated[i] = row else updated.add(pos.coerceAtMost(updated.size), row)
                 }
-                upsert("resume", "Continue Watching", r, 0)
-                upsert("next", "Next Up", n, if (updated.firstOrNull()?.key == "resume") 1 else 0)
+                upsert("resume", tr("Continue Watching"), r, 0)
+                upsert("next", tr("Next Up"), n, if (updated.firstOrNull()?.key == "resume") 1 else 0)
                 // The other rows: fresh watched ticks and progress, and the current favourites
                 runCatching {
                     val others = updated.filter { it.key != "resume" && it.key != "next" && it.key != "fav" }
@@ -218,7 +219,7 @@ class HomeState {
                     when {
                         favs.isEmpty() -> if (i >= 0) updated.removeAt(i)
                         i >= 0 -> updated[i] = updated[i].copy(items = favs)
-                        else -> updated.add(HomeRow("fav", "My Favorites", favs, landscape = false, playOnClick = false))
+                        else -> updated.add(HomeRow("fav", tr("My Favorites"), favs, landscape = false, playOnClick = false))
                     }
                 }
                 show(updated)
@@ -226,7 +227,7 @@ class HomeState {
             loaded = true
             lastRefresh = System.currentTimeMillis()
         } catch (e: Exception) {
-            if (!loaded) error = e.message ?: "Couldn't reach your server"
+            if (!loaded) error = e.message ?: tr("Couldn't reach your server")
         }
         Unit
     }
@@ -277,12 +278,12 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
         Column(Modifier.fillMaxSize()) {
             TopNav(nav, Screen.Home)
             if (state.error != null) {
-                CenterMessage("Can't reach the server", state.error) {
-                    NovaButton("Try again", primary = true, onClick = { scope.launch { state.load(true); nav.libraries.value = state.libsCache } })
+                CenterMessage(tr("Can't reach the server"), state.error) {
+                    NovaButton(tr("Try again"), primary = true, onClick = { scope.launch { state.load(true); nav.libraries.value = state.libsCache } })
                     // No internet (travelling)? Your downloads still play
                     if (!NovaApp.instance.isTv && org.phoenicx.nova.download.Downloads.mine().any { it.done && !org.phoenicx.nova.download.Downloads.removedByAndroid(it) }) {
                         androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
-                        NovaButton("Watch downloads", Icons.Outlined.DownloadForOffline) { nav.push(Screen.Downloads) }
+                        NovaButton(tr("Watch downloads"), Icons.Outlined.DownloadForOffline) { nav.push(Screen.Downloads) }
                     }
                 }
             } else org.phoenicx.nova.ui.components.SkeletonHome()
@@ -440,10 +441,10 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                                     ) {
                                         val resume = heroItem.playbackPositionTicks > 0 && !heroItem.played
                                         NovaButton(
-                                            if (resume) "Resume" else "Play", Icons.Filled.PlayArrow, primary = true,
+                                            if (resume) tr("Resume") else tr("Play"), Icons.Filled.PlayArrow, primary = true,
                                             focusRequester = heroRequester, onFocused = { focusedBtn = 0 },
                                         ) { Launcher.play(context, scope, heroItem) }
-                                        NovaButton("More Info", Icons.Outlined.Info, onFocused = { focusedBtn = 1 }) {
+                                        NovaButton(tr("More Info"), Icons.Outlined.Info, onFocused = { focusedBtn = 1 }) {
                                             nav.push(Screen.Detail(heroItem.id))
                                         }
                                         var fav by remember(heroItem.id) { mutableStateOf(heroItem.isFavorite) }
@@ -570,7 +571,7 @@ private fun HeroInfo(item: Item) {
         val glass = true
         Column(Modifier.widthIn(max = 620.dp)) {
             Text(
-                if (it.isSeries) "✦  FEATURED SERIES" else "✦  FEATURED FILM",
+                if (it.isSeries) tr("✦  FEATURED SERIES") else tr("✦  FEATURED FILM"),
                 style = NovaType.Caption, color = Nova.Cyan,
                 modifier = if (glass) Modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f))
                     .padding(horizontal = 10.dp, vertical = 4.dp) else Modifier,

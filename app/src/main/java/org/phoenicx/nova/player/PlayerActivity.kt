@@ -2,6 +2,7 @@
 
 package org.phoenicx.nova.player
 
+import org.phoenicx.nova.i18n.tr
 import androidx.compose.material.icons.outlined.DeleteOutline
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -322,7 +323,7 @@ class PlayerActivity : ComponentActivity() {
         b.setActions(listOf(
             android.app.RemoteAction(
                 android.graphics.drawable.Icon.createWithResource(this, if (playing) org.phoenicx.nova.R.drawable.ic_pip_pause else org.phoenicx.nova.R.drawable.ic_pip_play),
-                if (playing) "Pause" else "Play", if (playing) "Pause" else "Play", pi,
+                if (playing) tr("Pause") else tr("Play"), if (playing) tr("Pause") else tr("Play"), pi,
             )
         ))
         if (android.os.Build.VERSION.SDK_INT >= 31) b.setSeamlessResizeEnabled(true)
@@ -794,7 +795,7 @@ private fun PlayerScreen(
                 ) {
                     Icon(Icons.Outlined.LockOpen, null, tint = Nova.Cyan, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("Tap to unlock", style = NovaType.Button, color = Color.White)
+                    Text(tr("Tap to unlock"), style = NovaType.Button, color = Color.White)
                 }
             }
         }
@@ -817,7 +818,7 @@ private fun PlayerScreen(
             Box(Modifier.align(Alignment.Center).size(90.dp)) { NovaLoader() }
             if (c.reconnecting) {
                 Text(
-                    "Connection lost · reconnecting…", style = NovaType.Label, color = Color.White,
+                    tr("Connection lost · reconnecting…"), style = NovaType.Label, color = Color.White,
                     modifier = Modifier.align(Alignment.Center).padding(top = 130.dp)
                         .background(Nova.BgDeep.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
                         .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -872,7 +873,7 @@ private fun PlayerScreen(
                 SubLookPanel(c) { which -> panel = Panel.None; showInfo = false; overlay = false; adjust.start(which) }
             } else {
                 TrackPanel(c, if (panel == Panel.Audio) C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT,
-                    title = if (panel == Panel.Audio) "Audio" else "Subtitles",
+                    title = if (panel == Panel.Audio) tr("Audio") else tr("Subtitles"),
                     onDone = { panel = Panel.None },
                     onFindOnline = if (panel == Panel.Subtitles && !c.offline) ({ panel = Panel.SubSearch }) else null,
                     onPanel = { panel = it })
@@ -901,21 +902,20 @@ private fun PlayerScreen(
                     ) {
                         Icon(Icons.Outlined.DeleteOutline, null, tint = Nova.Cyan, modifier = Modifier.size(36.dp))
                         Spacer(Modifier.height(12.dp))
-                        Text("Finished watching?", style = NovaType.Title, color = Nova.Text)
+                        Text(tr("Finished watching?"), style = NovaType.Title, color = Nova.Text)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Delete ${item0?.name ?: tr("this")} from your downloads" +
-                                (rec?.let { " to free " + org.phoenicx.nova.download.formatSize(it.doneBytes) } ?: "") + ".",
+                            (item0?.name ?: "").let { n -> rec?.let { tr("Delete {0} from your downloads to free {1}?", n, org.phoenicx.nova.download.formatSize(it.doneBytes)) } ?: tr("Delete {0} from your downloads?", n) },
                             style = NovaType.Body, color = Nova.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                         Spacer(Modifier.height(20.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            NovaButton("Delete download", Icons.Outlined.DeleteOutline, primary = true) {
+                            NovaButton(tr("Delete download"), Icons.Outlined.DeleteOutline, primary = true) {
                                 item0?.let { org.phoenicx.nova.download.Downloads.delete(it.id) }
                                 showAsk = false
                                 onExit()
                             }
-                            NovaButton("Keep it", focusRequester = keepReq) { showAsk = false }
+                            NovaButton(tr("Keep it"), focusRequester = keepReq) { showAsk = false }
                         }
                     }
                 }
@@ -927,17 +927,17 @@ private fun PlayerScreen(
                 Modifier.align(Alignment.Center).background(Nova.Bg.copy(alpha = 0.90f), RoundedCornerShape(22.dp)).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Can't play this", style = NovaType.Title, color = Nova.Text)
+                Text(tr("Can't play this"), style = NovaType.Title, color = Nova.Text)
                 Spacer(Modifier.height(8.dp))
                 Text(err, style = NovaType.Body, color = Nova.TextDim)
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Try again the same way (with "Direct play only" on, it stays direct play)
-                    NovaButton("Try again", primary = true, focusRequester = goBackRequester) { c.retry() }
+                    NovaButton(tr("Try again"), primary = true, focusRequester = goBackRequester) { c.retry() }
                     if (!NovaApp.instance.prefs.directPlayOnly && c.mode == StreamMode.Direct) {
-                        NovaButton("Try with transcoding") { c.retryTranscoding() }
+                        NovaButton(tr("Try with transcoding")) { c.retryTranscoding() }
                     }
-                    NovaButton("Go back") { onExit() }
+                    NovaButton(tr("Go back")) { onExit() }
                 }
             }
         }
@@ -974,20 +974,20 @@ private fun Overlay(
             Modifier.padding(start = 48.dp, top = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RoundIcon(Icons.Outlined.ClosedCaption, "Subtitles") { onPanel(Panel.Subtitles) }
-            RoundIcon(Icons.Outlined.SurroundSound, "Audio") { onPanel(Panel.Audio) }
-            RoundIcon(Icons.Outlined.Speed, "Speed", active = c.speed != 1f) { onPanel(Panel.Speed) }
+            RoundIcon(Icons.Outlined.ClosedCaption, tr("Subtitles")) { onPanel(Panel.Subtitles) }
+            RoundIcon(Icons.Outlined.SurroundSound, tr("Audio")) { onPanel(Panel.Audio) }
+            RoundIcon(Icons.Outlined.Speed, tr("Speed"), active = c.speed != 1f) { onPanel(Panel.Speed) }
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            RoundIcon(Icons.Outlined.AspectRatio, "Screen size", active = c.videoFit != 0) {
+            RoundIcon(Icons.Outlined.AspectRatio, tr("Screen size"), active = c.videoFit != 0) {
                 c.cycleFit()
                 android.widget.Toast.makeText(ctx, c.videoFitLabel, android.widget.Toast.LENGTH_SHORT).show()
             }
-            if (c.nextEpisode != null) RoundIcon(Icons.Filled.SkipNext, "Next episode") { c.playNext() }
-            RoundIcon(Icons.Outlined.Groups, "Watch together", active = org.phoenicx.nova.syncplay.SyncPlay.group.value != null) {
+            if (c.nextEpisode != null) RoundIcon(Icons.Filled.SkipNext, tr("Next episode")) { c.playNext() }
+            RoundIcon(Icons.Outlined.Groups, tr("Watch together"), active = org.phoenicx.nova.syncplay.SyncPlay.group.value != null) {
                 org.phoenicx.nova.syncplay.SyncPlay.sheet.value = org.phoenicx.nova.syncplay.SyncPlay.SheetRequest(item)
             }
-            RoundIcon(Icons.Outlined.Info, "Info", active = showInfo) { onInfo() }
-            if (onLock != null) RoundIcon(Icons.Outlined.Lock, "Lock screen") { onLock() }
+            RoundIcon(Icons.Outlined.Info, tr("Info"), active = showInfo) { onInfo() }
+            if (onLock != null) RoundIcon(Icons.Outlined.Lock, tr("Lock screen")) { onLock() }
         }
         if (c.mode != StreamMode.Direct) {
             Text(
@@ -1000,13 +1000,13 @@ private fun Overlay(
         if (showInfo && item != null) {
             Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 104.dp)) {
                 Column(Modifier.weight(1f).padding(end = 48.dp)) {
-                    Text("SYNOPSIS", style = NovaType.Caption, color = Nova.TextFaint)
+                    Text(tr("SYNOPSIS"), style = NovaType.Caption, color = Nova.TextFaint)
                     Spacer(Modifier.height(12.dp))
                     Text(item.overview, style = NovaType.Body.copy(fontSize = 17.sp, lineHeight = 27.sp), color = Nova.Text,
                         maxLines = 7, overflow = TextOverflow.Ellipsis)
                 }
                 Column(Modifier.width(340.dp)) {
-                    Text("CAST & CREW", style = NovaType.Caption, color = Nova.TextFaint)
+                    Text(tr("CAST & CREW"), style = NovaType.Caption, color = Nova.TextFaint)
                     Spacer(Modifier.height(10.dp))
                     LazyColumn(Modifier.height(270.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(item.people.take(20)) { p ->
@@ -1053,7 +1053,7 @@ private fun Overlay(
                 if (c.duration > 0) {
                     val ends = SimpleDateFormat("h:mm a", org.phoenicx.nova.i18n.I18n.locale)
                         .format(Date(System.currentTimeMillis() + (c.duration - c.position)))
-                    Text("Ends at $ends   ·   ", style = NovaType.Label, color = Nova.TextFaint)
+                    Text(tr("Ends at {0}   ·", ends) + "   ", style = NovaType.Label, color = Nova.TextFaint)
                 }
                 Text("-" + formatTime(c.duration - c.position), style = NovaType.Label, color = Nova.TextDim)
             }
@@ -1229,9 +1229,9 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
     if (!remember(c.tracksVersion) { c.firstSubOn() }) {
         val go = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(80); runCatching { go.requestFocus() } }
-        PanelFrame("Second subtitle", "Shown together with the first one") {
-            item { Text("Subtitles are off. Turn on the first one, then come back here for the second.", style = NovaType.Body, color = Nova.TextDim) }
-            item { PanelRow("Choose the first subtitle", requester = go) { onFirst() } }
+        PanelFrame(tr("Second subtitle"), tr("Shown together with the first one")) {
+            item { Text(tr("Subtitles are off. Turn on the first one, then come back here for the second."), style = NovaType.Body, color = Nova.TextDim) }
+            item { PanelRow(tr("Choose the first subtitle"), requester = go) { onFirst() } }
         }
         return
     }
@@ -1240,11 +1240,11 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val none = options.none { it.selected }
-    PanelFrame("Second subtitle", "Shown together with the first one") {
+    PanelFrame(tr("Second subtitle"), tr("Shown together with the first one")) {
         // (First, so it's seen: on a phone the end of the list is below the screen)
         if (pictures.isNotEmpty() || options.isEmpty()) item {
-            val why = if (pictures.isNotEmpty()) "Some subtitles of this video can't be added as the second one: they are pictures, not text."
-            else "This video has no other subtitle to add."
+            val why = if (pictures.isNotEmpty()) tr("Some subtitles of this video can't be added as the second one: they are pictures, not text.")
+            else tr("This video has no other subtitle to add.")
             val warning: @Composable () -> Unit = {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
                     Icon(Icons.Outlined.WarningAmber, null, tint = Nova.Gold, modifier = Modifier.size(20.dp))
@@ -1253,10 +1253,10 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
                         Text(why, style = NovaType.Label, color = Nova.Text)
                         if (onFindOnline != null) {
                             Spacer(Modifier.height(6.dp))
-                            Text("To add another one, search online  ›", style = NovaType.Button, color = Nova.Gold)
+                            Text(tr("To add another one, search online  ›"), style = NovaType.Button, color = Nova.Gold)
                         } else {
                             Spacer(Modifier.height(6.dp))
-                            Text("To search online, play it from the server instead of the download.", style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim)
+                            Text(tr("To search online, play it from the server instead of the download."), style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim)
                         }
                     }
                 }
@@ -1265,7 +1265,7 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
                 Box(Modifier.background(Nova.Gold.copy(alpha = if (focused) 0.28f else 0.12f)).border(1.dp, Nova.Gold.copy(alpha = 0.4f), RoundedCornerShape(14.dp))) { warning() }
             } else Box(Modifier.background(Nova.Gold.copy(alpha = 0.12f), RoundedCornerShape(14.dp))) { warning() }
         }
-        item { PanelRow("Off", selected = none, requester = if (none) first else null) { c.selectSecond(null); onDone() } }
+        item { PanelRow(tr("Off"), selected = none, requester = if (none) first else null) { c.selectSecond(null); onDone() } }
         items(options.size) { i ->
             val o = options[i]
             PanelRow(o.label, o.detail, selected = o.selected, requester = if (o.selected) first else null) { c.selectSecond(o); onDone() }
@@ -1278,13 +1278,13 @@ private fun SecondSubPanel(c: PlayerController, onFindOnline: (() -> Unit)?, onD
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(pictures[i].first, style = NovaType.Button, color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(pictures[i].second, "Can't be added").filter { it.isNotEmpty() }.joinToString(" · "),
+                    Text(listOf(pictures[i].second, tr("Can't be added")).filter { it.isNotEmpty() }.joinToString(" · "),
                         style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Icon(Icons.Outlined.Block, null, tint = Nova.TextFaint, modifier = Modifier.size(18.dp))
             }
         }
-        if (pictures.isEmpty() && options.isNotEmpty() && onFindOnline != null) item { PanelRow("Find another online", "Malayalam, English and more", Icons.Outlined.Search) { onFindOnline() } }
+        if (pictures.isEmpty() && options.isNotEmpty() && onFindOnline != null) item { PanelRow(tr("Find another online"), tr("Malayalam, English and more"), Icons.Outlined.Search) { onFindOnline() } }
     }
 }
 
@@ -1294,16 +1294,16 @@ private fun SubLookPanel(c: PlayerController, onAdjust: (Int) -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val two = c.secondOn
-    val how = if (NovaApp.instance.isTv) "With the arrows on the remote" else "With your fingers on the screen"
-    PanelFrame("Subtitle look", "For every video on this device") {
-        item { PanelRow(if (two) "Move and resize the first" else "Move and resize", how, requester = first) { onAdjust(1) } }
+    val how = if (NovaApp.instance.isTv) tr("With the arrows on the remote") else tr("With your fingers on the screen")
+    PanelFrame(tr("Subtitle look"), tr("For every video on this device")) {
+        item { PanelRow(if (two) tr("Move and resize the first") else tr("Move and resize"), how, requester = first) { onAdjust(1) } }
         if (two) {
-            item { PanelRow("Move and resize the second", how) { onAdjust(2) } }
-            item { PanelRow("Place", if (SubLook.together) "Both together" else "Apart, one at the top") { SubLook.toggleTogether() } }
+            item { PanelRow(tr("Move and resize the second"), how) { onAdjust(2) } }
+            item { PanelRow(tr("Place"), if (SubLook.together) tr("Both together") else tr("Apart, one at the top")) { SubLook.toggleTogether() } }
         }
-        item { PanelRow(if (two) "Colour of the first" else "Colour", tr(SubLook.colours[SubLook.colour1].first)) { SubLook.nextColour(false) } }
-        if (two) item { PanelRow("Colour of the second", tr(SubLook.colours[SubLook.colour2].first)) { SubLook.nextColour(true) } }
-        item { PanelRow("Back to normal", "Size, place and colour") { SubLook.reset() } }
+        item { PanelRow(if (two) tr("Colour of the first") else tr("Colour"), tr(SubLook.colours[SubLook.colour1].first)) { SubLook.nextColour(false) } }
+        if (two) item { PanelRow(tr("Colour of the second"), tr(SubLook.colours[SubLook.colour2].first)) { SubLook.nextColour(true) } }
+        item { PanelRow(tr("Back to normal"), tr("Size, place and colour")) { SubLook.reset() } }
     }
 }
 
@@ -1326,7 +1326,7 @@ private fun TrackPanel(
         Text(title, style = NovaType.Title, color = Nova.Text)
         Spacer(Modifier.height(18.dp))
         if (options.isEmpty()) {
-            Text("No tracks available", style = NovaType.Body, color = Nova.TextDim)
+            Text(tr("No tracks available"), style = NovaType.Body, color = Nova.TextDim)
         }
         // A second one next to the first, and how they look: always there, so they can be found
         val subsOn = type == C.TRACK_TYPE_TEXT && options.size > 1
@@ -1334,8 +1334,8 @@ private fun TrackPanel(
         if (subsOn) {
             val now = remember(c.tracksVersion) { c.secondTracks().firstOrNull { it.selected }?.label }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { PanelRow("Second subtitle", now ?: "Off") { onPanel(Panel.SecondSub) } }
-                Box(Modifier.weight(1f)) { PanelRow("Appearance", "Size, place, colour") { onPanel(Panel.SubLook) } }
+                Box(Modifier.weight(1f)) { PanelRow(tr("Second subtitle"), now ?: tr("Off")) { onPanel(Panel.SecondSub) } }
+                Box(Modifier.weight(1f)) { PanelRow(tr("Appearance"), tr("Size, place, colour")) { onPanel(Panel.SubLook) } }
             }
             Spacer(Modifier.height(14.dp))
         }
@@ -1361,8 +1361,8 @@ private fun TrackPanel(
                         Icon(Icons.Outlined.Search, null, tint = Nova.Cyan, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Find subtitles online", style = NovaType.Button, color = Nova.Text, maxLines = 1)
-                            Text("Malayalam, English and more", style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim, maxLines = 1)
+                            Text(tr("Find subtitles online"), style = NovaType.Button, color = Nova.Text, maxLines = 1)
+                            Text(tr("Malayalam, English and more"), style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextDim, maxLines = 1)
                         }
                     }
                 }
@@ -1417,10 +1417,10 @@ private fun SubSearchPanel(c: PlayerController, second: Boolean = false, onDone:
             .border(1.dp, Nova.Stroke)
             .padding(28.dp)
     ) {
-        Text(if (lang == null) "Find subtitles" else "${org.phoenicx.nova.i18n.I18n.spoken(lang!!.second)} subtitles", style = NovaType.Title, color = Nova.Text)
+        Text(if (lang == null) tr("Find subtitles") else tr("{0} subtitles", org.phoenicx.nova.i18n.I18n.spoken(lang!!.second)), style = NovaType.Title, color = Nova.Text)
         Spacer(Modifier.height(6.dp))
         Text(
-            if (lang == null) "Pick a language" else "Best matches first",
+            if (lang == null) tr("Pick a language") else tr("Best matches first"),
             style = NovaType.Label, color = Nova.TextDim,
         )
         Spacer(Modifier.height(16.dp))
@@ -1437,19 +1437,19 @@ private fun SubSearchPanel(c: PlayerController, second: Boolean = false, onDone:
                         scope.launch {
                             val (list, err) = c.searchSubtitles(l.first)
                             results = list
-                            message = err ?: if (list.isEmpty()) "No ${org.phoenicx.nova.i18n.I18n.spoken(l.second)} subtitles found for this video. (Your server needs the OpenSubtitles plugin.)" else null
+                            message = err ?: if (list.isEmpty()) tr("No {0} subtitles found for this video. (Your server needs the OpenSubtitles plugin.)", org.phoenicx.nova.i18n.I18n.spoken(l.second)) else null
                         }
                     }
                 }
             } else if (results == null) {
-                item { Text("Searching…", style = NovaType.Body, color = Nova.TextDim) }
+                item { Text(tr("Searching…"), style = NovaType.Body, color = Nova.TextDim) }
             } else {
                 val list = results!!
                 items(list.size) { i ->
                     val r = list[i]
                     SubRow(r.name, r.detail, if (i == 0) first else null) {
                         if (busy) return@SubRow
-                        busy = true; message = "Downloading to your server…"
+                        busy = true; message = tr("Downloading to your server…")
                         scope.launch {
                             val err = c.downloadSubtitle(r, asSecond = second)
                             busy = false
@@ -1458,7 +1458,7 @@ private fun SubSearchPanel(c: PlayerController, second: Boolean = false, onDone:
                     }
                 }
                 item {
-                    SubRow("Other language", "", if (list.isEmpty()) first else null) { lang = null; results = null; message = null }
+                    SubRow(tr("Other language"), "", if (list.isEmpty()) first else null) { lang = null; results = null; message = null }
                 }
             }
         }
@@ -1488,7 +1488,7 @@ private fun SubRow(title: String, detail: String, requester: FocusRequester?, on
 private val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 private fun speedLabel(v: Float): String =
-    if (v == 1f) "Normal (1x)" else (if (v % 1f == 0f) "${v.toInt()}x" else "${v}x")
+    if (v == 1f) tr("Normal (1x)") else (if (v % 1f == 0f) "${v.toInt()}x" else "${v}x")
 
 @Composable
 private fun SpeedPanel(c: PlayerController, onDone: () -> Unit) {
@@ -1502,7 +1502,7 @@ private fun SpeedPanel(c: PlayerController, onDone: () -> Unit) {
             .border(1.dp, Nova.Stroke)
             .padding(28.dp)
     ) {
-        Text("Playback speed", style = NovaType.Title, color = Nova.Text)
+        Text(tr("Playback speed"), style = NovaType.Title, color = Nova.Text)
         Spacer(Modifier.height(18.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(speeds.size) { i ->
@@ -1648,16 +1648,16 @@ private fun QuickPanel(c: PlayerController, showInfo: Boolean, onPick: (Panel) -
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val rows = buildList<Triple<ImageVector, String, () -> Unit>> {
-        add(Triple(Icons.Outlined.ClosedCaption, "Subtitles") { onPick(Panel.Subtitles) })
-        add(Triple(Icons.Outlined.SurroundSound, "Audio") { onPick(Panel.Audio) })
-        add(Triple(Icons.Outlined.Speed, "Speed · " + speedLabel(c.speed)) { onPick(Panel.Speed) })
-        add(Triple(Icons.Outlined.AspectRatio, "Screen size · " + c.videoFitLabel) { c.cycleFit() })
-        if (c.nextEpisode != null) add(Triple(Icons.Filled.SkipNext, "Next episode") { onDone(); c.playNext() })
-        add(Triple(Icons.Outlined.Groups, if (org.phoenicx.nova.syncplay.SyncPlay.group.value != null) "Watch together · in a group" else "Watch together") {
+        add(Triple(Icons.Outlined.ClosedCaption, tr("Subtitles")) { onPick(Panel.Subtitles) })
+        add(Triple(Icons.Outlined.SurroundSound, tr("Audio")) { onPick(Panel.Audio) })
+        add(Triple(Icons.Outlined.Speed, tr("Speed ·") + " " + speedLabel(c.speed)) { onPick(Panel.Speed) })
+        add(Triple(Icons.Outlined.AspectRatio, tr("Screen size ·") + " " + c.videoFitLabel) { c.cycleFit() })
+        if (c.nextEpisode != null) add(Triple(Icons.Filled.SkipNext, tr("Next episode")) { onDone(); c.playNext() })
+        add(Triple(Icons.Outlined.Groups, if (org.phoenicx.nova.syncplay.SyncPlay.group.value != null) tr("Watch together · in a group") else tr("Watch together")) {
             onDone()
             org.phoenicx.nova.syncplay.SyncPlay.sheet.value = org.phoenicx.nova.syncplay.SyncPlay.SheetRequest(c.item)
         })
-        add(Triple(Icons.Outlined.Info, if (showInfo) "Hide info" else "Info") { onInfo() })
+        add(Triple(Icons.Outlined.Info, if (showInfo) tr("Hide info") else tr("Info")) { onInfo() })
     }
     Column(
         Modifier
@@ -1667,7 +1667,7 @@ private fun QuickPanel(c: PlayerController, showInfo: Boolean, onPick: (Panel) -
             .border(1.dp, Nova.Stroke)
             .padding(28.dp)
     ) {
-        Text("Quick options", style = NovaType.Title, color = Nova.Text)
+        Text(tr("Quick options"), style = NovaType.Title, color = Nova.Text)
         Spacer(Modifier.height(18.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(rows.size) { i ->

@@ -2,6 +2,7 @@
 
 package org.phoenicx.nova.player
 
+import org.phoenicx.nova.i18n.tr
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -110,7 +111,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     /** Picture size: 0 = Fit (whole picture), 1 = Zoom (fills the screen, edges cut), 2 = Stretch */
     /** Every video starts "Fit to screen"; a change (button, pinch) lasts for this video only */
     var videoFit by mutableStateOf(0); private set
-    val videoFitLabel: String get() = listOf("Fit to screen", "Zoom to fill", "Stretch")[videoFit]
+    val videoFitLabel: String get() = listOf(tr("Fit to screen"), tr("Zoom to fill"), tr("Stretch"))[videoFit]
 
     fun setFit(mode: Int) {
         videoFit = mode.coerceIn(0, 2)
@@ -120,7 +121,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
 
     fun changeSpeed(v: Float) {
         // SyncPlay: everyone has to move at the same pace
-        if (SyncPlay.inGroup && v != 1f) { SyncPlay.notice.value = System.nanoTime() to "Speed stays at 1× in SyncPlay"; return }
+        if (SyncPlay.inGroup && v != 1f) { SyncPlay.notice.value = System.nanoTime() to tr("Speed stays at 1× in SyncPlay"); return }
         speed = v
         player.setPlaybackSpeed(v)
         // Dolby / DTS sent straight to the TV or soundbar can't be sped up or slowed down.
@@ -257,7 +258,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                         // (Transcoding can take a while to start on a small server, so wait longer then)
                         delay(if (transcoding) 90_000 else 45_000)
                         if (player.playbackState == Player.STATE_BUFFERING && player.playWhenReady && error == null) {
-                            networkTrouble("The server is taking too long to respond.")
+                            networkTrouble(tr("The server is taking too long to respond."))
                         }
                     }
                 }
@@ -409,17 +410,17 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             bigJob = scope.launch {
                 val may = api.mayConvert()
                 if (currentId != id) return@launch
-                if (!may) { buffering = false; error = "$why The server doesn't convert videos for you. Choose a smaller version."; return@launch }
-                android.widget.Toast.makeText(context, "$why The server is converting it.", android.widget.Toast.LENGTH_LONG).show()
+                if (!may) { buffering = false; error = tr("{0} The server doesn't convert videos for you. Choose a smaller version.", why); return@launch }
+                android.widget.Toast.makeText(context, tr("{0} The server is converting it.", why), android.widget.Toast.LENGTH_LONG).show()
                 load(id, pos * 10_000, StreamMode.Hls, startPaused = paused)
             }
             return
         }
         player.stop()
         error = why + when {
-            offline -> " Delete this download and download a smaller version."
-            prefs.directPlayOnly -> " Choose a smaller version, or turn off Direct play only in Settings if your server can convert videos."
-            else -> " The server couldn't convert it for this device. Choose a smaller version."
+            offline -> " " + tr("Delete this download and download a smaller version.")
+            prefs.directPlayOnly -> " " + tr("Choose a smaller version, or turn off Direct play only in Settings if your server can convert videos.")
+            else -> " " + tr("The server couldn't convert it for this device. Choose a smaller version.")
         }
     }
 
@@ -429,7 +430,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         val v = src.streams.firstOrNull { it.type == "Video" } ?: return
         if (!DeviceProfile.heavyAv1(v.codec, v.width, v.height)) return
         av1Warned = currentId
-        android.widget.Toast.makeText(context, "This is a 4K AV1 file and this device has no AV1 chip, so it may stutter. Another version will play better.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(context, tr("This is a 4K AV1 file and this device has no AV1 chip, so it may stutter. Another version will play better."), android.widget.Toast.LENGTH_LONG).show()
     }
     private var av1Warned: String? = null
 
@@ -640,8 +641,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // Couldn't reach the server: try again a few times, then show the error
-                if (e is java.io.IOException && netRetries < maxRetries) networkTrouble(e.message ?: "Network error")
-                else error = (lastErrors + (e.message ?: "Couldn't start playback")).joinToString("\n")
+                if (e is java.io.IOException && netRetries < maxRetries) networkTrouble(e.message ?: tr("Network error"))
+                else error = (lastErrors + (e.message ?: tr("Couldn't start playback"))).joinToString("\n")
             }
         }
     }
@@ -651,7 +652,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
 
     /** Play a download from this phone's private storage */
     fun loadLocal(rec: org.phoenicx.nova.download.DownloadRec, startMs: Long) {
-        val src = org.phoenicx.nova.download.Downloads.sourceFor(rec) ?: run { error = "This download is missing. Delete it and download it again."; return }
+        val src = org.phoenicx.nova.download.Downloads.sourceFor(rec) ?: run { error = tr("This download is missing. Delete it and download it again."); return }
         progressJob?.cancel()
         loadJob?.cancel()
         retryJob?.cancel()
@@ -874,12 +875,12 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 val (label, detail) = if (js != null) Lang.label(js) else {
                     val lang = Lang.name(f.language)
                     val name = f.label?.takeIf { l -> !Lang.isJunkTitle(l) }
-                    val main = name ?: lang?.let { org.phoenicx.nova.i18n.I18n.spoken(it) } ?: "Unknown language"
+                    val main = name ?: lang?.let { org.phoenicx.nova.i18n.I18n.spoken(it) } ?: tr("Unknown language")
                     main to buildList {
                         if (name != null && lang != null && !name.contains(lang, true)) add(org.phoenicx.nova.i18n.I18n.spoken(lang))
                         f.sampleMimeType?.substringAfter('/')?.uppercase()?.let { add(it.replace("X-", "")) }
                         if (f.channelCount > 0) add(if (f.channelCount >= 6) "${f.channelCount - 1}.1" else "${f.channelCount}ch")
-                        if ((f.selectionFlags and C.SELECTION_FLAG_FORCED) != 0) add("Forced")
+                        if ((f.selectionFlags and C.SELECTION_FLAG_FORCED) != 0) add(tr("Forced"))
                     }.joinToString(" · ")
                 }
                 val sel = !disabled && g.isTrackSelected(i)
@@ -889,7 +890,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             }
         }
         if (type == C.TRACK_TYPE_TEXT) {
-            out.add(0, TrackOption("Off", "", disabled || !anySelected, null, -1))
+            out.add(0, TrackOption(tr("Off"), "", disabled || !anySelected, null, -1))
         }
         return out
     }
@@ -899,7 +900,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
      * so list every track the file has; picking one asks the server again from the same spot.
      */
     private fun transcodeTracks(type: Int, src: PlaybackSource): List<TrackOption> {
-        val kind = if (type == C.TRACK_TYPE_AUDIO) "Audio" else "Subtitle"
+        val kind = if (type == C.TRACK_TYPE_AUDIO) tr("Audio") else tr("Subtitle")
         val streams = src.streams.filter { it.type == kind }
         val cur = selection
         val chosen: Int = if (type == C.TRACK_TYPE_AUDIO) {
@@ -920,7 +921,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
             val (label, detail) = Lang.label(st)
             TrackOption(label, detail, st.index == chosen, null, -1, st.language, streamIndex = st.index)
         }.toMutableList()
-        if (type == C.TRACK_TYPE_TEXT) out.add(0, TrackOption("Off", "", chosen == -1, null, -1, streamIndex = -1))
+        if (type == C.TRACK_TYPE_TEXT) out.add(0, TrackOption(tr("Off"), "", chosen == -1, null, -1, streamIndex = -1))
         return out
     }
 
@@ -950,8 +951,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                 if (stuck < 7) return@repeat
                 stuck = 0
                 if (!again) { again = true; player.seekTo(player.currentPosition); return@repeat }
-                val text = if (before != null) "This device can't play that sound (${chosen.label}). Back to ${before.label}."
-                    else "This device can't play that sound (${chosen.label}). Please choose another."
+                val text = if (before != null) tr("This device can't play that sound ({0}). Back to {1}.", chosen.label, before.label)
+                    else tr("This device can't play that sound ({0}). Please choose another.", chosen.label)
                 android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
                 if (before != null) select(C.TRACK_TYPE_AUDIO, before, watch = false)
                 return@launch
@@ -1128,13 +1129,13 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
 
     // ---- Subtitles from the internet (the server's OpenSubtitles plugin) ----
     suspend fun searchSubtitles(lang3: String): Pair<List<org.phoenicx.nova.data.RemoteSubs.Result>, String?> {
-        val it = item ?: return emptyList<org.phoenicx.nova.data.RemoteSubs.Result>() to "Still loading, try again in a moment"
+        val it = item ?: return emptyList<org.phoenicx.nova.data.RemoteSubs.Result>() to tr("Still loading, try again in a moment")
         return org.phoenicx.nova.data.RemoteSubs.search(it.id, lang3)
     }
 
     /** Download it to the server, then switch to it right here. Returns an error message, or null. */
     suspend fun downloadSubtitle(sub: org.phoenicx.nova.data.RemoteSubs.Result, asSecond: Boolean = false): String? {
-        val cur = item ?: return "Still loading"
+        val cur = item ?: return tr("Still loading")
         val (added, err) = org.phoenicx.nova.data.RemoteSubs.download(cur.id, source?.mediaSourceId, sub)
         if (added == null) return err
         // Every track may have a new number now: keep the sound and the first subtitle on the same ones

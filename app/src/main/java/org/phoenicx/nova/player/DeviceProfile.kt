@@ -1,5 +1,6 @@
 package org.phoenicx.nova.player
 
+import org.phoenicx.nova.i18n.tr
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaCodecList
 import android.os.Build
@@ -93,8 +94,8 @@ object DeviceProfile {
         val most = listOf("4K" to (3840 to 2160), "1440p" to (2560 to 1440), "1080p" to (1920 to 1080), "720p" to (1280 to 720))
             .firstOrNull { (_, s) -> fits(mime, s.first, s.second) }?.first
         val name = sizeName(width, height)
-        return if (most == null || most == name) "This $name video is too large for this device."
-        else "This video is $name and this device plays up to $most."
+        return if (most == null || most == name) tr("This {0} video is too large for this device.", name)
+        else tr("This video is {0} and this device plays up to {1}.", name, most)
     }
 
     /** HDR formats the screen (TV, or the phone's own display) says it can show. */

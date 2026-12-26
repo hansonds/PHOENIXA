@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.screens
 
+import org.phoenicx.nova.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,14 +75,14 @@ fun SeasonsScreen(nav: Navigator) {
 
     Column(Modifier.fillMaxSize()) {
         TopNav(nav, Screen.Settings)
-        PageHeader("Seasonal themes", null) {}
+        PageHeader(tr("Seasonal themes"), null) {}
         LazyColumn(
             contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 4.dp, bottom = Lay.listBottom(120.dp)),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 Text(
-                    "Decorates the Home banner on festival days, then goes away by itself. Your own theme and colours stay as they are, and nothing shows over a film.",
+                    tr("Decorates the Home banner on festival days, then goes away by itself. Your own theme and colours stay as they are, and nothing shows over a film."),
                     style = NovaType.Body, color = Nova.TextDim, modifier = Modifier.padding(bottom = 6.dp),
                 )
                 FocusSurface(
@@ -93,12 +94,12 @@ fun SeasonsScreen(nav: Navigator) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Whose festivals", style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(tr("Whose festivals"), style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 when {
-                                    Season.auto -> "Chosen by the country this device is in. Greetings are in the language of that region"
-                                    region == Region.Off -> "Home stays plain on every day"
-                                    else -> "Chosen by you. It stays like this wherever you are"
+                                    Season.auto -> tr("Chosen by the country this device is in. Greetings are in the language of that region")
+                                    region == Region.Off -> tr("Home stays plain on every day")
+                                    else -> tr("Chosen by you. It stays like this wherever you are")
                                 },
                                 style = NovaType.Label, color = Nova.TextDim,
                             )
@@ -108,7 +109,7 @@ fun SeasonsScreen(nav: Navigator) {
                     }
                 }
                 Text(
-                    if (region == Region.Off) "Select a festival to see how it would look." else "Its own festivals and the worldwide ones. Select one to see how it looks.",
+                    if (region == Region.Off) tr("Select a festival to see how it would look.") else tr("Its own festivals and the worldwide ones. Select one to see how it looks."),
                     style = NovaType.Label, color = Nova.TextDim, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                 )
             }
@@ -128,7 +129,7 @@ fun SeasonsScreen(nav: Navigator) {
                         }
                         Spacer(Modifier.width(12.dp))
                         val now = region != Region.Off && Season.now(region) == f
-                        Text(if (now) "Now" else Season.dates(f), style = NovaType.Label, color = if (now) Nova.Cyan else Nova.TextDim, maxLines = 1)
+                        Text(if (now) tr("Now") else Season.dates(f), style = NovaType.Label, color = if (now) Nova.Cyan else Nova.TextDim, maxLines = 1)
                     }
                 }
             }
@@ -138,9 +139,9 @@ fun SeasonsScreen(nav: Navigator) {
     if (pick) {
         val all = listOf(null) + Region.entries.filter { it != Region.Off } + Region.Off
         org.phoenicx.nova.ui.components.OptionSheet(
-            title = "Whose festivals",
+            title = tr("Whose festivals"),
             options = all.map { r ->
-                if (r == null) org.phoenicx.nova.ui.components.SheetOption("Automatic", tr("By the country this device is in: {0}", tr(Season.here.title)), Season.auto)
+                if (r == null) org.phoenicx.nova.ui.components.SheetOption(tr("Automatic"), tr("By the country this device is in: {0}", tr(Season.here.title)), Season.auto)
                 else org.phoenicx.nova.ui.components.SheetOption(tr(r.title), "", !Season.auto && r == region)
             },
             onSelect = { i -> Season.choose(all[i]); lastOpen = null; pick = false; back++ },
@@ -166,8 +167,8 @@ fun SeasonsScreen(nav: Navigator) {
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NovaButton("Try for 20 seconds", Icons.Outlined.PlayArrow, primary = true, focusRequester = tryIt, onFocused = { got = true }) { open = null; Season.startTrial(f, nav) }
-                NovaButton("Close", onFocused = { got = true }) { open = null }
+                NovaButton(tr("Try for 20 seconds"), Icons.Outlined.PlayArrow, primary = true, focusRequester = tryIt, onFocused = { got = true }) { open = null; Season.startTrial(f, nav) }
+                NovaButton(tr("Close"), onFocused = { got = true }) { open = null }
             }
         }
     }

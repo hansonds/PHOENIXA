@@ -1,5 +1,6 @@
 package org.phoenicx.nova.ui.components
 
+import org.phoenicx.nova.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -114,12 +115,12 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
     val inAdd = selected == Screen.Torvia || selected is Screen.TorviaTitle
     data class NavItem(val label: String, val icon: ImageVector?, val avatar: Boolean, val sel: Boolean, val go: () -> Unit)
     val items = buildList {
-        add(NavItem("Home", Icons.Outlined.Home, false, selected == Screen.Home) { if (selected != Screen.Home) nav.tab(Screen.Home) })
-        add(NavItem("Library", Icons.Outlined.VideoLibrary, false, inLibrary) { if (selected != Screen.Libraries) nav.tab(Screen.Libraries) })
-        add(NavItem("Search", Icons.Outlined.Search, false, selected == Screen.Search) { if (selected != Screen.Search) nav.tab(Screen.Search) })
+        add(NavItem(tr("Home"), Icons.Outlined.Home, false, selected == Screen.Home) { if (selected != Screen.Home) nav.tab(Screen.Home) })
+        add(NavItem(tr("Library"), Icons.Outlined.VideoLibrary, false, inLibrary) { if (selected != Screen.Libraries) nav.tab(Screen.Libraries) })
+        add(NavItem(tr("Search"), Icons.Outlined.Search, false, selected == Screen.Search) { if (selected != Screen.Search) nav.tab(Screen.Search) })
         // Only on servers with the Torvia plugin
-        if (nav.torvia.value != null) add(NavItem("Add", Icons.Outlined.AddCircleOutline, false, inAdd) { if (selected != Screen.Torvia) nav.tab(Screen.Torvia) })
-        add(NavItem("Profile", null, true, inProfile) { if (selected != Screen.Settings) nav.tab(Screen.Settings) })
+        if (nav.torvia.value != null) add(NavItem(tr("Add"), Icons.Outlined.AddCircleOutline, false, inAdd) { if (selected != Screen.Torvia) nav.tab(Screen.Torvia) })
+        add(NavItem(tr("Profile"), null, true, inProfile) { if (selected != Screen.Settings) nav.tab(Screen.Settings) })
     }
     val selIndex = items.indexOfFirst { it.sel }
 

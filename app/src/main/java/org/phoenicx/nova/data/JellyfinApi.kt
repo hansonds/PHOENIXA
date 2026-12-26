@@ -1,5 +1,6 @@
 package org.phoenicx.nova.data
 
+import org.phoenicx.nova.i18n.tr
 import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
@@ -140,11 +141,11 @@ class JellyfinApi(private val prefs: Prefs) {
             val text = resp.body?.string() ?: ""
             if (!resp.isSuccessful) {
                 val msg = when (resp.code) {
-                    401 -> if (tokenOverride.isNullOrEmpty()) "Wrong username or password"
-                        else "This sign-in is no longer valid. Sign out and sign in again."
-                    404 -> "Not found"
-                    502, 503, 504 -> "The server is temporarily unavailable (${resp.code}). Please try again later."
-                    else -> "Server error ${resp.code}"
+                    401 -> if (tokenOverride.isNullOrEmpty()) tr("Wrong username or password")
+                        else tr("This sign-in is no longer valid. Sign out and sign in again.")
+                    404 -> tr("Not found")
+                    502, 503, 504 -> tr("The server is temporarily unavailable ({0}). Please try again later.", resp.code)
+                    else -> tr("Server error {0}", resp.code)
                 }
                 throw ApiException(msg, resp.code)
             }
@@ -556,14 +557,14 @@ class JellyfinApi(private val prefs: Prefs) {
             }
         val o = JSONObject(call("POST", "/Items/$itemId/PlaybackInfo?UserId=$userId", body))
         val playSessionId = o.optStringOrNull("PlaySessionId")
-        val sources = o.optJSONArray("MediaSources") ?: throw ApiException("No playable media")
+        val sources = o.optJSONArray("MediaSources") ?: throw ApiException(tr("No playable media"))
         val ms = (0 until sources.length()).mapNotNull { sources.optJSONObject(it) }
             .let { all ->
                 all.firstOrNull { it.optString("Id") == sel?.mediaSourceId }
                     // Nothing chosen: skip a version this device can't play (4K on a Full HD stick), if there's another
                     ?: all.firstOrNull { !tooHeavy(it) } ?: all.firstOrNull()
             }
-            ?: throw ApiException("No playable media")
+            ?: throw ApiException(tr("No playable media"))
         val msId = ms.optString("Id")
         val container = ms.optString("Container")
 

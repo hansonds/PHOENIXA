@@ -1,5 +1,6 @@
 package org.phoenicx.nova.search
 
+import org.phoenicx.nova.i18n.tr
 import android.app.Activity
 import android.app.SearchManager
 import android.content.Context
@@ -37,7 +38,7 @@ object VoiceSearch {
 
     fun listenIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a movie, show or actor")
+        .putExtra(RecognizerIntent.EXTRA_PROMPT, tr("Say a movie, show or actor"))
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
 
     /** Opens PHOENIXA's Search (bringing the app to the front if needed) */
