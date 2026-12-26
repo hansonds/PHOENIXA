@@ -61,7 +61,8 @@ fun SeasonsScreen(nav: Navigator) {
     var lastOpen by rememberSaveable { mutableStateOf<String?>(null) }
     val chosen = remember { FocusRequester() }
     val row = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(120); runCatching { chosen.requestFocus() } }
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { repeat(15) { delay(100); if (landed) return@LaunchedEffect; runCatching { chosen.requestFocus() } } }
     // The box closed: the highlight goes back to the festival it was opened from
     LaunchedEffect(open) { if (open == null && lastOpen != null) { delay(80); runCatching { row.requestFocus() } } }
     val list = remember(region) {
@@ -82,7 +83,7 @@ fun SeasonsScreen(nav: Navigator) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Region.entries.forEach { r ->
-                        NovaButton(r.title, primary = r == region, focusRequester = if (r == region) chosen else null, compact = Lay.phone) { Season.choose(r) }
+                        NovaButton(r.title, primary = r == region, focusRequester = if (r == region) chosen else null, compact = Lay.phone, onFocused = { landed = true }) { Season.choose(r) }
                     }
                 }
                 Text(
@@ -118,7 +119,8 @@ fun SeasonsScreen(nav: Navigator) {
 
     open?.let { f ->
         val tryIt = remember(f) { FocusRequester() }
-        LaunchedEffect(f) { delay(100); runCatching { tryIt.requestFocus() } }
+        var got by remember(f) { mutableStateOf(false) }
+        LaunchedEffect(f) { repeat(15) { delay(100); if (got) return@LaunchedEffect; runCatching { tryIt.requestFocus() } } }
         BackHandler { open = null }
         DialogFrame({ open = null }) {
             Text(f.title, style = NovaType.Title, color = Nova.Text)
@@ -133,8 +135,8 @@ fun SeasonsScreen(nav: Navigator) {
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NovaButton("Try for 20 seconds", Icons.Outlined.PlayArrow, primary = true, focusRequester = tryIt) { open = null; Season.startTrial(f, nav) }
-                NovaButton("Close") { open = null }
+                NovaButton("Try for 20 seconds", Icons.Outlined.PlayArrow, primary = true, focusRequester = tryIt, onFocused = { got = true }) { open = null; Season.startTrial(f, nav) }
+                NovaButton("Close", onFocused = { got = true }) { open = null }
             }
         }
     }

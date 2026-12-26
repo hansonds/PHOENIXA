@@ -1075,7 +1075,9 @@ internal fun ConfirmDialog(
     cancelText: String = "Cancel",
 ) {
     val cancelReq = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(100); runCatching { cancelReq.requestFocus() } }
+    // Keeps trying for a moment: a busy TV may not have drawn the buttons yet
+    var got by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { repeat(15) { delay(100); if (got) return@LaunchedEffect; runCatching { cancelReq.requestFocus() } } }
     BackHandler { onDismiss() }
     DialogFrame(onDismiss) {
         Text(title, style = NovaType.Title, color = Nova.Text)
@@ -1083,8 +1085,8 @@ internal fun ConfirmDialog(
         Text(body, style = NovaType.Body, color = Nova.TextDim)
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NovaButton(cancelText, focusRequester = cancelReq, onClick = onDismiss)
-            NovaButton(confirmText, icon, primary = true, onClick = onConfirm)
+            NovaButton(cancelText, focusRequester = cancelReq, onFocused = { got = true }, onClick = onDismiss)
+            NovaButton(confirmText, icon, primary = true, onFocused = { got = true }, onClick = onConfirm)
         }
     }
 }
