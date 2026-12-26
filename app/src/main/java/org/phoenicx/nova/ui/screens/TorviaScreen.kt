@@ -1072,6 +1072,7 @@ private fun AddDialog(
 internal fun ConfirmDialog(
     title: String, body: String, confirmText: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Delete,
+    cancelText: String = "Cancel",
 ) {
     val cancelReq = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(100); runCatching { cancelReq.requestFocus() } }
@@ -1082,7 +1083,7 @@ internal fun ConfirmDialog(
         Text(body, style = NovaType.Body, color = Nova.TextDim)
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NovaButton("Cancel", focusRequester = cancelReq, onClick = onDismiss)
+            NovaButton(cancelText, focusRequester = cancelReq, onClick = onDismiss)
             NovaButton(confirmText, icon, primary = true, onClick = onConfirm)
         }
     }

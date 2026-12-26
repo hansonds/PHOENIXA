@@ -519,7 +519,7 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
             "${f.title} is here", "PHOENIXA can decorate Home on festival days like this one. Your own theme and colours stay the same. Have a look?",
             "Show me", onConfirm = { offer = null; nav.push(Screen.Seasons) },
             onDismiss = { offer = null; scope.launch { delay(80); runCatching { heroRequester.requestFocus() } } },
-            icon = Icons.Outlined.Info,
+            icon = Icons.Outlined.Info, cancelText = "Not now",
         )
     }
 
