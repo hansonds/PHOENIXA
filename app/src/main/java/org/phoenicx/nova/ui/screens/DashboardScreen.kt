@@ -403,7 +403,7 @@ private fun SideItem(sec: DashSection, selected: Boolean, onClick: () -> Unit) {
         ) {
             Icon(sec.icon, null, tint = if (selected) Nova.Cyan else Nova.TextDim, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            Text(sec.title, style = NovaType.Button.copy(fontSize = 14.sp), color = if (selected) Nova.Text else Nova.TextDim, maxLines = 1)
+            org.phoenicx.nova.ui.components.FitText(sec.title, NovaType.Button.copy(fontSize = 14.sp), if (selected) Nova.Text else Nova.TextDim)
         }
     }
 }
@@ -1836,7 +1836,7 @@ private fun OverviewSection(go: (Int) -> Unit, hasTorvia: Boolean) {
                         listOf(tr("Program data") to i.programData, tr("Cache") to i.cachePath, tr("Logs") to i.logPath, tr("Local address") to i.localAddress)
                             .filter { it.second.isNotBlank() }.forEach { (k, v) ->
                                 Row(Modifier.padding(vertical = 3.dp)) {
-                                    Text(k, style = NovaType.Label, color = Nova.TextFaint, modifier = Modifier.width(110.dp))
+                                    Text(k, style = NovaType.Label, color = Nova.TextFaint, modifier = Modifier.width(118.dp).padding(end = 8.dp))
                                     Text(v, style = NovaType.Label, color = Nova.Text)
                                 }
                             }
@@ -1921,7 +1921,7 @@ private fun StatTile(label: String, value: String, icon: ImageVector, modifier: 
                 Spacer(Modifier.width(10.dp))
                 Text(value, style = NovaType.Title.copy(fontSize = 24.sp), color = Nova.Text, maxLines = 1)
             }
-            Text(label, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            org.phoenicx.nova.ui.components.FitText(label, NovaType.Label, Nova.TextDim)
         }
     }
 }
@@ -2786,7 +2786,7 @@ private fun TasksSection() {
                             if (i > 0) Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(t.name, style = NovaType.Button, color = Nova.Text)
+                                    Text(org.phoenicx.nova.i18n.ServerWords.show(t.name), style = NovaType.Button, color = Nova.Text)
                                     Text(
                                         when {
                                             t.state == "Running" -> tr("Running · {0}%", t.progress.toInt())

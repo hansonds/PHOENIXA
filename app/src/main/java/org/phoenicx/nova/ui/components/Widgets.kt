@@ -99,9 +99,20 @@ fun NovaButton(
             if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
             if (icon != null && text.isNotEmpty()) Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
             // Never break a button's name over several lines
-            if (text.isNotEmpty()) Text(text, style = NovaType.Button, color = fg, maxLines = 1, softWrap = false)
+            if (text.isNotEmpty()) FitText(text, NovaType.Button, fg)
         }
     }
+}
+
+/** One line that gets a little smaller when there isn't room (names are longer in some languages) */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, color: Color, modifier: Modifier = Modifier) {
+    var scale by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    Text(
+        text, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), color = color, maxLines = 1, softWrap = false,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+        onTextLayout = { if (scale > 0.72f && (it.hasVisualOverflow || it.isLineEllipsized(0))) scale -= 0.07f },
+    )
 }
 
 @Composable
