@@ -206,7 +206,7 @@ object NewTitles {
     private fun channel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) != null) return
+        // (Every time: its name follows the language; what the person chose for it stays)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, tr("New movies & shows"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = tr("When something new is added to your server")

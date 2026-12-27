@@ -214,7 +214,7 @@ class TorviaApi(private val api: JellyfinApi) {
             tvTag = o.str("tvTag"),
             remainingToday = o.intOrNull("remainingToday"),
             dailyLimit = o.intOrNull("dailyLimit"),
-            buttonLabel = o.strOrNull("buttonLabel") ?: tr("Search & Add"),
+            buttonLabel = o.strOrNull("buttonLabel") ?: "Search & Add",
             ownTorrents = o.optBoolean("ownTorrents", false),
         )
     }

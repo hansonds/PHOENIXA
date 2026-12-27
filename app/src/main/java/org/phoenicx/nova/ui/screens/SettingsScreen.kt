@@ -156,6 +156,33 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 ) { nav.push(Screen.Downloads) }
             }
 
+            SectionLabel(tr("Appearance"))
+            SettingRow(
+                tr("Language"),
+                tr("The language of the app. Films and their descriptions stay as they are on your server"),
+                org.phoenicx.nova.i18n.I18n.languages.first { it.code == org.phoenicx.nova.i18n.I18n.code }.name.let { if (prefs.language.isEmpty()) tr("Automatic · {0}", it) else it },
+                requester = langRowRequester,
+            ) { pickLanguage = true }
+            SettingRow(
+                tr("Theme"),
+                tr("Change the colours of the whole app"),
+                org.phoenicx.nova.ui.theme.NovaThemes.current.name.substringBefore(" (default)"),
+                requester = themeRowRequester,
+            ) { showThemes = true }
+            SettingRow(
+                tr("Seasonal themes"),
+                tr("Decorates Home on festival days, like Onam, Vishu and Christmas. Your theme stays the same"),
+                org.phoenicx.nova.season.Season.let { if (it.auto) tr("Automatic · {0}", tr(it.region.title)) else tr(it.region.title) },
+            ) { nav.push(Screen.Seasons) }
+            SettingRow(
+                tr("Card size"),
+                tr("Make posters and thumbnails smaller or bigger"),
+                tr(UiScale.labels[UiScale.cardSizeIndex]),
+            ) { UiScale.set((UiScale.cardSizeIndex + 1) % 3) }
+            SettingRow(tr("Rotate featured carousel"), tr("Cycle the home banner automatically"), if (heroRotate) tr("On") else tr("Off")) {
+                heroRotate = !heroRotate; prefs.heroAutoRotate = heroRotate
+            }
+
             SectionLabel(tr("Playback"))
             SettingRow(
                 tr("Direct play only"),
@@ -211,33 +238,6 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                     tr("How long each picture stays. The screensaver starts when a video has been paused for a minute"),
                     tr("{0} seconds", seconds), requester = saverRowRequester,
                 ) { pickSaver = true }
-            }
-
-            SectionLabel(tr("Appearance"))
-            SettingRow(
-                tr("Language"),
-                tr("The language of the app. Films and their descriptions stay as they are on your server"),
-                org.phoenicx.nova.i18n.I18n.languages.first { it.code == org.phoenicx.nova.i18n.I18n.code }.name.let { if (prefs.language.isEmpty()) tr("Automatic · {0}", it) else it },
-                requester = langRowRequester,
-            ) { pickLanguage = true }
-            SettingRow(
-                tr("Theme"),
-                tr("Change the colours of the whole app"),
-                org.phoenicx.nova.ui.theme.NovaThemes.current.name.substringBefore(" (default)"),
-                requester = themeRowRequester,
-            ) { showThemes = true }
-            SettingRow(
-                tr("Seasonal themes"),
-                tr("Decorates Home on festival days, like Onam, Vishu and Christmas. Your theme stays the same"),
-                org.phoenicx.nova.season.Season.let { if (it.auto) tr("Automatic · {0}", tr(it.region.title)) else tr(it.region.title) },
-            ) { nav.push(Screen.Seasons) }
-            SettingRow(
-                tr("Card size"),
-                tr("Make posters and thumbnails smaller or bigger"),
-                tr(UiScale.labels[UiScale.cardSizeIndex]),
-            ) { UiScale.set((UiScale.cardSizeIndex + 1) % 3) }
-            SettingRow(tr("Rotate featured carousel"), tr("Cycle the home banner automatically"), if (heroRotate) tr("On") else tr("Off")) {
-                heroRotate = !heroRotate; prefs.heroAutoRotate = heroRotate
             }
 
             // Phones and tablets only

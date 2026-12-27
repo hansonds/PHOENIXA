@@ -96,11 +96,20 @@ import org.phoenicx.nova.ui.theme.NovaType
 
 data class HomeRow(
     val key: String,
-    val title: String,
+    /** "Recently Added": of which library */
+    val library: String,
     val items: List<Item>,
     val landscape: Boolean,
     val playOnClick: Boolean,
 ) {
+    /** Made when it's shown, so it follows the language of the app */
+    val title: String get() = when (key) {
+        "resume" -> tr("Continue Watching")
+        "next" -> tr("Next Up")
+        "fav" -> tr("My Favorites")
+        else -> tr("Recently Added · {0}", library)
+    }
+
     /** "Recently Added": the server sends a new episode or season as just that, so it's shown as its series */
     val latest get() = key.startsWith("latest-")
 }
@@ -153,7 +162,7 @@ class HomeState {
                         val key = "latest-${lib.id}"
                         // (No answer for one library: keep the row it had)
                         val items = d.await() ?: rows.firstOrNull { it.key == key }?.items ?: return@mapNotNull null
-                        HomeRow(key, tr("Recently Added · {0}", lib.name), items, landscape = false, playOnClick = false)
+                        HomeRow(key, lib.name, items, landscape = false, playOnClick = false)
                     }.filter { it.items.isNotEmpty() }
                 show(rows.filter { it.key == "resume" || it.key == "next" } + fresh + rows.filter { it.key == "fav" })
             }
@@ -183,12 +192,12 @@ class HomeState {
                 val favD = async { runCatching { api.favorites() }.getOrDefault(emptyList()) }
 
                 val list = mutableListOf<HomeRow>()
-                list += HomeRow("resume", tr("Continue Watching"), resumeD.await(), landscape = true, playOnClick = true)
-                list += HomeRow("next", tr("Next Up"), nextD.await(), landscape = true, playOnClick = true)
+                list += HomeRow("resume", "", resumeD.await(), landscape = true, playOnClick = true)
+                list += HomeRow("next", "", nextD.await(), landscape = true, playOnClick = true)
                 latestD.forEach { (lib, d) ->
-                    list += HomeRow("latest-${lib.id}", tr("Recently Added · {0}", lib.name), d.await(), landscape = false, playOnClick = false)
+                    list += HomeRow("latest-${lib.id}", lib.name, d.await(), landscape = false, playOnClick = false)
                 }
-                list += HomeRow("fav", tr("My Favorites"), favD.await(), landscape = false, playOnClick = false)
+                list += HomeRow("fav", "", favD.await(), landscape = false, playOnClick = false)
                 featured = featD.await()
                 show(list.filter { it.items.isNotEmpty() })
                 if (heroIndex >= featured.size) heroIndex = 0
@@ -196,14 +205,14 @@ class HomeState {
                 val r = resumeD.await()
                 val n = nextD.await()
                 val updated = rows.toMutableList()
-                fun upsert(key: String, title: String, items: List<Item>, pos: Int) {
+                fun upsert(key: String, items: List<Item>, pos: Int) {
                     val i = updated.indexOfFirst { it.key == key }
                     if (items.isEmpty()) { if (i >= 0) updated.removeAt(i); return }
-                    val row = HomeRow(key, title, items, landscape = true, playOnClick = true)
+                    val row = HomeRow(key, "", items, landscape = true, playOnClick = true)
                     if (i >= 0) updated[i] = row else updated.add(pos.coerceAtMost(updated.size), row)
                 }
-                upsert("resume", tr("Continue Watching"), r, 0)
-                upsert("next", tr("Next Up"), n, if (updated.firstOrNull()?.key == "resume") 1 else 0)
+                upsert("resume", r, 0)
+                upsert("next", n, if (updated.firstOrNull()?.key == "resume") 1 else 0)
                 // The other rows: fresh watched ticks and progress, and the current favourites
                 runCatching {
                     val others = updated.filter { it.key != "resume" && it.key != "next" && it.key != "fav" }
@@ -219,7 +228,7 @@ class HomeState {
                     when {
                         favs.isEmpty() -> if (i >= 0) updated.removeAt(i)
                         i >= 0 -> updated[i] = updated[i].copy(items = favs)
-                        else -> updated.add(HomeRow("fav", tr("My Favorites"), favs, landscape = false, playOnClick = false))
+                        else -> updated.add(HomeRow("fav", "", favs, landscape = false, playOnClick = false))
                     }
                 }
                 show(updated)

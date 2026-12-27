@@ -153,8 +153,8 @@ private fun DownloadRow(r: DownloadRec, onPlay: () -> Unit, onRetry: () -> Unit,
                 "done" -> formatSize(r.doneBytes) + (if (r.resumeMs > 0 && r.runTimeTicks > 0)
                     " " + tr("· {0}% watched", ((r.resumeMs * 10_000 * 100) / r.runTimeTicks).coerceIn(0, 99)) else " " + tr("· Ready offline"))
                 "downloading" -> tr("Downloading {0}% · {1} of {2}", r.percent, formatSize(r.doneBytes), formatSize(r.totalBytes))
-                "queued" -> r.error ?: (if (r.doneBytes > 0) tr("Paused at {0}% · waiting for internet", r.percent) else tr("Waiting…"))
-                else -> tr("Failed:") + " " + (r.error ?: tr("try again"))
+                "queued" -> r.error?.let { org.phoenicx.nova.i18n.ServerWords.show(it) } ?: (if (r.doneBytes > 0) tr("Paused at {0}% · waiting for internet", r.percent) else tr("Waiting…"))
+                else -> tr("Failed:") + " " + (r.error?.let { org.phoenicx.nova.i18n.ServerWords.show(it) } ?: tr("try again"))
             }
             Text(status, style = NovaType.Label.copy(fontSize = 12.sp),
                 color = if (r.state == "failed" || removed) Nova.Gold else Nova.TextDim, maxLines = 2)

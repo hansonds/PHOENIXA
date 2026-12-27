@@ -338,11 +338,10 @@ object Downloads {
     fun channel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Downloads"), NotificationManager.IMPORTANCE_LOW).apply {
-                    description = tr("Progress of movies and episodes downloading for offline viewing")
-                })
-            }
+            // (Every time: its name follows the language; what the person chose for it stays)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Downloads"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = tr("Progress of movies and episodes downloading for offline viewing")
+            })
         }
     }
 
@@ -407,10 +406,10 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 if (gone(next.id)) { Downloads.dir(next.id).takeIf { Downloads.all.value.none { r -> r.id == next.id } }?.deleteRecursively(); continue }
                 if (e is java.io.IOException && runAttemptCount < 8) {
                     // Connection dropped: try again a little later, from where it stopped
-                    Downloads.update(next.id) { it.copy(state = "queued", error = tr("Connection lost, trying again…")) }
+                    Downloads.update(next.id) { it.copy(state = "queued", error = "Connection lost, trying again…") }
                     return@withContext Result.retry()
                 }
-                Downloads.update(next.id) { it.copy(state = "failed", error = e.message ?: tr("Download failed")) }
+                Downloads.update(next.id) { it.copy(state = "failed", error = e.message ?: "Download failed") }
                 runCatching {
                     androidx.core.app.NotificationManagerCompat.from(applicationContext).notify(
                         ("done" + next.id).hashCode(),
@@ -430,7 +429,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val sel = PlaySelection(mediaSourceId = rec.mediaSourceId, audioIndex = rec.audioIndex, subtitleIndex = rec.subtitleIndex)
         val src = api.playbackInfo(id, 0, DeviceProfile.get(progressive = false), allowDirect = true, forceDirect = true, sel = sel)
         if (src.isTranscoding) {
-            Downloads.update(id) { it.copy(state = "failed", error = tr("This video can't be downloaded as it is")) }
+            Downloads.update(id) { it.copy(state = "failed", error = "This video can't be downloaded as it is") }
             return
         }
         val dir = Downloads.makeDir(id)
@@ -448,9 +447,9 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val client = api.http.newBuilder().readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
         client.newCall(req).execute().use { r ->
             if (r.code != 416) {
-                if (!r.isSuccessful) error(tr("The server answered {0}", r.code))
+                if (!r.isSuccessful) error("The server answered ${r.code}")
                 if (have > 0 && r.code != 206) have = 0   // the server ignored the resume: start over
-                val body = r.body ?: error(tr("Empty answer"))
+                val body = r.body ?: error("Empty answer")
                 val total = if (r.code == 206) have + body.contentLength() else body.contentLength()
                 if (total > 0) Downloads.update(id) { it.copy(totalBytes = total) }
                 RandomAccessFile(part, "rw").use { out ->
@@ -487,7 +486,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             }
         }
         if (gone(id)) { Downloads.dir(id).deleteRecursively(); return }
-        if (!part.renameTo(final)) error(tr("Couldn't save the file"))
+        if (!part.renameTo(final)) error("Couldn't save the file")
 
         // Subtitle files that sit next to the video on the server
         val subFiles = src.externalSubs.mapIndexedNotNull { i, s ->

@@ -843,7 +843,7 @@ private fun DownloadButton(item: Item, nextUp: Item?, seasonEpisodes: List<Item>
                 options = opts.map { (l, k) ->
                     SheetOption(l, when (k) {
                         "delete" -> if (rec.doneBytes > 0 && !removed) tr("Frees {0}", org.phoenicx.nova.download.formatSize(rec.doneBytes)) else ""
-                        "retry" -> if (removed) tr("Android removed it to free up space") else rec.error ?: ""
+                        "retry" -> if (removed) tr("Android removed it to free up space") else rec.error?.let { org.phoenicx.nova.i18n.ServerWords.show(it) } ?: ""
                         else -> tr("No internet needed")
                     }, false)
                 },
