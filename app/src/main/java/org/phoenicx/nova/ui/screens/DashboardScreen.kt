@@ -1924,7 +1924,9 @@ private fun StatTile(label: String, value: String, icon: ImageVector, modifier: 
                 Spacer(Modifier.width(10.dp))
                 Text(value, style = NovaType.Title.copy(fontSize = 24.sp), color = Nova.Text, maxLines = 1)
             }
-            Text(label, style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // (One long word gets smaller instead of being broken)
+            if (' ' in label) Text(label, style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            else org.phoenicx.nova.ui.components.FitText(label, NovaType.Label, Nova.TextDim)
         }
     }
 }
