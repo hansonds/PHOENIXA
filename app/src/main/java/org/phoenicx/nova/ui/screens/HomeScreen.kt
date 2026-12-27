@@ -338,6 +338,20 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
         goToHero()
     }
 
+    // Phones and tablets: Watch together (SyncPlay), small, top right of the banner (TV has it in the top bar)
+    val WatchTogether: @Composable (Modifier) -> Unit = { at ->
+        if (!NovaApp.instance.isTv) org.phoenicx.nova.syncplay.SyncPlayButton(
+            item = null, compact = true, focusRequester = syncRequester,
+            modifier = at
+                .padding(top = if (Lay.phone) 10.dp else 14.dp, end = Lay.side)
+                .onFocusChanged { if (it.hasFocus) { heroArea = true; state.heroMode = true } }
+                .onPreviewKeyEvent { e ->
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) {
+                        runCatching { heroRequester.requestFocus() }; true
+                    } else false
+                },
+        )
+    }
     var navHeightPx by remember { mutableIntStateOf(0) }
     // Phones and tablets: pull down to reload everything
     org.phoenicx.nova.ui.components.TouchRefresh({ state.load(full = true); state.libsCache?.let { nav.showLibraries(it) }; nav.refreshTorvia() }, Modifier.fillMaxSize()) {
@@ -411,6 +425,18 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                                 if (state.listState.firstVisibleItemIndex == 0) -state.listState.firstVisibleItemScrollOffset.toFloat() else -size.height
                         },
                     )
+                    // The greeting and "Watch together": in front of it all, moving with the banner
+                    Box(
+                        Modifier.fillMaxWidth().padding(top = if (tv) with(androidx.compose.ui.platform.LocalDensity.current) { navHeightPx.toDp() } else 0.dp).height(heroH).graphicsLayer {
+                            translationY = if (state.listState.firstVisibleItemIndex == 0) -state.listState.firstVisibleItemScrollOffset.toFloat() else -2f * size.height
+                        },
+                    ) {
+                        org.phoenicx.nova.season.SeasonGreeting(
+                            fest, Modifier.align(if (Lay.phone) Alignment.TopStart else Alignment.TopEnd)
+                                .padding(top = if (Lay.phone) 44.dp else if (NovaApp.instance.isTv) 10.dp else 66.dp, start = Lay.side, end = Lay.side),
+                        )
+                        WatchTogether(Modifier.align(Alignment.TopEnd))
+                    }
                 }
             }
 
@@ -507,23 +533,8 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                                     Spacer(Modifier.height(8.dp))
                                 }
                             }
-                            if (fest != null) org.phoenicx.nova.season.SeasonGreeting(
-                                fest, Modifier.align(if (Lay.phone) Alignment.TopStart else Alignment.TopEnd)
-                                    .padding(top = if (Lay.phone) 44.dp else if (NovaApp.instance.isTv) 10.dp else 66.dp, start = Lay.side, end = Lay.side),
-                            )
-                            // Phones: Watch together (SyncPlay), small, top right of the banner (TV has it in the top bar)
-                            if (!NovaApp.instance.isTv) org.phoenicx.nova.syncplay.SyncPlayButton(
-                                item = null, compact = true, focusRequester = syncRequester,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = if (Lay.phone) 10.dp else 14.dp, end = Lay.side)
-                                    .onFocusChanged { if (it.hasFocus) { heroArea = true; state.heroMode = true } }
-                                    .onPreviewKeyEvent { e ->
-                                        if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) {
-                                            runCatching { heroRequester.requestFocus() }; true
-                                        } else false
-                                    },
-                            )
+                            // (On festival days it is drawn with the greeting, in front of the decoration)
+                            if (fest == null) WatchTogether(Modifier.align(Alignment.TopEnd))
                           }
                         } else {
                             Spacer(Modifier.height(24.dp))
