@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -355,13 +358,13 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
             } else Modifier,
         )
 
-        // Festival days: decoration between the picture and the words
+        // Festival days: the decoration passes in front of the banner's words and logo (drawn below, after the top bar)
         val fest = org.phoenicx.nova.season.Season.showing()
         val tv = !Lay.phone
         LaunchedEffect(heroItem) { heroItem?.let { org.phoenicx.nova.season.Season.picture = api.backdrop(it) } }
         if (fest != null && heroItem != null) {
             val navH = with(androidx.compose.ui.platform.LocalDensity.current) { navHeightPx.toDp() }
-            // The words have no panel now (it would hide the boat); a soft shade under the decoration keeps them readable
+            // The words have no panel now; a soft shade keeps them readable
             if (!tv) Box(
                 Modifier.padding(top = navH).fillMaxWidth().height(heroH)
                     .graphicsLayer {
@@ -376,25 +379,39 @@ fun HomeScreen(nav: Navigator, state: HomeState) {
                     )
                 )
             }
-            val atTop by remember { androidx.compose.runtime.derivedStateOf { state.listState.firstVisibleItemIndex == 0 } }
-            org.phoenicx.nova.season.SeasonLayer(
-                fest, on = if (NovaApp.instance.isTv) heroArea else atTop,
-                modifier = Modifier.padding(top = if (tv) 0.dp else navH).fillMaxWidth().height(if (tv) navH + heroH else heroH)
-                    .graphicsLayer {
-                        if (!NovaApp.instance.isTv) translationY =
-                            if (state.listState.firstVisibleItemIndex == 0) -state.listState.firstVisibleItemScrollOffset.toFloat() else -size.height
-                    },
-            )
         }
 
         Column(Modifier.fillMaxSize()) {
             // Top bar stays put, always reachable with UP
             Box(
                 Modifier
+                    // (In front of the festival decoration: the menu is always clear)
+                    .zIndex(2f)
                     .onSizeChanged { navHeightPx = it.height }
                     .onFocusChanged { if (it.hasFocus) { heroArea = true; state.heroMode = true } }
             ) {
                 TopNav(nav, Screen.Home)
+            }
+
+            // Takes no room here, and no touch or focus: it is only drawn, over the banner
+            if (fest != null && heroItem != null) {
+                val atTop by remember { androidx.compose.runtime.derivedStateOf { state.listState.firstVisibleItemIndex == 0 } }
+                Box(
+                    Modifier.zIndex(1f).layout { m, c ->
+                        // TV and tablets: from the very top of the screen, behind the menu; phones: from under the menu
+                        val up = if (tv) navHeightPx else 0
+                        val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, heroH.roundToPx() + up))
+                        layout(0, 0) { p.place(0, -up) }
+                    }.clipToBounds(),
+                ) {
+                    org.phoenicx.nova.season.SeasonLayer(
+                        fest, on = if (NovaApp.instance.isTv) heroArea else atTop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            if (!NovaApp.instance.isTv) translationY =
+                                if (state.listState.firstVisibleItemIndex == 0) -state.listState.firstVisibleItemScrollOffset.toFloat() else -size.height
+                        },
+                    )
+                }
             }
 
             // (The end margin leaves room for the two lines under a poster)
