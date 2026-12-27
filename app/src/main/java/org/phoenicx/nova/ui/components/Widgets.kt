@@ -479,10 +479,10 @@ fun CenterMessage(title: String, subtitle: String? = null, action: (@Composable 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, style = NovaType.Title, color = Nova.Text)
+        Text(title, style = NovaType.Title, color = Nova.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         if (subtitle != null) {
             Spacer(Modifier.height(8.dp))
-            Text(subtitle, style = NovaType.Body, color = Nova.TextDim, textAlign = TextAlign.Center)
+            Text(subtitle, style = NovaType.Body, color = Nova.TextDim, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         }
         if (action != null) {
             Spacer(Modifier.height(24.dp))

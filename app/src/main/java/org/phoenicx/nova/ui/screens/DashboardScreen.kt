@@ -1540,13 +1540,16 @@ private fun SectionTop(title: String, sub: String, actions: (@Composable () -> U
         Text(sub, style = NovaType.Label, color = Nova.TextDim)
         if (actions != null) { Spacer(Modifier.height(10.dp)); Buttons { actions() } }
     }
-    else Row(Modifier.fillMaxWidth().padding(start = startPad, end = Lay.side, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    // (The buttons go below when their names need the room)
+    else FlowRow(
+        Modifier.fillMaxWidth().padding(start = startPad, end = Lay.side, bottom = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.widthIn(max = if (actions == null) androidx.compose.ui.unit.Dp.Infinity else 400.dp).padding(end = 12.dp)) {
             Text(title, style = NovaType.Title.copy(fontSize = 22.sp), color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (actions != null) {
-            Spacer(Modifier.width(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
         }
     }
@@ -1803,10 +1806,10 @@ private fun OverviewSection(go: (Int) -> Unit, hasTorvia: Boolean) {
                         }
                     }
                     counts?.let { (u, l, w) ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            StatTile(tr("Watching now"), "$w", Icons.Outlined.PlayCircleOutline, Modifier.weight(1f)) { go(1) }
-                            StatTile(tr("Users"), "$u", Icons.Outlined.People, Modifier.weight(1f)) { go(2) }
-                            StatTile(tr("Libraries"), "$l", Icons.Outlined.VideoLibrary, Modifier.weight(1f)) { go(3) }
+                        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            StatTile(tr("Watching now"), "$w", Icons.Outlined.PlayCircleOutline, Modifier.weight(1f).fillMaxHeight()) { go(1) }
+                            StatTile(tr("Users"), "$u", Icons.Outlined.People, Modifier.weight(1f).fillMaxHeight()) { go(2) }
+                            StatTile(tr("Libraries"), "$l", Icons.Outlined.VideoLibrary, Modifier.weight(1f).fillMaxHeight()) { go(3) }
                         }
                     }
                     if (hasTorvia) TorviaCard { DashMemory.torviaPart = it; go(14) }
@@ -1915,13 +1918,13 @@ private fun TorviaCard(open: (Int) -> Unit) {
 private fun StatTile(label: String, value: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     FocusSurface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(18.dp), focusedScale = 1.03f, glow = false) { focused ->
         // The number under its icon, so three fit side by side on a phone
-        Column(Modifier.fillMaxWidth().background(if (focused) Color(0x26FFFFFF) else Color(0x1AFFFFFF)).padding(14.dp)) {
+        Column(Modifier.fillMaxSize().background(if (focused) Color(0x26FFFFFF) else Color(0x1AFFFFFF)).padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, tint = Nova.Cyan, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(value, style = NovaType.Title.copy(fontSize = 24.sp), color = Nova.Text, maxLines = 1)
             }
-            org.phoenicx.nova.ui.components.FitText(label, NovaType.Label, Nova.TextDim)
+            Text(label, style = NovaType.Label, color = Nova.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
