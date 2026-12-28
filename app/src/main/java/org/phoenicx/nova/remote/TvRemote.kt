@@ -134,7 +134,7 @@ object TvRemote {
         val d = m.optJSONObject("Data") ?: return false
         when (m.optString("MessageType")) {
             "GeneralCommand" -> general(d.optString("Name"), d.optJSONObject("Arguments") ?: JSONObject())
-            "Playstate" -> when (d.optString("Command")) {
+            "Playstate" -> { main.removeCallbacks(tell); main.postDelayed(tell, 900); when (d.optString("Command")) {
                 "PlayPause" -> press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                 "Pause" -> press(KeyEvent.KEYCODE_MEDIA_PAUSE)
                 "Unpause" -> press(KeyEvent.KEYCODE_MEDIA_PLAY)
@@ -144,7 +144,7 @@ object TvRemote {
                 "PreviousTrack" -> press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                 "Seek" -> (top as? PlayerActivity)?.goTo(d.optLong("SeekPositionTicks", 0) / 10_000)
                 "Stop" -> (top as? PlayerActivity)?.finish()
-            }.also { main.removeCallbacks(tell); main.postDelayed(tell, 900) }
+            } }
             "Play" -> {
                 val id = d.optJSONArray("ItemIds")?.let { it.optString(d.optInt("StartIndex", 0)) }?.takeIf { it.isNotBlank() } ?: return true
                 if (d.optString("PlayCommand", "PlayNow") == "PlayNow") top?.let { startHere(it, id, d) }
