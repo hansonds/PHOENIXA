@@ -10,8 +10,7 @@ val uploadKeystore: String? = System.getenv("UPLOAD_KEYSTORE_FILE")
 
 android {
     namespace = "org.phoenicx.nova"
-    // (Media3 1.11 wants 37)
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "org.phoenicx.nova"
@@ -94,7 +93,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    val media3 = "1.11.1"
+    val media3 = "1.9.0"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
