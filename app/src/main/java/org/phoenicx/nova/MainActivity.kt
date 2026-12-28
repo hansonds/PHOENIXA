@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        org.phoenicx.nova.data.DailyCleanup.opened(applicationContext)
         org.phoenicx.nova.season.Season.lookAgain() // (perhaps in another country, or a new SIM)
         // Back in the app: send positions that are still waiting (does nothing when there are none)
         runCatching { org.phoenicx.nova.data.WatchPosition.sync() }

@@ -1,31 +1,52 @@
 # PHOENIXA Privacy Policy
 
-_Last updated: 21 October 2026_
+_Last updated: 28 December 2026_
 
-PHOENIXA ("the app") is a client for Jellyfin media servers on Android TV, Google TV and Fire TV. It is developed by Hanson as an independent project. This policy explains what the app does with your information.
+PHOENIXA ("the app") is a client for Jellyfin media servers on phones, tablets, Android TV, Google TV and Fire TV. It is developed by Hanson as an independent project. This policy explains what the app does with your information.
 
 ## Summary
 
-**PHOENIXA does not collect, sell or share any personal data with the developer or with any third party.** It has no ads, no analytics, no tracking and no developer-run servers.
+**PHOENIXA does not collect, sell or share any personal data with its developer.** It has no ads, no analytics, no tracking and no servers run by the developer. What it stores stays on your device and on the Jellyfin server you use. A few features connect to other services so they can work. They are all listed below.
 
 ## What the app stores on your device
 
-To keep you signed in and remember your settings, the app saves the following **only on your TV device**:
-
-- The address of the Jellyfin server you enter
-- Your Jellyfin username and the sign-in token your server issues (your password is **not** stored)
-- Your app settings (for example card size, playback options, and your preferred audio and subtitle languages)
+- The address of the Jellyfin server you enter, your username, and the sign-in token the server issues (your password is **not** stored)
+- Your app settings, such as language, theme, playback options, and preferred audio and subtitle languages
+- Where you stopped in films and episodes, until your server has it
 - A cache of posters and artwork, so pages load faster
+- On phones and tablets: the films and episodes you choose to download. Other apps can't open them
+- The links of the IPTV (M3U) playlists you add, and their channel lists. Some links contain a username or password from your provider
+- After a crash: a short technical report. It stays on the device and is never sent anywhere
 
-This data never leaves your device except as described below. Uninstalling the app or clearing its data removes all of it.
+The app removes old cached files by itself. Uninstalling the app, or clearing its data, removes everything above.
 
 ## Who the app talks to
 
-The app connects **only to the Jellyfin server you choose**. It sends your sign-in details to that server, along with requests to browse and play your media, and your watch progress (so you can continue on other devices). That server is run by you or by whoever invited you, and its own privacy practices apply. The developer of PHOENIXA has no access to it.
+- **Your Jellyfin server.** The app sends your sign-in details, your requests to browse and play, your watch progress and favourites, and the device's name and app version. The server is run by you or by whoever invited you, and its own privacy practices apply. The developer of PHOENIXA has no access to it.
+- **Services your server uses.** Some servers play videos directly from a storage service (for example TorBox), or show pictures from a film database (for example TMDB). Your device then connects to that service, which can see your IP address, as with any website.
+- **IPTV playlists and channels.** If you use Live TV, the device connects to the addresses in the playlist and to the channels' servers. They can see your IP address. PHOENIXA comes with no playlists and no channels. A playlist you send from your phone to your TV goes through your own Jellyfin server.
+- **Notifications (phones and tablets, if your server has them turned on).** The app gets a notification ID from Google's Firebase Cloud Messaging and sends it to your server with the device's name and app version. Google delivers the notifications under [Google's privacy policy](https://policies.google.com/privacy).
+- **Voice search.** Your device's own speech service (for example Google's or Amazon's) turns your speech into text. PHOENIXA receives only the text and does not record or store your voice.
+
+## Region for seasonal themes
+
+To show the right festivals, the app works out your country, and for India also the state where it can, from your mobile network and device settings. It does not use GPS and does not ask for your location. If you are signed in on a phone, this region is saved with your account on your own Jellyfin server, so your TV can use it too. You can choose another region, or turn this off, under **Settings → Seasonal themes**.
+
+## Permissions
+
+- **Internet and network state:** to reach your server and the services above
+- **Notifications:** to tell you about new titles, messages from your server's owner, and downloads. The app works without it
+- **Background work:** so downloads continue while the screen is off
+- **TV home screen:** on Android TV and Google TV, to show your unfinished titles in "Continue watching"
 
 ## Data deletion
 
-All data is held on your device and on the Jellyfin server you use. To delete it, sign out, clear the app's data, or uninstall the app. Data held on your Jellyfin server can be removed by that server's administrator.
+- **Sign out**, or remove your profile under **Who's watching? → Manage profiles**. This removes your sign-in from the device and your notification ID from the server.
+- **Turn off notifications** in Settings to remove only the notification ID.
+- **Delete downloads** under **Settings → Downloads**, and **playlists** under **Settings → IPTV M3U**.
+- **Uninstall the app**, or clear its data, to remove everything from the device.
+
+Your Jellyfin account and its watch history belong to your server. Ask that server's owner to delete them.
 
 ## Children
 
@@ -37,4 +58,4 @@ If this policy changes, the updated version will be published at this same addre
 
 ## Contact
 
-Questions about this policy? Open an issue at https://github.com/hansonds/PHOENIXA/issues
+Questions about this policy? Email **hanson.in@outlook.com** or open an issue at https://github.com/hansonds/PHOENIXA/issues

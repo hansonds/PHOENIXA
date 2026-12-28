@@ -53,7 +53,9 @@ class NovaApp : Application(), ImageLoaderFactory {
         .okHttpClient(api.http)
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.20).build() }
         .diskCache {
-            DiskCache.Builder().directory(cacheDir.resolve("images")).maxSizeBytes(250L * 1024 * 1024).build()
+            val dir = cacheDir.resolve("images")
+            org.phoenicx.nova.data.DailyCleanup.pictures(this, dir)
+            DiskCache.Builder().directory(dir).maxSizeBytes(250L * 1024 * 1024).build()
         }
         .crossfade(250)
         .respectCacheHeaders(false)

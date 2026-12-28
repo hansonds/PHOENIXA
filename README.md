@@ -308,14 +308,14 @@ That data comes from your server's metadata. Refresh the movie's metadata in Jel
 <details>
 <summary><b>Free up space</b></summary>
 
-Posters are cached (up to 250 MB) and the oldest are removed automatically. You can also clear it in **Fire TV Settings → Applications → Manage Installed Applications → PHOENIXA → Clear cache**. This doesn't sign you out.
+Posters are cached (up to 250 MB). Once a day, when you open the app, it removes files it no longer needs and keeps the 100 MB of pictures you saw last; downloaded films and episodes are never touched. You can also clear it in **Fire TV Settings → Applications → Manage Installed Applications → PHOENIXA → Clear cache**. This doesn't sign you out.
 </details>
 
 ---
 
 ## Privacy and data deletion
 
-PHOENIXA has no account system of its own and sends nothing to its developer. Your sign-in, watch history and settings go only to **your own Jellyfin server**, and stay on your device.
+PHOENIXA has no account system of its own and sends nothing to its developer. Your sign-in, watch history and settings go only to **your own Jellyfin server**, and stay on your device. The full [privacy policy](PRIVACY.md) lists everything the app stores and connects to.
 
 On phones, if the server has push notifications turned on (Torvia), PHOENIXA sends that server a **notification ID** (a Firebase Cloud Messaging token) plus the device's name and PHOENIXA version, so it can deliver notifications. Google's Firebase service delivers them.
 
