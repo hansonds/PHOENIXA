@@ -289,6 +289,14 @@ fun NovaRoot() {
         org.phoenicx.nova.remote.PhoneRemote.open.value = false
         if (nav.current != Screen.Remote) nav.push(Screen.Remote)
     }
+    // Live TV the server has for this person: at once as last time, then asked now and every few minutes
+    remember(prefs.activeKey) { org.phoenicx.nova.live.LiveTv.person(prefs.activeKey); 0 }
+    androidx.compose.runtime.LaunchedEffect(prefs.activeKey, onAppPage) {
+        if (!onAppPage || !app.api.isLoggedIn) return@LaunchedEffect
+        life.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { org.phoenicx.nova.live.LiveTv.askServer(); kotlinx.coroutines.delay(180_000) }
+        }
+    }
     // TV: "Home" on the phone
     val goHome = org.phoenicx.nova.remote.TvRemote.home.intValue
     val homeSeen = remember { intArrayOf(goHome) }

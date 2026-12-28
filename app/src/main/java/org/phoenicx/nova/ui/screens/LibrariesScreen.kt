@@ -79,7 +79,7 @@ fun LibrariesScreen(nav: Navigator) {
             modifier = Modifier.fillMaxSize().wrapRowFocus(),
         ) {
             // Phones: here (TVs have it in the menu at the top)
-            if (Lay.phone && org.phoenicx.nova.live.LiveTv.active != null) item(key = "live") {
+            if (Lay.phone && org.phoenicx.nova.live.LiveTv.source != null) item(key = "live") {
                 Tile(tr("Live TV"), null, Icons.Outlined.LiveTv, null, {}) { nav.push(Screen.LiveTv) }
             }
             item(key = "fav") {

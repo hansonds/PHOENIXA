@@ -28,7 +28,14 @@ data class Channel(
     val name: String, val url: String, val logo: String?, val group: String,
     /** What some servers insist on */
     val userAgent: String? = null, val referer: String? = null,
+    /** A channel of the server's own Live TV: the server is asked for its stream when it's opened */
+    val itemId: String? = null,
+    /** …and what's on there now */
+    val now: String? = null,
 )
+
+/** Where Live TV's channels come from: this device's own playlist, one the server owner shares (Torvia), or the server's Live TV */
+data class LiveSource(val key: String, val name: String, val kind: Kind, val url: String = "") { enum class Kind { Own, Shared, Server } }
 
 data class ChannelGroup(val name: String, val channels: List<Channel>)
 
@@ -43,6 +50,56 @@ object LiveTv {
     var playlists by mutableStateOf(readList()); private set
     var activeId by mutableStateOf(sp.getString("active", null)); private set
     val active: Playlist? get() = playlists.firstOrNull { it.id == activeId }
+
+    /** What the server has for the person who is signed in; it was the same the last time until it answers */
+    private data class FromServer(val profile: String?, val shared: List<LiveSource>, val tv: Boolean)
+    private var fromServer by mutableStateOf(FromServer(null, emptyList(), false))
+    val shared: List<LiveSource> get() = fromServer.shared
+
+    val sources: List<LiveSource> get() = fromServer.shared +
+        listOfNotNull(active?.let { LiveSource(it.id, it.name, LiveSource.Kind.Own, it.url) }) +
+        (if (fromServer.tv) listOf(LiveSource("jf|" + fromServer.profile, tr("Server's Live TV"), LiveSource.Kind.Server)) else emptyList())
+    private var chosen by mutableStateOf(sp.getString("source", null))
+    val source: LiveSource? get() = sources.let { l -> l.firstOrNull { it.key == chosen } ?: l.firstOrNull() }
+    fun show(s: LiveSource) { chosen = s.key; sp.edit().putString("source", s.key).apply(); open() }
+
+    /** Another person signed in: at once what the server had for them last time */
+    fun person(profile: String?) {
+        if (fromServer.profile == profile) return
+        val o = runCatching { JSONObject(sp.getString("srv_$profile", null) ?: "{}") }.getOrDefault(JSONObject())
+        fromServer = FromServer(profile, sharedFrom(o.optJSONArray("playlists"), profile), o.optBoolean("tv"))
+        if (shownId != source?.key) { groups = null; error = null; shownId = null }
+    }
+
+    private fun sharedFrom(a: JSONArray?, profile: String?): List<LiveSource> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+        .filter { it.optString("id").isNotBlank() }
+        .map { LiveSource("sh|$profile|" + it.optString("id"), it.optString("name").ifBlank { tr("Live TV") }, LiveSource.Kind.Shared, it.optString("id")) }
+
+    /** Asks the server again: a playlist switched on, off or changed in Torvia shows by itself */
+    suspend fun askServer() {
+        val app = NovaApp.instance
+        val profile = app.prefs.activeKey ?: return
+        if (!app.api.isLoggedIn) return
+        person(profile)
+        suspend fun ask(path: String): Pair<Int, String>? = try { app.api.raw("GET", path) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        val a = ask("/TorviaLive/Playlists")
+        val b = ask("/LiveTv/Channels?userId=${app.api.userId}&limit=1&enableUserData=false")
+        if (app.prefs.activeKey != profile) return
+        val list: JSONArray? = when (a?.first) {
+            200 -> runCatching { JSONObject(a.second).optJSONArray("playlists") }.getOrNull()
+            // (Not this person any more, or a server without it)
+            401, 403, 404 -> JSONArray()
+            else -> null
+        }
+        val tv: Boolean? = when (b?.first) { 200 -> runCatching { JSONObject(b.second).optInt("TotalRecordCount") > 0 }.getOrNull(); 401, 403, 404 -> false; else -> null }
+        val next = FromServer(profile, if (list != null) sharedFrom(list, profile) else fromServer.shared, tv ?: fromServer.tv)
+        if (next == fromServer) return
+        fromServer = next
+        sp.edit().putString("srv_$profile", JSONObject().put("tv", next.tv).put("playlists", JSONArray().apply {
+            next.shared.forEach { put(JSONObject().put("id", it.url).put("name", it.name)) }
+        }).toString()).apply()
+        if (shownId != null && shownId != source?.key) { groups = null; shownId = null; open() }
+    }
 
     /** The active playlist's channels by group, in the playlist's own order; null = not read yet */
     var groups by mutableStateOf<List<ChannelGroup>?>(null); private set
@@ -68,8 +125,9 @@ object LiveTv {
     fun activate(id: String?) {
         activeId = id
         sp.edit().putString("active", id).apply()
-        if (shownId != id) { groups = null; error = null; shownId = null }
-        if (id != null) open()
+        if (id != null) { chosen = id; sp.edit().putString("source", id).apply() }
+        if (shownId != source?.key) { groups = null; error = null; shownId = null }
+        if (source != null) open()
     }
 
     fun remove(id: String) {
@@ -129,46 +187,56 @@ object LiveTv {
 
     /** Live TV is opened: what was saved shows at once, and it's looked at for changes now and then */
     fun open(now: Boolean = false) {
-        val p = active ?: return
+        val p = source ?: return
         scope.launch {
-            if (shownId != p.id || groups == null) {
-                val saved = withContext(Dispatchers.IO) { restore(p.id) }
-                if (activeId != p.id) return@launch
-                if (saved != null) { groups = byGroup(saved); shownId = p.id }
+            if (shownId != p.key || groups == null) {
+                if (shownId != p.key) { groups = null; error = null }
+                val saved = withContext(Dispatchers.IO) { restore(p.key) }
+                if (source?.key != p.key) return@launch
+                if (saved != null) { groups = byGroup(saved); shownId = p.key }
             }
-            val age = System.currentTimeMillis() - file(p.id).lastModified()
+            // (The server's own Live TV: what's on now is always asked)
+            val age = if (p.kind == LiveSource.Kind.Server) Long.MAX_VALUE else System.currentTimeMillis() - file(p.key).lastModified()
             if (now || groups == null || age > 30 * 60_000L || age < 0) refresh(p)
         }
     }
 
     private val one = Mutex()
-    private suspend fun refresh(p: Playlist) = one.withLock {
-        if (activeId != p.id) return@withLock
+    private suspend fun refresh(p: LiveSource) = one.withLock {
+        if (source?.key != p.key) return@withLock
         loading = true
         try {
-            val list = read(p.url)
+            val list = when (p.kind) {
+                LiveSource.Kind.Own -> read(p.url)
+                LiveSource.Kind.Shared -> {
+                    val (code, body) = NovaApp.instance.api.raw("GET", "/TorviaLive/Playlists/" + java.net.URLEncoder.encode(p.url, "UTF-8") + "/m3u")
+                    if (code != 200) throw Status(code)
+                    withContext(Dispatchers.IO) { parse(body.reader().buffered()) }
+                }
+                LiveSource.Kind.Server -> NovaApp.instance.api.liveChannels()
+            }
             if (list.isEmpty()) { if (groups == null) error = tr("No channels found in this link") }
             else {
-                withContext(Dispatchers.IO) { store(p.id, list) }
-                if (activeId == p.id) {
+                withContext(Dispatchers.IO) { store(p.key, list) }
+                if (source?.key == p.key) {
                     val fresh = byGroup(list)
                     if (fresh != groups) groups = fresh
-                    shownId = p.id; error = null
+                    shownId = p.key; error = null
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
-        } catch (e: Exception) { if (groups == null && activeId == p.id) error = why(e) // (no internet: the saved ones stay)
+        } catch (e: Exception) { if (groups == null && source?.key == p.key) error = why(e) // (no internet: the saved ones stay)
         } finally { loading = false }
     }
 
     private fun byGroup(l: List<Channel>) = l.groupBy { it.group }.map { ChannelGroup(it.key, it.value) }
 
     // ---- Kept on the device, so it opens at once ----
-    private fun file(id: String) = File(NovaApp.instance.filesDir, "live/$id.json")
+    private fun file(id: String) = File(NovaApp.instance.filesDir, "live/" + (if (id.contains('|')) "s" + id.hashCode().toUInt().toString(16) else id) + ".json")
 
     private fun store(id: String, l: List<Channel>) {
         val a = JSONArray()
-        l.forEach { c -> a.put(JSONObject().put("n", c.name).put("u", c.url).put("g", c.group).put("l", c.logo).put("a", c.userAgent).put("r", c.referer)) }
+        l.forEach { c -> a.put(JSONObject().put("n", c.name).put("u", c.url).put("g", c.group).put("l", c.logo).put("a", c.userAgent).put("r", c.referer).put("i", c.itemId)) }
         val f = file(id); f.parentFile?.mkdirs()
         val t = File(f.path + ".tmp"); t.writeText(a.toString())
         if (!t.renameTo(f)) { f.delete(); t.renameTo(f) }
@@ -177,7 +245,7 @@ object LiveTv {
     private fun restore(id: String): List<Channel>? = runCatching {
         val a = JSONArray(file(id).readText())
         fun JSONObject.text(k: String) = if (has(k)) getString(k) else null
-        (0 until a.length()).map { a.getJSONObject(it).let { o -> Channel(o.getString("n"), o.getString("u"), o.text("l"), o.getString("g"), o.text("a"), o.text("r")) } }
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> Channel(o.getString("n"), o.getString("u"), o.text("l"), o.getString("g"), o.text("a"), o.text("r"), o.text("i")) } }
     }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     // ---- Reading the M3U ----

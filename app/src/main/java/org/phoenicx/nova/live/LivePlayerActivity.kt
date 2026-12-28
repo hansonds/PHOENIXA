@@ -453,7 +453,7 @@ private fun ChannelCard(p: LivePlayer) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(if (p.paused || !p.started) Nova.TextFaint else Color(0xFFFF4D4D)))
                 Spacer(Modifier.width(7.dp))
-                Text(listOf(tr("LIVE"), c.group, "${p.index + 1} / ${p.channels.size}").joinToString("  ·  "), style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(tr("LIVE"), c.now, c.group, "${p.index + 1} / ${p.channels.size}").joinToString("  ·  "), style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

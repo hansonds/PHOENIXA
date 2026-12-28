@@ -22,7 +22,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
@@ -34,6 +33,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.launch
 import org.phoenicx.nova.data.Lang
 import org.phoenicx.nova.i18n.I18n
 import org.phoenicx.nova.i18n.tr
@@ -103,7 +103,9 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
     fun stop() {
         on = false
         main.removeCallbacksAndMessages(null)
+        letGo()
         player?.release(); player = null; playing = false
+        ahead.stop()
     }
 
     /** The name changes at once; the stream only starts when the button has been still for a moment */
@@ -114,6 +116,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         patient = false
         main.removeCallbacks(begin); main.removeCallbacks(again)
         way = null
+        letGo()
         player?.release(); player = null
         playing = false; paused = false; started = false; trouble = null; reconnecting = false; buffering = true
         main.postDelayed(begin, 350)
@@ -140,8 +143,11 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         main.removeCallbacks(begin); main.removeCallbacks(again)
         val url = channel.url
         LiveTv.playingIndex = index
+        letGo()
         trouble = null; reconnecting = false; started = false; paused = false
         hasPlayed = false; reconnects = 0; freezes = 0; told = false; lastError = null
+        gather.reset(weak[url] ?: 0)
+        channel.itemId?.let { return fromServer(it) }
         // As it is; as a stream list (links that don't say so); with the other ending
         val low = url.substringBefore('?').lowercase()
         val dash = url.lowercase().contains(".mpd")
@@ -154,6 +160,40 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         next()
     }
 
+    // ---- A channel of the server's own Live TV ----
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private var opening: kotlinx.coroutines.Job? = null
+    private var held: Pair<String, org.phoenicx.nova.data.JellyfinApi.LiveStream>? = null
+    private val api get() = org.phoenicx.nova.NovaApp.instance.api
+
+    private fun fromServer(id: String) {
+        buffering = true
+        player?.release(); player = null; way = null
+        opening = scope.launch {
+            try {
+                val profile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.phoenicx.nova.player.DeviceProfile.build() }
+                val s = api.openChannel(id, profile)
+                held = id to s
+                ways = ArrayDeque<Way>().apply { add(Way(s.url, if (s.hls) MimeTypes.APPLICATION_M3U8 else null)) }
+                next()
+                api.reportLive("", id, s)
+                while (true) { kotlinx.coroutines.delay(30_000); api.reportLive("/Progress", id, s, paused) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) {
+                buffering = false
+                trouble = Trouble(tr("Channel unavailable"), tr("Your server couldn't open this channel."), e.message ?: "")
+            }
+        }
+    }
+
+    /** The server can free the channel */
+    private fun letGo() {
+        opening?.cancel(); opening = null
+        val (id, s) = held ?: return
+        held = null
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { api.reportLive("/Stopped", id, s) }
+    }
+
     private fun next() { ways.removeFirst().let { way = it; build(); load(it) } }
 
     private fun build() {
@@ -162,8 +202,8 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
         // Starts with a second of picture, reads up to 30 s ahead, never more than 24 MB: a small stick stays quick for hours
-        val load = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 30_000, 1_000, 2_000)
-            .setTargetBufferBytes(24 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
+        val load = gather.control()
+        ahead.stop()
         // Good quality from the start; it goes down by itself when the connection can't keep up
         val speed = DefaultBandwidthMeter.Builder(context).setInitialBitrateEstimate(6_000_000L).build()
         val p = ExoPlayer.Builder(context, renderers).setLoadControl(load).setBandwidthMeter(speed)
@@ -181,16 +221,23 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
             override fun onPlaybackStateChanged(state: Int) {
                 if (!mine) return
                 buffering = state == Player.STATE_BUFFERING
+                // It ran dry while playing: from now on more is collected before it goes on
+                if (state == Player.STATE_BUFFERING && hasPlayed && !reconnecting && !paused && steady && now() - readyAt > 500) ranDry()
                 if (state == Player.STATE_BUFFERING) {
                     if (bufferingSince == 0L) { bufferingSince = now(); lastBuffered = -1; bufferedAt = now() }
                 } else bufferingSince = 0L
                 if (state == Player.STATE_READY) {
+                    readyAt = now(); steady = true
                     hasPlayed = true; reconnects = 0; reconnecting = false
                     lastPosition = -1; movedAt = now(); lastFrames = -1; framesAt = now()
                     if (p.videoFormat == null) started = true
                 }
                 // Something live doesn't end: the connection was cut
                 if (state == Player.STATE_ENDED && way != null) later()
+            }
+            // One quality only: the next pieces are fetched side by side, which is faster over a long distance
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (mine) (p.currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.let { ahead.list(it) }
             }
             override fun onRenderedFirstFrame() { if (mine) { started = true; lastFrames = -1; framesAt = now() } }
             override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) {
@@ -225,15 +272,18 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         buffering = true
         now().let { bufferingSince = it; bufferedAt = it; movedAt = it; framesAt = it }
         lastPosition = -1; lastBuffered = -1; lastFrames = -1
-        val http = OkHttpDataSource.Factory(if (patient) slowHttp else http).setUserAgent(c.userAgent ?: BROWSER)
+        steady = false
+        val client = if (patient) slowHttp else Companion.http
+        val http = OkHttpDataSource.Factory(client).setUserAgent(c.userAgent ?: BROWSER)
         c.referer?.let { http.setDefaultRequestProperties(mapOf("Referer" to it)) }
+        ahead.start(client, c.userAgent ?: BROWSER, c.referer)
         try {
             val item = MediaItem.Builder().setUri(w.url).setMimeType(w.mime)
                 // Always at its own speed (small changes to catch up sound wrong on many TVs)
                 .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build()
             val retries = Quick(if (hasPlayed) 3 else 1)
             val source = if (Util.inferContentTypeForUriAndMimeType(android.net.Uri.parse(w.url), w.mime) == C.CONTENT_TYPE_HLS)
-                HlsMediaSource.Factory(http)
+                HlsMediaSource.Factory(ahead.over(http))
                     // Looks into the stream itself: many lists only name the picture, and then there would be no sound
                     .setAllowChunklessPreparation(false)
                     .setExtractorFactory(DefaultHlsExtractorFactory())
@@ -246,6 +296,20 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         } catch (e: Exception) {
             main.post { failed(PlaybackException(e.message, e, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)) }
         }
+    }
+
+    private val ahead = Ahead()
+    private val gather = Gather()
+    private var steady = false
+    private var readyAt = 0L
+
+    private fun ranDry() {
+        gather.more()
+        weak[channel.url] = gather.stalls
+        val need = ahead.needs(); val got = ahead.speed()
+        // More than once: say why, when it's the connection
+        if (gather.stalls >= 2 && need > 0 && got > 0 && got < need * 1.15) hint = now() to tr("This channel needs {0} Mbps and has only one quality. The connection to its server gives {1} Mbps now",
+            String.format(java.util.Locale.US, "%.1f", need), String.format(java.util.Locale.US, "%.1f", got))
     }
 
     private val watch = object : Runnable {
@@ -396,7 +460,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
             videoBy?.let { n -> tr("Decoder: {0}", n) + " · " + if (n.contains("ffmpeg", true) || n.startsWith("c2.android", true) || n.startsWith("OMX.google", true)) tr("in the app") else tr("in the device") },
             p.videoDecoderCounters?.let { c -> c.ensureUpdated(); tr("Pictures shown: {0}, lost: {1}", c.renderedOutputBufferCount, c.droppedBufferCount) },
             tr("Read ahead: {0} s", String.format(java.util.Locale.US, "%.1f", (p.bufferedPosition - p.currentPosition).coerceAtLeast(0) / 1000.0)) +
-                (meter?.let { m -> " · " + tr("Connection: {0} Mbps", String.format(java.util.Locale.US, "%.1f", m.bitrateEstimate / 1e6)) } ?: ""),
+                " · " + tr("Connection: {0} Mbps", String.format(java.util.Locale.US, "%.1f", ahead.speed().takeIf { it > 0 } ?: ((meter?.bitrateEstimate ?: 0) / 1e6))),
         )
     }
 
@@ -412,6 +476,8 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
     }
 
     private companion object {
+        /** Channels that ran dry since PHOENIXA was opened: they start with more in hand */
+        val weak = HashMap<String, Int>()
         // Some servers turn away players they don't know
         const val BROWSER = "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
         val http by lazy { OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build() }

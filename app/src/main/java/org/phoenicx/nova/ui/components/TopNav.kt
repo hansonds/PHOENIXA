@@ -120,8 +120,8 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
     val items = buildList {
         add(NavItem(tr("Home"), Icons.Outlined.Home, false, selected == Screen.Home) { if (selected != Screen.Home) nav.tab(Screen.Home) })
         add(NavItem(tr("Library"), Icons.Outlined.VideoLibrary, false, inLibrary) { if (selected != Screen.Libraries) nav.tab(Screen.Libraries) })
-        // Only while an M3U playlist is active (Settings → IPTV M3U)
-        if (org.phoenicx.nova.live.LiveTv.active != null) add(NavItem(tr("Live TV"), Icons.Outlined.LiveTv, false, selected == Screen.LiveTv || selected is Screen.LiveGroup) { if (selected != Screen.LiveTv) nav.tab(Screen.LiveTv) })
+        // Only while there are channels: an active M3U playlist (Settings → IPTV M3U), one from Torvia, or the server's Live TV
+        if (org.phoenicx.nova.live.LiveTv.source != null) add(NavItem(tr("Live TV"), Icons.Outlined.LiveTv, false, selected == Screen.LiveTv || selected is Screen.LiveGroup) { if (selected != Screen.LiveTv) nav.tab(Screen.LiveTv) })
         add(NavItem(tr("Search"), Icons.Outlined.Search, false, selected == Screen.Search) { if (selected != Screen.Search) nav.tab(Screen.Search) })
         // Only on servers with the Torvia plugin
         if (nav.torvia.value != null) add(NavItem(tr("Add"), Icons.Outlined.AddCircleOutline, false, inAdd) { if (selected != Screen.Torvia) nav.tab(Screen.Torvia) })

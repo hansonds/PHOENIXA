@@ -123,6 +123,14 @@ fun PlaylistsScreen(nav: Navigator) {
                     }
                 }
             }
+            // Shared by the server owner (Torvia): there by themselves, nothing to set up
+            if (LiveTv.shared.isNotEmpty()) item(key = "shared") {
+                Column(Modifier.fillMaxWidth().background(Nova.Cyan.copy(alpha = 0.12f), RoundedCornerShape(18.dp)).border(1.dp, Nova.Stroke, RoundedCornerShape(18.dp)).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Text(tr("From your server"), style = NovaType.Label, color = Nova.Cyan)
+                    LiveTv.shared.forEach { Text(it.name, style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Text(tr("Always under Live TV. A playlist you add shows beside it"), style = NovaType.Label, color = Nova.TextDim)
+                }
+            }
             items(list, key = { it.id }) { p ->
                 val active = p.id == LiveTv.activeId
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -134,7 +142,7 @@ fun PlaylistsScreen(nav: Navigator) {
                             Text(p.name, style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             // (Only the server: some links have a password in them)
                             Text(
-                                p.url.substringAfter("://").substringBefore('/').substringAfter('@') + if (active) LiveTv.groups?.let { g -> " · " + channelCount(g.sumOf { it.channels.size }) } ?: "" else "",
+                                p.url.substringAfter("://").substringBefore('/').substringAfter('@') + if (active && LiveTv.source?.key == p.id) LiveTv.groups?.let { g -> " · " + channelCount(g.sumOf { it.channels.size }) } ?: "" else "",
                                 style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -221,16 +229,21 @@ private fun AddBox(old: Playlist?, onClose: () -> Unit) {
 /** Live TV: the playlist's groups (Malayalam, Tamil, Sports…) in its own order */
 @Composable
 fun LiveTvScreen(nav: Navigator) {
-    LaunchedEffect(LiveTv.activeId) { LiveTv.open() }
+    LaunchedEffect(LiveTv.source?.key) { LiveTv.open() }
+    LaunchedEffect(Unit) { LiveTv.askServer() }
     val groups = LiveTv.groups
     val gf = rememberGridFocus(nav, "live")
     val grid = rememberLazyGridState()
     GridFocusEffect(gf, !groups.isNullOrEmpty()) { grid.scrollToItem(it.coerceIn(0, (groups?.size ?: 1) - 1)) }
     Column(Modifier.fillMaxSize()) {
         TopNav(nav, Screen.LiveTv)
-        PageHeader(tr("Live TV"), LiveTv.active?.let { p -> p.name + (groups?.let { g -> " · " + channelCount(g.sumOf { it.channels.size }) } ?: "") }) {}
+        val sources = LiveTv.sources
+        PageHeader(tr("Live TV"), LiveTv.source?.let { p -> p.name + (groups?.let { g -> " · " + channelCount(g.distinctBy { it.name }.flatMap { it.channels }.distinctBy { it.url }.size) } ?: "") }) {
+            // From more than one place: a chip for each
+            if (sources.size > 1) sources.forEach { s -> org.phoenicx.nova.ui.screens.SortChip(s.name, s.key == LiveTv.source?.key) { nav.gridPos.remove("live"); LiveTv.show(s) } }
+        }
         when {
-            LiveTv.active == null -> CenterMessage(tr("No playlist is active"), tr("Choose or add one under Settings → IPTV M3U")) {
+            LiveTv.source == null -> CenterMessage(tr("No playlist is active"), tr("Choose or add one under Settings → IPTV M3U")) {
                 NovaButton(tr("IPTV M3U"), primary = true) { nav.push(Screen.Playlists) }
             }
             groups == null && LiveTv.error != null -> CenterMessage(tr("Couldn't load the channels"), LiveTv.error) {
@@ -322,6 +335,8 @@ fun LiveGroupScreen(nav: Navigator, name: String) {
                     ) { focused -> ChannelLogo(c, Modifier.fillMaxSize().background(if (focused) Color(0x38FFFFFF) else Color(0x1AFFFFFF)).border(1.dp, Nova.Stroke, RoundedCornerShape(14.dp)).padding(12.dp)) }
                     Spacer(Modifier.height(7.dp))
                     Text(c.name, style = NovaType.Label, color = Nova.Text, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    // The server's Live TV knows what's on
+                    if (c.now != null) Text(c.now, style = NovaType.Label.copy(fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp)), color = Nova.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
         }
