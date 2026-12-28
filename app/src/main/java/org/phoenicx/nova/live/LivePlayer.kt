@@ -113,7 +113,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         if (channels.isEmpty()) return
         index = ((to % channels.size) + channels.size) % channels.size
         LiveTv.playingIndex = index
-        patient = false
+        patient = false; reopened = false
         main.removeCallbacks(begin); main.removeCallbacks(again)
         way = null
         letGo()
@@ -122,7 +122,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         main.postDelayed(begin, 350)
     }
     fun step(by: Int) { if (channels.size > 1) go(index + by) }
-    fun retry() { patient = true; play() }
+    fun retry() { patient = true; reopened = false; play() }
 
     fun toggle() { if (paused) resume() else pause() }
     fun pause() { if (paused) return; paused = true; pausedAt = now(); player?.playWhenReady = false }
@@ -233,7 +233,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
                 } else bufferingSince = 0L
                 if (state == Player.STATE_READY) {
                     readyAt = now(); steady = true
-                    hasPlayed = true; reconnects = 0; reconnecting = false
+                    hasPlayed = true; reconnects = 0; reconnecting = false; reopened = false
                     lastPosition = -1; movedAt = now(); lastFrames = -1; framesAt = now()
                     if (p.videoFormat == null) started = true
                 }
@@ -381,7 +381,12 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
 
     private fun nextOr(e: PlaybackException?) { if (ways.isNotEmpty()) next() else giveUp(e ?: lastError) }
 
+    /** The server's own channel was opened a second time already */
+    private var reopened = false
+
     private fun giveUp(e: PlaybackException?) {
+        // The server ended its stream meanwhile (restarted, or somebody stopped it): asked once for a new one
+        if (channel.itemId != null && !reopened) { reopened = true; play(); return }
         main.removeCallbacks(again)
         way = null; player?.stop(); buffering = false; reconnecting = false; playing = false
         trouble = explain(e)
