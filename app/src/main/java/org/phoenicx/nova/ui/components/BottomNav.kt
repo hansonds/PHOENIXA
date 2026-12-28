@@ -58,7 +58,7 @@ import org.phoenicx.nova.ui.theme.NovaType
 fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modifier: Modifier = Modifier) {
     val current = nav.current
     val torvia = nav.torvia.value
-    val inLibrary = current == Screen.Libraries || current is Screen.Lib || current == Screen.Favorites
+    val inLibrary = current == Screen.Libraries || current is Screen.Lib || current == Screen.Favorites || current == Screen.LiveTv || current is Screen.LiveGroup
     val inAdd = current == Screen.Torvia || current is Screen.TorviaTitle
 
     // A floating bar of frosted glass: the page shows through it, blurred (Android 12+; older phones get a tinted bar)

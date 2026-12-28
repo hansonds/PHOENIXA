@@ -167,6 +167,12 @@ object PhoneRemote {
         return ok
     }
 
+    /** Gives a TV one of this phone's M3U playlists; true when the TV has it */
+    suspend fun givePlaylist(t: Tv, link: String, name: String): Boolean = try {
+        api.raw("POST", "/Sessions/${t.session}/Command", JSONObject().put("Name", "SendString").put("Arguments",
+            JSONObject().put("String", "").put("PhoenixaPlaylist", link).put("PhoenixaPlaylistName", name)), once = true).first in 200..299
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+
     suspend fun look() {
         val prefs = NovaApp.instance.prefs
         val me = prefs.userId ?: return

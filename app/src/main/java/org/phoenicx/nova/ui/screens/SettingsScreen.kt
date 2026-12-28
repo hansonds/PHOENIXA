@@ -240,6 +240,12 @@ fun SettingsScreen(nav: Navigator, onSignOut: () -> Unit) {
                 ) { pickSaver = true }
             }
 
+            SectionLabel(tr("Live TV"))
+            SettingRow(
+                tr("IPTV M3U"), tr("Add your own M3U playlists. The active one shows as Live TV, for everyone who uses PHOENIXA on this device"),
+                org.phoenicx.nova.live.LiveTv.active?.name ?: if (org.phoenicx.nova.live.LiveTv.playlists.isEmpty()) tr("Add") else tr("Off"),
+            ) { nav.push(Screen.Playlists) }
+
             // Phones and tablets only
             if (!app.isTv) {
                 var notify by remember { mutableStateOf(prefs.notifyNewTitles) }

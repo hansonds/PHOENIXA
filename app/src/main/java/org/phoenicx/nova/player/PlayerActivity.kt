@@ -1170,7 +1170,7 @@ private fun SeekBar(c: PlayerController, requester: FocusRequester) {
 }
 
 @Composable
-private fun PlayButton(playing: Boolean, requester: FocusRequester, onClick: () -> Unit) {
+internal fun PlayButton(playing: Boolean, requester: FocusRequester, onClick: () -> Unit) {
     FocusSurface(onClick = onClick, shape = CircleShape, focusedScale = 1.1f, borderWidth = 0.dp, focusRequester = requester) { focused ->
         Box(
             Modifier.size(76.dp)
@@ -1185,7 +1185,7 @@ private fun PlayButton(playing: Boolean, requester: FocusRequester, onClick: () 
 }
 
 @Composable
-private fun RoundIcon(icon: ImageVector, label: String?, size: Int = 46, active: Boolean = false, onClick: () -> Unit) {
+internal fun RoundIcon(icon: ImageVector, label: String?, size: Int = 46, active: Boolean = false, onClick: () -> Unit) {
     FocusSurface(onClick = onClick, shape = CircleShape, focusedScale = 1.12f, borderWidth = 0.dp, glow = false) { focused ->
         Box(
             Modifier.size(size.dp).background(
@@ -1226,7 +1226,7 @@ private fun SeekToast(c: PlayerController, trigger: Int) {
 
 /** A line in a player panel: a title, what it's set to, and a tick */
 @Composable
-private fun PanelRow(label: String, detail: String = "", icon: ImageVector? = null, selected: Boolean = false, requester: FocusRequester? = null, onClick: () -> Unit) {
+internal fun PanelRow(label: String, detail: String = "", icon: ImageVector? = null, selected: Boolean = false, requester: FocusRequester? = null, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
         focusedScale = 1.02f, focusRequester = requester,
@@ -1572,7 +1572,7 @@ private fun SpeedPanel(c: PlayerController, onDone: () -> Unit) {
 }
 
 /** Volume and screen brightness changed by swiping up/down on the phone player */
-private class SwipeLevels(private val activity: android.app.Activity) {
+internal class SwipeLevels(private val activity: android.app.Activity) {
     private val audio = activity.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
     private val maxVol = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     private var vol = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / maxVol
@@ -1602,7 +1602,7 @@ private class SwipeLevels(private val activity: android.app.Activity) {
 }
 
 @Composable
-private fun BoxScope.SwipeIndicator(g: SwipeLevels) {
+internal fun BoxScope.SwipeIndicator(g: SwipeLevels) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(g.changedAt) {
         if (g.changedAt == 0L) return@LaunchedEffect

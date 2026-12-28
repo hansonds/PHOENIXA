@@ -143,7 +143,7 @@ object TvRemote {
                 "NextTrack" -> press(KeyEvent.KEYCODE_MEDIA_NEXT)
                 "PreviousTrack" -> press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                 "Seek" -> (top as? PlayerActivity)?.goTo(d.optLong("SeekPositionTicks", 0) / 10_000)
-                "Stop" -> (top as? PlayerActivity)?.finish()
+                "Stop" -> leavePlayer()
             } }
             "Play" -> {
                 val id = d.optJSONArray("ItemIds")?.let { it.optString(d.optInt("StartIndex", 0)) }?.takeIf { it.isNotBlank() } ?: return true
@@ -168,6 +168,7 @@ object TvRemote {
         if (org.phoenicx.nova.syncplay.SyncPlay.inGroup) {
             org.phoenicx.nova.syncplay.SyncPlay.startFromPhone(id); return
         }
+        if (a is org.phoenicx.nova.live.LivePlayerActivity) a.finish()
         if (a is PlayerActivity && !a.isFinishing) a.playInstead(id, ticks, sel) else PlayerActivity.start(a, id, ticks, sel)
     }
 
@@ -184,7 +185,9 @@ object TvRemote {
             "ToggleMute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
             "GoHome" -> home.value++
             "GoToSearch" -> top?.let { org.phoenicx.nova.search.VoiceSearch.open(it, null, listen = false) }
-            "SendString" -> args.optString("String").trim().take(120).takeIf { it.isNotEmpty() }?.let { q ->
+            // A playlist sent from the phone (Settings → IPTV M3U)
+            "SendString" -> if (args.optString("PhoenixaPlaylist").isNotBlank()) org.phoenicx.nova.live.LiveTv.fromPhone(args.optString("PhoenixaPlaylist"), args.optString("PhoenixaPlaylistName"))
+            else args.optString("String").trim().take(120).takeIf { it.isNotEmpty() }?.let { q ->
                 top?.let { org.phoenicx.nova.search.VoiceSearch.open(it, q) }
             }
             "DisplayContent" -> args.optString("ItemId").takeIf { it.isNotBlank() }?.let { MainActivity.pendingOpen.value = it; leavePlayer() }
@@ -195,7 +198,7 @@ object TvRemote {
     /** Counts up when the phone asks for Home (NovaRoot goes there) */
     val home = androidx.compose.runtime.mutableIntStateOf(0)
 
-    private fun leavePlayer() { (top as? PlayerActivity)?.finish() }
+    private fun leavePlayer() { top?.takeIf { it is PlayerActivity || it is org.phoenicx.nova.live.LivePlayerActivity }?.finish() }
 
     private fun volume(how: Int) { runCatching { audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC, how, AudioManager.FLAG_SHOW_UI) } }
 

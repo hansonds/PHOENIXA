@@ -1,0 +1,404 @@
+@file:androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+
+package org.phoenicx.nova.live
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.Util
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import okhttp3.OkHttpClient
+import org.phoenicx.nova.data.Lang
+import org.phoenicx.nova.i18n.I18n
+import org.phoenicx.nova.i18n.tr
+import java.util.concurrent.TimeUnit
+
+/**
+ * Plays one live channel after another and keeps it going by itself: a stream that drops, stalls or whose
+ * picture freezes is opened again; a link that doesn't start is tried in the other ways it could be meant.
+ * Every channel gets a new player, so nothing of the one before is left behind.
+ */
+class LivePlayer(private val context: Context, val channels: List<Channel>, start: Int) {
+    var index by mutableIntStateOf(start.coerceIn(0, (channels.size - 1).coerceAtLeast(0))); private set
+    val channel: Channel get() = channels[index]
+
+    var player by mutableStateOf<ExoPlayer?>(null); private set
+    var playing by mutableStateOf(false); private set
+    /** Pause was pressed (not: loading) */
+    var paused by mutableStateOf(false); private set
+    var buffering by mutableStateOf(true); private set
+    var reconnecting by mutableStateOf(false); private set
+    /** The channel's picture (or its sound, for radio) is there */
+    var started by mutableStateOf(false); private set
+    var trouble by mutableStateOf<Trouble?>(null); private set
+    /** A word to the viewer that goes away by itself */
+    var hint by mutableStateOf<Pair<Long, String>?>(null); private set
+    /** Goes up when the channel's sounds and subtitles have changed */
+    var tracksTick by mutableIntStateOf(0); private set
+    var ratio = 0f; private set
+
+    class Trouble(val title: String, val text: String, val detail: String)
+
+    private class Way(val url: String, val mime: String?)
+    private val main = Handler(Looper.getMainLooper())
+    private var ways = ArrayDeque<Way>()
+    private var way: Way? = null
+    private var on = false
+    private var patient = false
+    private var hasPlayed = false
+    private var reconnects = 0
+    private var lastError: PlaybackException? = null
+    // Chosen once, kept for the next channels
+    private var audioLang: String? = null
+    private var textLang: String? = null
+    private var textOff = true
+    private var pausedAt = 0L
+
+    // What the look every second goes by
+    private var bufferingSince = 0L
+    private var lastBuffered = -1L
+    private var bufferedAt = 0L
+    private var lastPosition = -1L
+    private var movedAt = 0L
+    private var lastFrames = -1
+    private var framesAt = 0L
+    private var freezes = 0
+
+    private fun now() = SystemClock.elapsedRealtime()
+
+    fun start() {
+        if (on || channels.isEmpty()) return
+        on = true
+        play()
+        main.post(watch)
+    }
+
+    fun stop() {
+        on = false
+        main.removeCallbacksAndMessages(null)
+        player?.release(); player = null; playing = false
+    }
+
+    /** The name changes at once; the stream only starts when the button has been still for a moment */
+    fun go(to: Int) {
+        if (channels.isEmpty()) return
+        index = ((to % channels.size) + channels.size) % channels.size
+        LiveTv.playingIndex = index
+        patient = false
+        main.removeCallbacks(begin); main.removeCallbacks(again)
+        way = null
+        player?.release(); player = null
+        playing = false; paused = false; started = false; trouble = null; reconnecting = false; buffering = true
+        main.postDelayed(begin, 350)
+    }
+    fun step(by: Int) { if (channels.size > 1) go(index + by) }
+    fun retry() { patient = true; play() }
+
+    fun toggle() { if (paused) resume() else pause() }
+    fun pause() { if (paused) return; paused = true; pausedAt = now(); player?.playWhenReady = false }
+    fun resume() {
+        if (trouble != null) { retry(); return }
+        val p = player ?: return
+        // After a longer pause: on with what's on now
+        if (paused && now() - pausedAt > 15_000) p.seekToDefaultPosition()
+        paused = false
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
+        p.playWhenReady = true
+    }
+
+    private val begin = Runnable { play() }
+    private val again = Runnable { reconnect() }
+
+    private fun play() {
+        main.removeCallbacks(begin); main.removeCallbacks(again)
+        val url = channel.url
+        LiveTv.playingIndex = index
+        trouble = null; reconnecting = false; started = false; paused = false
+        hasPlayed = false; reconnects = 0; freezes = 0; lastError = null
+        // As it is; as a stream list (links that don't say so); with the other ending
+        val low = url.substringBefore('?').lowercase()
+        val dash = url.lowercase().contains(".mpd")
+        ways = ArrayDeque<Way>().apply {
+            add(Way(url, if (dash) MimeTypes.APPLICATION_MPD else null))
+            if (!url.lowercase().contains(".m3u8") && !dash) add(Way(url, MimeTypes.APPLICATION_M3U8))
+            if (url.lowercase().endsWith(".ts")) add(Way(url.dropLast(3) + ".m3u8", null))
+            else if (low.endsWith(".m3u8") && low.length == url.length) add(Way(url.dropLast(5) + ".ts", null))
+        }
+        next()
+    }
+
+    private fun next() { ways.removeFirst().let { way = it; build(); load(it) } }
+
+    private fun build() {
+        player?.release()
+        val renderers = DefaultRenderersFactory(context)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setEnableDecoderFallback(true)
+        // Starts with a second of picture, reads up to 30 s ahead, never more than 24 MB: a small stick stays quick for hours
+        val load = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 30_000, 1_000, 2_000)
+            .setTargetBufferBytes(24 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
+        // Good quality from the start; it goes down by itself when the connection can't keep up
+        val speed = DefaultBandwidthMeter.Builder(context).setInitialBitrateEstimate(6_000_000L).build()
+        val p = ExoPlayer.Builder(context, renderers).setLoadControl(load).setBandwidthMeter(speed)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build()
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(audioLang).setPreferredTextLanguage(textLang).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, textOff).build()
+        p.addListener(object : Player.Listener {
+            private val mine get() = player === p
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (mine) playing = isPlaying }
+            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
+                // Headphones pulled out, another app plays: that's a pause too
+                if (mine && !ready && !paused) { paused = true; pausedAt = now() }
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (!mine) return
+                buffering = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_BUFFERING) {
+                    if (bufferingSince == 0L) { bufferingSince = now(); lastBuffered = -1; bufferedAt = now() }
+                } else bufferingSince = 0L
+                if (state == Player.STATE_READY) {
+                    hasPlayed = true; reconnects = 0; reconnecting = false
+                    lastPosition = -1; movedAt = now(); lastFrames = -1; framesAt = now()
+                    if (p.videoFormat == null) started = true
+                }
+                // Something live doesn't end: the connection was cut
+                if (state == Player.STATE_ENDED && way != null) later()
+            }
+            override fun onRenderedFirstFrame() { if (mine) { started = true; lastFrames = -1; framesAt = now() } }
+            override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) {
+                if (mine && v.width > 0 && v.height > 0) ratio = v.width * v.pixelWidthHeightRatio / v.height
+            }
+            override fun onTracksChanged(t: Tracks) {
+                if (!mine) return
+                tracksTick++
+                val video = t.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+                if (video.isNotEmpty() && video.none { g -> (0 until g.length).any { g.isTrackSupported(it) } })
+                    hint = now() to tr("This device can't show this channel's picture ({0})", codec(video.first().getTrackFormat(0).sampleMimeType))
+            }
+            override fun onPlayerError(e: PlaybackException) { if (mine) failed(e) }
+        })
+        player = p
+    }
+
+    private fun load(w: Way) {
+        val p = player ?: return
+        val c = channel
+        buffering = true
+        now().let { bufferingSince = it; bufferedAt = it; movedAt = it; framesAt = it }
+        lastPosition = -1; lastBuffered = -1; lastFrames = -1
+        val http = OkHttpDataSource.Factory(if (patient) slowHttp else http).setUserAgent(c.userAgent ?: BROWSER)
+        c.referer?.let { http.setDefaultRequestProperties(mapOf("Referer" to it)) }
+        try {
+            val item = MediaItem.Builder().setUri(w.url).setMimeType(w.mime)
+                // Always at its own speed (small changes to catch up sound wrong on many TVs)
+                .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build()
+            val retries = Quick(if (hasPlayed) 3 else 1)
+            val source = if (Util.inferContentTypeForUriAndMimeType(android.net.Uri.parse(w.url), w.mime) == C.CONTENT_TYPE_HLS)
+                HlsMediaSource.Factory(http)
+                    // Looks into the stream itself: many lists only name the picture, and then there would be no sound
+                    .setAllowChunklessPreparation(false)
+                    .setExtractorFactory(DefaultHlsExtractorFactory())
+                    .setLoadErrorHandlingPolicy(retries).createMediaSource(item)
+            else DefaultMediaSourceFactory(http, DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS))
+                .setLoadErrorHandlingPolicy(retries).createMediaSource(item)
+            p.setMediaSource(source)
+            p.prepare()
+            p.playWhenReady = true
+        } catch (e: Exception) {
+            main.post { failed(PlaybackException(e.message, e, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)) }
+        }
+    }
+
+    private val watch = object : Runnable {
+        override fun run() {
+            look()
+            if (on) main.postDelayed(this, 1000)
+        }
+    }
+
+    private fun look() {
+        val p = player ?: return
+        val t = now()
+        if (way == null || !p.playWhenReady || p.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) {
+            bufferedAt = t; movedAt = t; framesAt = t
+            return
+        }
+        when (p.playbackState) {
+            Player.STATE_BUFFERING -> if (hasPlayed) {
+                // Slow but still arriving: only needs time. Nothing arriving any more: open it again
+                if (p.bufferedPosition != lastBuffered) { lastBuffered = p.bufferedPosition; bufferedAt = t }
+                if (t - bufferedAt > 8_000) { bufferedAt = t; reconnect() }
+            } else if (bufferingSince != 0L && t - bufferingSince > (if (patient) 30_000 else 12_000)) { bufferingSince = 0L; nextOr(null) }
+            Player.STATE_READY -> {
+                if (p.currentPosition != lastPosition) { lastPosition = p.currentPosition; movedAt = t }
+                else if (t - movedAt > 5_000) { movedAt = t; reconnect(); return }
+                // The sound goes on but the picture stands still: a new decoder helps
+                val frames = if (p.videoFormat != null) p.videoDecoderCounters else null
+                if (frames != null && p.isPlaying) {
+                    frames.ensureUpdated()
+                    if (frames.renderedOutputBufferCount != lastFrames) { lastFrames = frames.renderedOutputBufferCount; framesAt = t }
+                    else if (t - framesAt > 6_000) {
+                        framesAt = t; freezes++
+                        if (freezes <= 3) reconnect() else if (freezes == 4) hint = t to tr("This channel's video is too heavy for this device")
+                    }
+                } else framesAt = t
+            }
+        }
+    }
+
+    private fun later() {
+        main.removeCallbacks(again)
+        if (reconnects >= 12) { giveUp(lastError); return }
+        reconnecting = true; buffering = true
+        main.postDelayed(again, if (reconnects < 5) 1000L else 3000L)
+    }
+
+    private fun reconnect() {
+        val w = way ?: return
+        if (reconnects >= 12) { giveUp(lastError); return }
+        reconnects++
+        reconnecting = true
+        build(); load(w)
+    }
+
+    private fun failed(e: PlaybackException) {
+        lastError = e
+        when {
+            // Too far behind what's on now: jump there
+            e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> player?.run { seekToDefaultPosition(); prepare() }
+            hasPlayed -> later()
+            else -> nextOr(e)
+        }
+    }
+
+    private fun nextOr(e: PlaybackException?) { if (ways.isNotEmpty()) next() else giveUp(e ?: lastError) }
+
+    private fun giveUp(e: PlaybackException?) {
+        main.removeCallbacks(again)
+        way = null; player?.stop(); buffering = false; reconnecting = false; playing = false
+        trouble = explain(e)
+    }
+
+    private fun explain(e: PlaybackException?): Trouble {
+        var code = 0; var slow = e == null; var lost = false; var refused = false
+        var c: Throwable? = e?.cause
+        while (c != null) {
+            when (c) {
+                is HttpDataSource.InvalidResponseCodeException -> code = c.responseCode
+                is java.net.SocketTimeoutException -> slow = true
+                is java.net.UnknownHostException -> lost = true
+                is java.net.ConnectException -> refused = true
+            }
+            c = c.cause
+        }
+        val n = e?.errorCode ?: 0
+        val detail = when {
+            code != 0 -> "HTTP $code"
+            e != null -> e.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')
+            else -> ""
+        }
+        val (a, b) = when {
+            n in 6000..6999 -> tr("Protected channel") to tr("It only plays in the broadcaster's own app.")
+            code in listOf(401, 403, 451, 458) -> tr("Channel unavailable") to tr("Its server doesn't allow it here. Some channels only work in certain countries.")
+            code in listOf(404, 410) -> tr("Channel offline") to tr("Its link doesn't work any more, or it isn't broadcasting now.")
+            code >= 500 -> tr("The channel's server has a problem") to tr("Try again a little later.")
+            lost || refused -> tr("Can't reach the channel") to tr("Its server is switched off, or there is no internet.")
+            slow || n == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT || n == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ->
+                tr("The channel doesn't answer") to tr("Its server is very slow or off. Try again waits longer.")
+            n in 4000..4999 -> tr("This device can't play this channel") to tr("Its video or sound is in a form this device doesn't know.")
+            else -> tr("Channel unavailable") to tr("What its server sent can't be played.")
+        }
+        return Trouble(a, b, detail)
+    }
+
+    // ---- Sound and subtitles ----
+    class Option(val name: String, val detail: String, val selected: Boolean, internal val group: Tracks.Group?, internal val at: Int)
+
+    fun options(type: Int): List<Option> {
+        val p = player ?: return emptyList()
+        val off = p.trackSelectionParameters.disabledTrackTypes.contains(type)
+        val out = ArrayList<Option>()
+        for (g in p.currentTracks.groups) if (g.type == type) for (i in 0 until g.length) if (g.isTrackSupported(i)) {
+            val f = g.getTrackFormat(i)
+            val lang = f.language?.takeIf { it != C.LANGUAGE_UNDETERMINED }?.let { Lang.name(it) }?.let { I18n.spoken(it) }
+            val label = f.label?.takeIf { it.isNotBlank() }
+            val main = lang ?: label ?: ((if (type == C.TRACK_TYPE_AUDIO) tr("Audio") else tr("Subtitles")) + " " + (out.size + 1))
+            val more = listOfNotNull(label?.takeIf { it != main }, sound(f), "CC".takeIf { f.sampleMimeType == MimeTypes.APPLICATION_CEA608 || f.sampleMimeType == MimeTypes.APPLICATION_CEA708 })
+            out += Option(main, more.joinToString(" · "), !off && g.isTrackSelected(i), g, i)
+        }
+        if (type == C.TRACK_TYPE_TEXT) out.add(0, Option(tr("Off"), "", out.none { it.selected }, null, -1))
+        return out
+    }
+
+    private fun sound(f: Format): String? = when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
+
+    fun choose(type: Int, o: Option) {
+        val p = player ?: return
+        val b = p.trackSelectionParameters.buildUpon()
+        if (o.group == null) { b.setTrackTypeDisabled(type, true); textOff = true }
+        else {
+            val lang = o.group.getTrackFormat(o.at).language
+            b.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(o.group.mediaTrackGroup, o.at))
+            if (type == C.TRACK_TYPE_AUDIO) { audioLang = lang; b.setPreferredAudioLanguage(lang) }
+            else { textLang = lang; textOff = false; b.setPreferredTextLanguage(lang) }
+        }
+        p.trackSelectionParameters = b.build()
+        tracksTick++
+    }
+
+    /** For "Info": what is really playing */
+    fun facts(): List<String> {
+        val p = player ?: return emptyList()
+        val v = p.videoFormat; val a = p.audioFormat
+        fun mbit(n: Int) = if (n > 0) String.format(java.util.Locale.US, "%.1f Mbps", n / 1e6) else null
+        return listOfNotNull(
+            v?.let { listOfNotNull("${it.width}×${it.height}", it.frameRate.takeIf { r -> r > 0 }?.let { r -> "${Math.round(r)} fps" }, codec(it.sampleMimeType), mbit(it.bitrate)).joinToString(" · ") },
+            a?.let { listOfNotNull(codec(it.sampleMimeType), sound(it), it.sampleRate.takeIf { r -> r > 0 }?.let { r -> "${r / 1000} kHz" }).joinToString(" · ") },
+        )
+    }
+
+    private fun codec(m: String?) = when (m) {
+        MimeTypes.VIDEO_MPEG2 -> "MPEG-2"; MimeTypes.VIDEO_H264 -> "H.264"; MimeTypes.VIDEO_H265 -> "HEVC"; MimeTypes.VIDEO_AV1 -> "AV1"
+        MimeTypes.AUDIO_AAC -> "AAC"; MimeTypes.AUDIO_AC3 -> "AC-3"; MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC -> "E-AC-3"; MimeTypes.AUDIO_MPEG_L2 -> "MP2"; MimeTypes.AUDIO_MPEG -> "MP3"
+        else -> m?.substringAfter('/')?.uppercase() ?: "?"
+    }
+
+    private class Quick(tries: Int) : DefaultLoadErrorHandlingPolicy(tries) {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+            super.getRetryDelayMsFor(info).let { if (it == C.TIME_UNSET) it else 1000L }
+    }
+
+    private companion object {
+        // Some servers turn away players they don't know
+        const val BROWSER = "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+        val http by lazy { OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build() }
+        val slowHttp by lazy { http.newBuilder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build() }
+    }
+}
