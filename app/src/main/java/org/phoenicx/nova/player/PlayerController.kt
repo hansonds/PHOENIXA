@@ -111,13 +111,18 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     /** Picture size: 0 = Fit (whole picture), 1 = Zoom (fills the screen, edges cut), 2 = Stretch */
     /** Every video starts "Fit to screen"; a change (button, pinch) lasts for this video only */
     var videoFit by mutableStateOf(0); private set
-    val videoFitLabel: String get() = listOf(tr("Fit to screen"), tr("Zoom to fill"), tr("Stretch"))[videoFit]
+    val videoFitLabel: String get() = listOf(tr("Fit to screen"), tr("Zoom to fill"), tr("Stretch"), tr("With its black bars"))[videoFit]
+
+    /** Black bars found in the film itself: they're left off the screen, unless you choose "With its black bars" (3) */
+    var bars by mutableStateOf<Bars?>(null); private set
+    fun showBars(b: Bars?) { bars = b; if (b == null && videoFit == 3) videoFit = 0 }
+    val barsOff: Bars? get() = bars.takeIf { videoFit != 3 }
 
     fun setFit(mode: Int) {
-        videoFit = mode.coerceIn(0, 2)
+        videoFit = mode.coerceIn(0, 3)
     }
 
-    fun cycleFit() = setFit((videoFit + 1) % 3)
+    fun cycleFit() = setFit((videoFit + 1) % (if (bars != null) 4 else 3))
 
     fun changeSpeed(v: Float) {
         // SyncPlay: everyone has to move at the same pace

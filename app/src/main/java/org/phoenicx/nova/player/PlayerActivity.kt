@@ -327,7 +327,8 @@ class PlayerActivity : ComponentActivity() {
     private fun pipParams(): android.app.PictureInPictureParams? {
         if (android.os.Build.VERSION.SDK_INT < 26 || NovaApp.instance.isTv) return null
         val vs = controller.player.videoSize
-        val ratio = if (vs.width > 0 && vs.height > 0) vs.width.toFloat() * vs.pixelWidthHeightRatio / vs.height else 16f / 9f
+        val ratio = controller.barsOff?.let { it.shape * (1 - 2 * it.x) / (1 - 2 * it.y) }
+            ?: if (vs.width > 0 && vs.height > 0) vs.width.toFloat() * vs.pixelWidthHeightRatio / vs.height else 16f / 9f
         // Android only allows shapes between 1:2.39 and 2.39:1
         val r = ratio.coerceIn(1f / 2.39f + 0.01f, 2.39f - 0.01f)
         val b = android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational((r * 1000).toInt(), 1000))
@@ -618,9 +619,13 @@ private fun PlayerScreen(
             .focusRequester(rootRequester)
             .focusable()
     ) {
+        val picture = remember { arrayOfNulls<PlayerView>(1) }
+        WatchBars(c) { picture[0]?.videoSurfaceView as? android.view.SurfaceView }
+        val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
+                    picture[0] = this
                     useController = false
                     player = c.player
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -655,16 +660,17 @@ private fun PlayerScreen(
                 view.findViewById<androidx.media3.ui.SubtitleView>(SIGNS_ID)?.apply {
                     // Lines with their own place in the picture: still the same letters and size as the rest
                     setApplyEmbeddedStyles(false)
-                    setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, minOf(view.height.toFloat(), view.width * 9f / 16f) * 0.052f * SubLook.size1)
-                    setCues(c.cues.filterNot(::isPlainCue))
+                    setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (if (c.barsOff != null) minOf(screen.height.toFloat(), screen.width * 9f / 16f) else minOf(view.height.toFloat(), view.width * 9f / 16f)) * 0.052f * SubLook.size1)
+                    setCues(cuesOnScreen(c.cues.filterNot(::isPlainCue), c.barsOff, c.videoFit, screen.width, screen.height))
                 }
-                view.resizeMode = when (c.videoFit) {
+                // (Without the film's own bars the view already has the place and size it needs)
+                view.resizeMode = if (c.barsOff != null) AspectRatioFrameLayout.RESIZE_MODE_FILL else when (c.videoFit) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().withoutBars(c.barsOff, c.videoFit),
         )
         SubtitleLayer(c, adjust)
 
