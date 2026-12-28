@@ -27,7 +27,7 @@ class DualTrackSelector private constructor(context: Context, private val second
     /** The second subtitle: its group and its place in it (null = off) */
     var secondTrack: Pair<TrackGroup, Int>?
         get() = second.want
-        set(v) { if (v != second.want) { second.want = v; invalidate() } }
+        set(v) { if (v != second.want) { second.want = v; invalidate(null) } }
 
     override fun selectAllTracks(
         definitions: Array<ExoTrackSelection.Definition?>,
