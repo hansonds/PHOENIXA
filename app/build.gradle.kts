@@ -10,13 +10,14 @@ val uploadKeystore: String? = System.getenv("UPLOAD_KEYSTORE_FILE")
 
 android {
     namespace = "org.phoenicx.nova"
-    compileSdk = 36
+    // (Media3 1.11 wants 37)
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "org.phoenicx.nova"
         minSdk = 24
         targetSdk = 36
-        versionCode = 162
+        versionCode = 163
         versionName = "2.9.0"
         // One app for TV and phone: "leanback" (TV) is not required, so phones and tablets can install it too.
         manifestPlaceholders["leanbackRequired"] = "false"
@@ -93,13 +94,14 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    val media3 = "1.9.0"
+    val media3 = "1.11.1"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
-    // Same FFmpeg audio decoder the official Jellyfin Android TV app uses (DTS, TrueHD, etc.)
-    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+    // FFmpeg (LGPL build from hansonds/Phoenicx-TV, tools/ffmpeg): sound a device can't decode itself (DTS, TrueHD, AC-3, MP2…)
+    // and, for live channels, MPEG-1/2 video
+    implementation(files("libs/media3-decoder-ffmpeg-lgpl.aar"))
 }

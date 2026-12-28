@@ -89,6 +89,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
     private var lastFrames = -1
     private var framesAt = 0L
     private var freezes = 0
+    private var told = false
 
     private fun now() = SystemClock.elapsedRealtime()
 
@@ -140,7 +141,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         val url = channel.url
         LiveTv.playingIndex = index
         trouble = null; reconnecting = false; started = false; paused = false
-        hasPlayed = false; reconnects = 0; freezes = 0; lastError = null
+        hasPlayed = false; reconnects = 0; freezes = 0; told = false; lastError = null
         // As it is; as a stream list (links that don't say so); with the other ending
         val low = url.substringBefore('?').lowercase()
         val dash = url.lowercase().contains(".mpd")
@@ -157,7 +158,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
 
     private fun build() {
         player?.release()
-        val renderers = DefaultRenderersFactory(context)
+        val renderers = LiveRenderers(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
         // Starts with a second of picture, reads up to 30 s ahead, never more than 24 MB: a small stick stays quick for hours
@@ -200,12 +201,23 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
                 tracksTick++
                 val video = t.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
                 if (video.isNotEmpty() && video.none { g -> (0 until g.length).any { g.isTrackSupported(it) } })
-                    hint = now() to tr("This device can't show this channel's picture ({0})", codec(video.first().getTrackFormat(0).sampleMimeType))
+                    { told = true; hint = now() to tr("This device can't show this channel's picture ({0})", codec(video.first().getTrackFormat(0).sampleMimeType)) }
+                // Once per channel: there is something to choose
+                else if (!told && options(C.TRACK_TYPE_AUDIO).size > 1) { told = true; hint = now() to tr("This channel has more than one language: press the Audio button") }
             }
             override fun onPlayerError(e: PlaybackException) { if (mine) failed(e) }
         })
+        // For "Info": which decoders really work
+        videoBy = null; audioBy = null; meter = speed
+        p.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, at: Long, took: Long) { if (player === p) videoBy = name }
+            override fun onAudioDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, at: Long, took: Long) { if (player === p) audioBy = name }
+        })
         player = p
     }
+    private var videoBy: String? = null
+    private var audioBy: String? = null
+    private var meter: DefaultBandwidthMeter? = null
 
     private fun load(w: Way) {
         val p = player ?: return
@@ -381,6 +393,10 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         return listOfNotNull(
             v?.let { listOfNotNull("${it.width}×${it.height}", it.frameRate.takeIf { r -> r > 0 }?.let { r -> "${Math.round(r)} fps" }, codec(it.sampleMimeType), mbit(it.bitrate)).joinToString(" · ") },
             a?.let { listOfNotNull(codec(it.sampleMimeType), sound(it), it.sampleRate.takeIf { r -> r > 0 }?.let { r -> "${r / 1000} kHz" }).joinToString(" · ") },
+            videoBy?.let { n -> tr("Decoder: {0}", n) + " · " + if (n.contains("ffmpeg", true) || n.startsWith("c2.android", true) || n.startsWith("OMX.google", true)) tr("in the app") else tr("in the device") },
+            p.videoDecoderCounters?.let { c -> c.ensureUpdated(); tr("Pictures shown: {0}, lost: {1}", c.renderedOutputBufferCount, c.droppedBufferCount) },
+            tr("Read ahead: {0} s", String.format(java.util.Locale.US, "%.1f", (p.bufferedPosition - p.currentPosition).coerceAtLeast(0) / 1000.0)) +
+                (meter?.let { m -> " · " + tr("Connection: {0} Mbps", String.format(java.util.Locale.US, "%.1f", m.bitrateEstimate / 1e6)) } ?: ""),
         )
     }
 
@@ -400,5 +416,18 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         const val BROWSER = "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
         val http by lazy { OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build() }
         val slowHttp by lazy { http.newBuilder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build() }
+    }
+}
+
+/** The device's own decoders first; MPEG-1/2 pictures (old satellite channels) it doesn't know are decoded in the app */
+private class LiveRenderers(context: Context) : DefaultRenderersFactory(context) {
+    override fun buildVideoRenderers(
+        context: Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+        enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+    ) {
+        super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+        out.removeAll { it.javaClass.name.contains("FfmpegVideoRenderer") }
+        runCatching { out.add(androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50)) }
     }
 }
