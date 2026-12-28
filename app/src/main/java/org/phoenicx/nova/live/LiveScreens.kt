@@ -239,8 +239,11 @@ fun LiveTvScreen(nav: Navigator) {
         TopNav(nav, Screen.LiveTv)
         val sources = LiveTv.sources
         PageHeader(tr("Live TV"), LiveTv.source?.let { p -> p.name + (groups?.let { g -> " · " + channelCount(g.distinctBy { it.name }.flatMap { it.channels }.distinctBy { it.url }.size) } ?: "") }) {
-            // From more than one place: a chip for each
-            if (sources.size > 1) sources.forEach { s -> org.phoenicx.nova.ui.screens.SortChip(s.name, s.key == LiveTv.source?.key) { nav.gridPos.remove("live"); LiveTv.show(s) } }
+            if (Lay.phone && sources.size > 1) sources.forEach { s -> org.phoenicx.nova.ui.screens.SortChip(s.name, s.key == LiveTv.source?.key) { nav.gridPos.remove("live"); LiveTv.show(s) } }
+        }
+        // From more than one place: a chip for each. On a TV above the first tiles, where "up" finds them
+        if (!Lay.phone && sources.size > 1) androidx.compose.foundation.layout.Row(Modifier.padding(start = Lay.side, end = Lay.side, bottom = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            sources.forEach { s -> org.phoenicx.nova.ui.screens.SortChip(s.name, s.key == LiveTv.source?.key) { nav.gridPos.remove("live"); LiveTv.show(s) } }
         }
         when {
             LiveTv.source == null -> CenterMessage(tr("No playlist is active"), tr("Choose or add one under Settings → IPTV M3U")) {
