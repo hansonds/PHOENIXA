@@ -146,6 +146,7 @@ class PlayerActivity : ComponentActivity() {
         }
         fullScreen()
         watchBars()
+        org.phoenicx.nova.live.LivePlayerActivity.end()
         controller = PlayerController(this)
         val openedWith = intent.getStringExtra(EXTRA_ID) ?: return finish()
         // Android closed the player in the background (little memory) or set it up again (a system setting

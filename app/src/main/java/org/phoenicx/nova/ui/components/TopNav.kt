@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,12 +143,20 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
 
     Box(modifier.fillMaxWidth()) {
         // Logo on the left, the menu in the middle, the clock on the right: all on one line
-        Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 44.dp, end = 48.dp, top = 18.dp, bottom = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
+            // More items, or long words: the menu gets narrower step by step until it stays clear of the logo on the
+            // left and of "Watch together" and the clock on the right (the same on every page, so it never moves)
+            val whole = maxWidth
+            val free = whole - 92.dp - 158.dp
+            val key = items.joinToString("|") { it.label } + free
+            var tight by remember(key) { mutableStateOf(menuTight[key] ?: 0) }
+            var wide by remember(key) { mutableStateOf(0.dp) }
+            val shift = if (wide > whole - 316.dp && wide > 0.dp) 92.dp + (free - wide) / 2 - (whole - wide) / 2 else 0.dp
             Box(Modifier.align(Alignment.CenterStart)) { NovaWordmark() }
             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
                 // Home: Watch together (SyncPlay) as its own round button, between the menu and the clock
@@ -158,6 +168,13 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
             }
             Box(
                 Modifier
+                    .offset(x = shift)
+                    .wrapContentWidth(unbounded = true)
+                    .onSizeChanged {
+                        val w = with(d) { it.width.toDp() }
+                        if (w > free && tight < 3) { tight++; menuTight[key] = tight }
+                        wide = w
+                    }
                     .clip(RoundedCornerShape(26.dp))
                     .background(Nova.Surface.copy(alpha = 0.36f))
                     .border(1.dp, Nova.Stroke, RoundedCornerShape(26.dp))
@@ -196,7 +213,7 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
                             bounds[i] = c.positionInParent().x to c.size.width.toFloat()
                         }) {
                             NavPill(
-                                it.label, it.sel, if (it.sel) selReq else null, it.icon, avatar = it.avatar,
+                                it.label, it.sel, if (it.sel) selReq else null, it.icon, avatar = it.avatar, tight = tight,
                                 onFocus = { focusIndex = i },
                                 onClick = it.go,
                             )
@@ -208,10 +225,13 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
     }
 }
 
+/** How narrow the menu had to become, by its words: right from the first moment on the next page */
+private val menuTight = HashMap<String, Int>()
+
 @Composable
 private fun NavPill(
     text: String, selected: Boolean, req: FocusRequester?, icon: ImageVector? = null,
-    avatar: Boolean = false, onFocus: () -> Unit = {}, onClick: () -> Unit,
+    avatar: Boolean = false, tight: Int = 0, onFocus: () -> Unit = {}, onClick: () -> Unit,
 ) {
     // The sliding glass highlight behind the pills shows where you are; the pill itself just brightens
     FocusSurface(
@@ -219,18 +239,18 @@ private fun NavPill(
         glow = false, focusRequester = req, onFocused = onFocus, decorate = false,
     ) { focused ->
         val tint = if (focused) Color.White else if (selected) Nova.Text else Nova.TextDim
-        Row(Modifier.height(40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(40.dp).padding(horizontal = if (tight == 0) 16.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (avatar) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(Nova.AccentBrush), contentAlignment = Alignment.Center) {
                     Text((org.phoenicx.nova.NovaApp.instance.prefs.userName ?: "?").take(1).uppercase(), style = NovaType.Label, color = Nova.OnFocus)
                     AsyncImage(api.userImage(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 Spacer(Modifier.width(8.dp))
-            } else if (icon != null) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
+            } else if (icon != null && tight < 2) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(if (tight == 0) 20.dp else 18.dp))
+                Spacer(Modifier.width(if (tight == 0) 8.dp else 6.dp))
             }
-            Text(text, style = NovaType.Button, maxLines = 1, softWrap = false, color = tint,
+            Text(text, style = if (tight < 3) NovaType.Button else NovaType.Button.copy(fontSize = NovaType.Button.fontSize * 0.86f), maxLines = 1, softWrap = false, color = tint,
                 fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Normal)
         }
     }

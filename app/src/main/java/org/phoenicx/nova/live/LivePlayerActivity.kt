@@ -119,6 +119,7 @@ class LivePlayerActivity : ComponentActivity() {
         if (!app.isTv && !app.isTablet) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         // (Android closed PHOENIXA in the background: the channels are gone, so back to the list)
         if (LiveTv.playing.isEmpty()) return finish()
+        last = java.lang.ref.WeakReference(this)
         full()
         val p = LivePlayer(this, LiveTv.playing, savedInstanceState?.getInt(AT) ?: intent.getIntExtra(AT, 0))
         live = p
@@ -187,7 +188,11 @@ class LivePlayerActivity : ComponentActivity() {
     companion object {
         private const val AT = "at"
         private const val PIP = "org.phoenicx.nova.LIVE_PIP"
+        private var last = java.lang.ref.WeakReference<LivePlayerActivity>(null)
+        /** Something else starts to play: a channel still going on in the small window ends */
+        fun end() { last.get()?.finish(); last.clear() }
         fun start(context: Context, list: List<Channel>, index: Int) {
+            end()
             LiveTv.playing = list; LiveTv.playingIndex = index
             context.startActivity(Intent(context, LivePlayerActivity::class.java).putExtra(AT, index))
         }
