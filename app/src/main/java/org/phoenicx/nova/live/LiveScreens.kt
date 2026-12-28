@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -312,7 +313,9 @@ fun LiveGroupScreen(nav: Navigator, name: String) {
         ) {
             items(list.size) { i ->
                 val c = list[i]
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Phones: a tap on the name counts too
+                val named = if (NovaApp.instance.isTv) Modifier else Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { LivePlayerActivity.start(ctx, list, i) }
+                Column(Modifier.fillMaxWidth().then(named), horizontalAlignment = Alignment.CenterHorizontally) {
                     FocusSurface(
                         onClick = { LivePlayerActivity.start(ctx, list, i) }, modifier = Modifier.fillMaxWidth().aspectRatio(1.5f),
                         shape = RoundedCornerShape(14.dp), focusRequester = if (land == i) back else gf.req(i), onFocused = { gf.focused(i) },
