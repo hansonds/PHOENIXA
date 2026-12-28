@@ -93,9 +93,7 @@ import org.phoenicx.nova.ui.theme.Lay
 import org.phoenicx.nova.ui.theme.Nova
 import org.phoenicx.nova.ui.theme.NovaType
 import org.phoenicx.nova.ui.theme.UiScale
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun DetailScreen(nav: Navigator, itemId: String) {

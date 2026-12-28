@@ -66,6 +66,7 @@ object Launcher {
                     return@launch
                 }
                 PlayerActivity.start(context, target.id, ticks, if (target.id == item.id) sel else null)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e // (the page was left: nothing went wrong)
             } catch (e: Exception) {
                 Toast.makeText(context, e.message ?: tr("Playback failed"), Toast.LENGTH_LONG).show()
             }

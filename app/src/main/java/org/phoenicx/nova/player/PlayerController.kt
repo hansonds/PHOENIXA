@@ -209,7 +209,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                     "X-Emby-Authorization" to api.authHeader(),
                 )
             )
-            .setUserAgent("PHOENIXA/1.4 (Android TV)")
+            .setUserAgent("PHOENIXA/${org.phoenicx.nova.data.clientVersion} (Android)")
         // Read-ahead buffer is capped by the app's memory, not just by time. A time-only limit let
         // high-bitrate 4K files fill the memory on Fire TV Sticks and crash the app back to Home.
         val heap = Runtime.getRuntime().maxMemory()
@@ -671,6 +671,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         progressJob?.cancel()
         loadJob?.cancel()
         retryJob?.cancel()
+        rateJob?.cancel()
         offline = true
         currentId = rec.id
         lastPos = startMs
@@ -760,8 +761,11 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         return PlaySelection(src.mediaSourceId, sound, sub?.let { s -> s.streamIndex?.takeIf { it >= 0 } ?: if (s.group == null) -1 else null })
     }
 
+    /** As far as it can be moved: a second before the end */
+    private val lastPlace: Long get() = if (duration > 0) (duration - 1000).coerceAtLeast(0) else Long.MAX_VALUE
+
     fun goTo(ms: Long) {
-        val target = ms.coerceIn(0, if (duration > 0) duration - 1000 else Long.MAX_VALUE)
+        val target = ms.coerceIn(0, lastPlace)
         position = target
         if (SyncPlay.inGroup) SyncPlay.requestSeek(target) else player.seekTo(target)
     }
@@ -852,14 +856,14 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     /** Jump to a point of the video (0 = start, 1 = end); used by the touch seek bar */
     fun seekTo(fraction: Float) {
         if (duration <= 0) return
-        val target = (duration * fraction).toLong().coerceIn(0, duration - 1000)
+        val target = (duration * fraction).toLong().coerceIn(0, lastPlace)
         position = target
         if (SyncPlay.inGroup) { SyncPlay.requestSeek(target); return }
         player.seekTo(target)
     }
 
     fun seekBy(ms: Long) {
-        val target = (player.currentPosition + ms).coerceIn(0, if (duration > 0) duration - 1000 else Long.MAX_VALUE)
+        val target = (player.currentPosition + ms).coerceIn(0, lastPlace)
         position = target
         if (SyncPlay.inGroup) { SyncPlay.requestSeek(target); return }
         player.seekTo(target)
@@ -934,7 +938,8 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
      * so list every track the file has; picking one asks the server again from the same spot.
      */
     private fun transcodeTracks(type: Int, src: PlaybackSource): List<TrackOption> {
-        val kind = if (type == C.TRACK_TYPE_AUDIO) tr("Audio") else tr("Subtitle")
+        // (The server's own words, not to be translated)
+        val kind = if (type == C.TRACK_TYPE_AUDIO) "Audio" else "Subtitle"
         val streams = src.streams.filter { it.type == kind }
         val cur = selection
         val chosen: Int = if (type == C.TRACK_TYPE_AUDIO) {

@@ -56,14 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
-import org.phoenicx.nova.data.Library
 import org.phoenicx.nova.ui.Navigator
 import org.phoenicx.nova.ui.Screen
 import org.phoenicx.nova.ui.theme.Nova
 import org.phoenicx.nova.ui.theme.NovaType
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun NovaWordmark() {

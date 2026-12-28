@@ -172,7 +172,12 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         opening = scope.launch {
             try {
                 val profile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.phoenicx.nova.player.DeviceProfile.build() }
-                val s = api.openChannel(id, profile)
+                val me = coroutineContext[kotlinx.coroutines.Job]
+                // Left while the server is still tuning in: it's told as soon as it has the channel, or it would keep it
+                val s = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    api.openChannel(id, profile).also { if (me?.isActive == false) api.reportLive("/Stopped", id, it) }
+                }
+                kotlinx.coroutines.currentCoroutineContext().let { if (it[kotlinx.coroutines.Job]?.isActive == false) throw kotlinx.coroutines.CancellationException() }
                 held = id to s
                 ways = ArrayDeque<Way>().apply { add(Way(s.url, if (s.hls) MimeTypes.APPLICATION_M3U8 else null)) }
                 next()

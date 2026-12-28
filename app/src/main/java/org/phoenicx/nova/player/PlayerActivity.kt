@@ -128,9 +128,7 @@ import org.phoenicx.nova.ui.screens.TitleOrLogo
 import org.phoenicx.nova.ui.theme.Nova
 import org.phoenicx.nova.ui.theme.NovaTheme
 import org.phoenicx.nova.ui.theme.NovaType
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 class PlayerActivity : ComponentActivity() {
 
@@ -184,7 +182,6 @@ class PlayerActivity : ComponentActivity() {
                     while (true) { org.phoenicx.nova.remote.PhoneRemote.look(); delay(8000) }
                 }
             }
-            // Keep the small window's button showing the right symbol
             // Keep the TV / phone awake while a video plays or loads: no screensaver, no screen-off.
             // (Set on the whole window, which every device respects, Fire TV included.) Paused: sleeps as usual.
             androidx.compose.runtime.LaunchedEffect(controller.isPlaying, controller.buffering) {
@@ -192,6 +189,7 @@ class PlayerActivity : ComponentActivity() {
                 if (awake) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
+            // Keep the small window's button showing the right symbol
             androidx.compose.runtime.LaunchedEffect(controller.isPlaying, controller.inPip) {
                 if (controller.inPip && android.os.Build.VERSION.SDK_INT >= 26) pipParams()?.let { runCatching { setPictureInPictureParams(it) } }
             }

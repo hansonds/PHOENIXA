@@ -63,7 +63,8 @@ class Prefs(context: Context) {
     var seasonRegion: String
         get() = sp.getString("seasonRegion", "auto") ?: "auto"
         set(v) = sp.edit().putString("seasonRegion", v).apply()
-/** Language of the app: "" follows the device */
+
+    /** Language of the app: "" follows the device */
     var language: String
         get() = sp.getString("language", "") ?: ""
         set(v) = sp.edit().putString("language", v).apply()
@@ -85,12 +86,12 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("directOnly", true)
         set(v) = sp.edit().putBoolean("directOnly", v).apply()
 
-    /** Last audio language you picked (e.g. "tam"), used for every title */
     /** The address of a server older than Jellyfin 10.9, when the signed-in one is */
     var oldServer: String?
         get() = sp.getString("oldServer", null)
         set(v) = sp.edit().putString("oldServer", v).apply()
 
+    /** Last audio language you picked (e.g. "tam"), used for every title */
     var audioLang: String?
         get() = sp.getString("audioLang", null)
         set(v) = sp.edit().putString("audioLang", v).apply()
@@ -134,11 +135,6 @@ class Prefs(context: Context) {
     var cardSize: Int
         get() = sp.getInt("cardSize", 1)
         set(v) = sp.edit().putInt("cardSize", v).apply()
-
-    /** Player picture size: 0 = Fit, 1 = Zoom, 2 = Stretch */
-    var videoFit: Int
-        get() = sp.getInt("videoFit", 0)
-        set(v) = sp.edit().putInt("videoFit", v).apply()
 
     var theme: Int
         get() = sp.getInt("theme", 1) // 1 = Phoenix Ember
@@ -225,6 +221,7 @@ class Prefs(context: Context) {
 
     fun removeProfile(p: Profile) {
         saveProfiles(profiles.filterNot { it.key == p.key })
+        org.phoenicx.nova.live.LiveTv.forget(p.key)
         if (activeKey == p.key) signOut()
     }
 

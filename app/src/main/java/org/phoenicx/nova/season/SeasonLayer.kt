@@ -1,7 +1,6 @@
 package org.phoenicx.nova.season
 
 import org.phoenicx.nova.i18n.tr
-import android.content.Context
 import android.os.PowerManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState

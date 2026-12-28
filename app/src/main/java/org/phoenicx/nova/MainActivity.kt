@@ -121,7 +121,6 @@ class MainActivity : ComponentActivity() {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { }
 
-    /** Phones (Android 13+): ask once if PHOENIXA may show notifications for new titles */
     /** Phones, Android 13+: ask once, as soon as someone is signed in (first sign-in included) */
     fun askNotifyPermission() {
         val app = NovaApp.instance
@@ -237,7 +236,6 @@ fun NovaRoot() {
         nav.push(if (id == MainActivity.DOWNLOADS) Screen.Downloads else Screen.Detail(id))
     }
 
-    // Voice search (remote mic / assistant): go to the Search page, which then listens or searches
     // Search & Add (Torvia) status as soon as someone is signed in, whatever page opens first
     // (a notification can open a title directly, before Home ever loads)
     val onAppPage = nav.current != Screen.Login && nav.current != Screen.Profiles
@@ -306,6 +304,7 @@ fun NovaRoot() {
         if (nav.current != Screen.Login && nav.current != Screen.Profiles) nav.tab(Screen.Home)
     }
 
+    // Voice search (remote mic / assistant): go to the Search page, which then listens or searches
     val voiceAsk = org.phoenicx.nova.search.VoiceSearch.pending.value
     androidx.compose.runtime.LaunchedEffect(voiceAsk, nav.current) {
         val ask = voiceAsk ?: return@LaunchedEffect
@@ -314,7 +313,7 @@ fun NovaRoot() {
         if (nav.current != Screen.Search) nav.push(Screen.Search)
     }
 
-    // Phones: a bottom bar (Home · Movies · Shows · Search · Profile) on the main pages
+    // Phones: a bottom bar (Home · Library · Live TV · Search · Add · Profile) on the main pages
     val showBottom = org.phoenicx.nova.ui.theme.Lay.phone &&
         nav.current != Screen.Login && nav.current != Screen.Profiles && nav.current != Screen.Remote
     // TV: the shared glass pane that glides between highlighted cards
