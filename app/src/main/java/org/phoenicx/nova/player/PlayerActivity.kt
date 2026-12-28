@@ -621,7 +621,6 @@ private fun PlayerScreen(
     ) {
         val picture = remember { arrayOfNulls<PlayerView>(1) }
         WatchBars(c) { picture[0]?.videoSurfaceView as? android.view.SurfaceView }
-        val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -660,8 +659,8 @@ private fun PlayerScreen(
                 view.findViewById<androidx.media3.ui.SubtitleView>(SIGNS_ID)?.apply {
                     // Lines with their own place in the picture: still the same letters and size as the rest
                     setApplyEmbeddedStyles(false)
-                    setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (if (c.barsOff != null) minOf(screen.height.toFloat(), screen.width * 9f / 16f) else minOf(view.height.toFloat(), view.width * 9f / 16f)) * 0.052f * SubLook.size1)
-                    setCues(cuesOnScreen(c.cues.filterNot(::isPlainCue), c.barsOff, c.videoFit, screen.width, screen.height))
+                    setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (if (c.barsOff != null) minOf(view.rootView.height.toFloat(), view.rootView.width * 9f / 16f) else minOf(view.height.toFloat(), view.width * 9f / 16f)) * 0.052f * SubLook.size1)
+                    setCues(cuesOnScreen(c.cues.filterNot(::isPlainCue), c.barsOff, c.videoFit, view.rootView.width, view.rootView.height))
                 }
                 // (Without the film's own bars the view already has the place and size it needs)
                 view.resizeMode = if (c.barsOff != null) AspectRatioFrameLayout.RESIZE_MODE_FILL else when (c.videoFit) {

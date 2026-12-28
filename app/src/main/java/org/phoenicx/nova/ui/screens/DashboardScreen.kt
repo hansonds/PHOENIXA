@@ -1010,7 +1010,7 @@ private fun TorviaLivePart(st: TorviaEdit) {
                                     s.note = r.fold({ if (it.bool("ok")) "✓ " + org.phoenicx.nova.live.channelCount(it.int("channels") ?: 0) to true else "✕ " + it.str("error") to false }, { "✕ " + (it.message ?: "") to false })
                                 }
                             }
-                            NovaButton(tr("Remove"), Icons.Outlined.Delete, compact = true) { checks[i].note = null; set(i, "", "", false) }
+                            NovaButton(tr("Remove"), Icons.Outlined.DeleteOutline, compact = true) { checks[i].note = null; set(i, "", "", false) }
                         }
                         StatusLine(checks[i])
                     }
