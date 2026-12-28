@@ -30,13 +30,14 @@ class DualTrackSelector private constructor(context: Context, private val second
         set(v) { if (v != second.want) { second.want = v; invalidate() } }
 
     override fun selectAllTracks(
+        definitions: Array<ExoTrackSelection.Definition?>,
         mappedTrackInfo: MappedTrackInfo,
         rendererFormatSupports: Array<Array<IntArray>>,
         rendererMixedMimeTypeAdaptationSupports: IntArray,
         params: Parameters,
-    ): Array<ExoTrackSelection.Definition?> {
+    ) {
         second.tracks = mappedTrackInfo
-        return super.selectAllTracks(mappedTrackInfo, rendererFormatSupports, rendererMixedMimeTypeAdaptationSupports, params)
+        super.selectAllTracks(definitions, mappedTrackInfo, rendererFormatSupports, rendererMixedMimeTypeAdaptationSupports, params)
     }
 
     /** Called last, when the normal choices (and what's switched off) are final */

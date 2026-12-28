@@ -163,6 +163,16 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
                     androidx.media3.exoplayer.audio.DefaultAudioSink.Builder().build()
                 } else super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
 
+            // (MPEG-2 decoding in the app is only for live channels: films keep the device's own decoders)
+            override fun buildVideoRenderers(
+                context: android.content.Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                enableDecoderFallback: Boolean, eventHandler: android.os.Handler, eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+                allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+            ) {
+                super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+                out.removeAll { it.javaClass.name.contains("FfmpegVideoRenderer") }
+            }
+
             override fun buildTextRenderers(
                 context: android.content.Context, output: androidx.media3.exoplayer.text.TextOutput, outputLooper: android.os.Looper,
                 extensionRendererMode: Int, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
