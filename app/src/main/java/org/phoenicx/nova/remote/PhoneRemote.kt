@@ -425,15 +425,17 @@ fun ContinueOnTv(shown: Boolean, modifier: Modifier = Modifier, onClick: () -> U
     LaunchedEffect(list.isNotEmpty()) { fresh = list.isNotEmpty(); if (fresh) { delay(12_000); fresh = false } }
     AnimatedVisibility(list.isNotEmpty() && (shown || fresh), modifier, enter = fadeIn() + slideInHorizontally { it / 2 }, exit = fadeOut()) {
         val shape = RoundedCornerShape(24.dp)
+        // In one line with the player's other buttons: the words take what those leave free (none on a very small screen)
+        val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 500 - 48 - 12 - 60).coerceAtMost(240)
         Row(
-            Modifier.clip(shape).background(Nova.BgDeep.copy(alpha = 0.85f)).border(1.dp, Nova.Cyan.copy(alpha = 0.6f), shape)
-                .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.height(46.dp).clip(shape).background(Nova.BgDeep.copy(alpha = 0.85f)).border(1.dp, Nova.Cyan.copy(alpha = 0.6f), shape)
+                .clickable(onClick = onClick).padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Cast, null, tint = Nova.Cyan, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.widthIn(max = 260.dp)) {
-                Text(tr("Continue on TV"), style = NovaType.Button, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Outlined.Cast, if (room < 70) tr("Continue on TV") else null, tint = Nova.Cyan, modifier = Modifier.size(24.dp))
+            if (room >= 70) Spacer(Modifier.width(10.dp))
+            if (room >= 70) Column(Modifier.widthIn(max = room.dp)) {
+                org.phoenicx.nova.ui.components.FitText(tr("Continue on TV"), NovaType.Button, Color.White)
                 Text(list.joinToString(" · ") { it.name }, style = NovaType.Label.copy(fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)),
                     color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

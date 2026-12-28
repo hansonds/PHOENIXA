@@ -865,7 +865,7 @@ private fun PlayerScreen(
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val scope = rememberCoroutineScope()
             var sending by remember { mutableStateOf(false) }
-            org.phoenicx.nova.remote.ContinueOnTv(overlay, Modifier.align(Alignment.TopEnd).padding(top = 90.dp, end = 48.dp)) {
+            org.phoenicx.nova.remote.ContinueOnTv(overlay, Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 48.dp)) {
                 if (!sending) org.phoenicx.nova.remote.PhoneRemote.withTv { tv ->
                     val id = c.nowId ?: return@withTv
                     sending = true
@@ -1031,7 +1031,9 @@ private fun Overlay(
         if (c.mode != StreamMode.Direct) {
             Text(
                 tr(c.mode.label).uppercase(), style = NovaType.Caption, color = Nova.Gold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 48.dp),
+                // (Under "Continue on TV" when that is there)
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(top = if (!NovaApp.instance.isTv && org.phoenicx.nova.remote.PhoneRemote.tvs.value.isNotEmpty()) 88.dp else 44.dp, end = 48.dp),
             )
         }
 
