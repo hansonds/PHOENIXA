@@ -142,18 +142,33 @@ object TvRemote {
                 "FastForward" -> press(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
                 "NextTrack" -> press(KeyEvent.KEYCODE_MEDIA_NEXT)
                 "PreviousTrack" -> press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                "Seek" -> (top as? PlayerActivity)?.goTo(d.optLong("SeekPositionTicks", 0) / 10_000)
                 "Stop" -> (top as? PlayerActivity)?.finish()
-            }
+            }.also { main.removeCallbacks(tell); main.postDelayed(tell, 900) }
             "Play" -> {
                 val id = d.optJSONArray("ItemIds")?.let { it.optString(d.optInt("StartIndex", 0)) }?.takeIf { it.isNotBlank() } ?: return true
-                if (d.optString("PlayCommand", "PlayNow") == "PlayNow") top?.let {
-                    if (it is PlayerActivity) it.finish()
-                    PlayerActivity.start(it, id, d.optLong("StartPositionTicks", 0))
-                }
+                if (d.optString("PlayCommand", "PlayNow") == "PlayNow") top?.let { startHere(it, id, d) }
             }
             else -> return false
         }
         return true
+    }
+
+    /** The phone sees at once where the film is now */
+    private val tell = Runnable { (top as? PlayerActivity)?.tellPlace() }
+
+    private fun startHere(a: Activity, id: String, d: JSONObject) {
+        fun index(k: String) = if (d.isNull(k)) null else d.optInt(k)
+        val sel = org.phoenicx.nova.data.PlaySelection(
+            mediaSourceId = if (d.isNull("MediaSourceId")) null else d.optString("MediaSourceId").takeIf { it.isNotBlank() },
+            audioIndex = index("AudioStreamIndex"), subtitleIndex = index("SubtitleStreamIndex"),
+        ).takeIf { it.mediaSourceId != null || it.audioIndex != null || it.subtitleIndex != null }
+        val ticks = if (d.isNull("StartPositionTicks")) 0 else d.optLong("StartPositionTicks", 0)
+        // This TV is in a watch party: it starts for the whole group
+        if (org.phoenicx.nova.syncplay.SyncPlay.inGroup) {
+            org.phoenicx.nova.syncplay.SyncPlay.startFromPhone(id); return
+        }
+        if (a is PlayerActivity && !a.isFinishing) a.playInstead(id, ticks, sel) else PlayerActivity.start(a, id, ticks, sel)
     }
 
     private fun general(name: String, args: JSONObject) {

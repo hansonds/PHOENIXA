@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
@@ -352,6 +354,16 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                         android.widget.Toast.makeText(context, tr("No app here can open the trailer"), android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }) else null,
+                                onPlayOnTv = {
+                                    val src = it.mediaSources.getOrNull(srcIdx)
+                                    val sel = if (!it.isSeries && src != null) PlaySelection(
+                                        mediaSourceId = src.id,
+                                        audioIndex = audioSel ?: Lang.pickAudio(src.streams, src.defaultAudioIndex, it.seriesId),
+                                        subtitleIndex = subSel ?: Lang.pickSubtitle(src.streams, src.defaultSubtitleIndex, it.seriesId),
+                                    ) else null
+                                    val target = if (it.isCollection) (children.firstOrNull { c -> !c.played } ?: children.firstOrNull()) else (nextUp ?: it)
+                                    if (target != null) Launcher.playOnTv(context, scope, target, if (it.isCollection) null else sel)
+                                },
                                 onFocusRow = { scope.launch { delay(170); listState.animateScrollToItem(0) } }, onPlay = { fromStart ->
                                     val src = it.mediaSources.getOrNull(srcIdx)
                                     val sel = if (!it.isSeries && src != null) PlaySelection(
@@ -449,7 +461,16 @@ fun DetailScreen(nav: Navigator, itemId: String) {
                                                 onClick = { Launcher.play(context, scope, e) },
                                             )
                                             Spacer(Modifier.height(10.dp))
-                                            Text(e.name, style = NovaType.Label, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(e.name, style = NovaType.Label, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                                // Phones, while the TV is on: this episode there
+                                                if (!org.phoenicx.nova.NovaApp.instance.isTv && org.phoenicx.nova.remote.PhoneRemote.tvs.value.isNotEmpty() &&
+                                                    !org.phoenicx.nova.syncplay.SyncPlay.inGroup) Box(
+                                                    Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                                        .clickable { Launcher.playOnTv(context, scope, e) },
+                                                    contentAlignment = Alignment.Center,
+                                                ) { androidx.compose.material3.Icon(Icons.Outlined.Cast, tr("Play on TV"), tint = Nova.Cyan, modifier = Modifier.size(20.dp)) }
+                                            }
                                             Text(e.overview, style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint,
                                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         }
@@ -679,6 +700,7 @@ private fun ActionRow(
     seasonName: String? = null,
     onPlayedSet: (Boolean) -> Unit = {},
     onReload: () -> Unit = {},
+    onPlayOnTv: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val tv = org.phoenicx.nova.NovaApp.instance.isTv
@@ -708,6 +730,9 @@ private fun ActionRow(
         if (!item.isSeries && item.playbackPositionTicks > 0 && !item.played) {
             NovaButton(tr("From Start"), Icons.Outlined.Replay, compact = tv) { onPlay(true) }
         }
+        // Phones: this person's TV is on
+        val tvThere = !tv && org.phoenicx.nova.remote.PhoneRemote.tvs.value.isNotEmpty() && !org.phoenicx.nova.syncplay.SyncPlay.inGroup
+        if (tvThere) NovaButton(tr("Play on TV"), Icons.Outlined.Cast) { onPlayOnTv() }
         // TV: every button has its name; phones: icons only (except Play) to fit the screen
         if (onTrailer != null) NovaButton(if (tv) tr("Trailer") else "", Icons.Outlined.Theaters, compact = tv) { onTrailer() }
         // SyncPlay: watch this with other people on the server, in sync

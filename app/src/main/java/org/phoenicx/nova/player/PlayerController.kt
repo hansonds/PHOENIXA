@@ -734,6 +734,25 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
         return if (currentId == it.id) lastPos else null
     }
 
+    // ---- Going on on another device, and the phone as the TV's remote ----
+    val placeMs: Long? get() = placeNow()
+
+    /** The version, sound and subtitles in use, so the other device goes on with the same */
+    fun chosenNow(): PlaySelection? {
+        val src = source?.takeIf { !offline } ?: return null
+        val sound = tracks(C.TRACK_TYPE_AUDIO).firstOrNull { it.selected }?.streamIndex
+        val sub = tracks(C.TRACK_TYPE_TEXT).firstOrNull { it.selected }
+        return PlaySelection(src.mediaSourceId, sound, sub?.let { s -> s.streamIndex?.takeIf { it >= 0 } ?: if (s.group == null) -1 else null })
+    }
+
+    fun goTo(ms: Long) {
+        val target = ms.coerceIn(0, if (duration > 0) duration - 1000 else Long.MAX_VALUE)
+        position = target
+        if (SyncPlay.inGroup) SyncPlay.requestSeek(target) else player.seekTo(target)
+    }
+
+    fun tellPlace() = report(paused = !player.playWhenReady)
+
     /** Remember the place on this device ([now]: written at once, the app may be closing) */
     private fun keepPosition(now: Boolean = false) {
         val it = item ?: return

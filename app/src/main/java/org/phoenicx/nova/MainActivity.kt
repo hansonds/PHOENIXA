@@ -282,6 +282,13 @@ fun NovaRoot() {
             while (true) { org.phoenicx.nova.remote.PhoneRemote.look(); kotlinx.coroutines.delay(if (remoteOpen) 3000 else 10_000) }
         }
     }
+    // A film was sent to the TV: this phone is its remote now
+    val toRemote = org.phoenicx.nova.remote.PhoneRemote.open.value
+    androidx.compose.runtime.LaunchedEffect(toRemote, nav.current) {
+        if (!toRemote || !onAppPage) return@LaunchedEffect
+        org.phoenicx.nova.remote.PhoneRemote.open.value = false
+        if (nav.current != Screen.Remote) nav.push(Screen.Remote)
+    }
     // TV: "Home" on the phone
     val goHome = org.phoenicx.nova.remote.TvRemote.home.intValue
     val homeSeen = remember { intArrayOf(goHome) }
@@ -382,6 +389,7 @@ fun NovaRoot() {
     if (showBottom) org.phoenicx.nova.ui.components.BottomNav(nav, haze, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
     if (app.isTv) GlassLayer(glass)
     else org.phoenicx.nova.remote.RemoteTab(nav, Modifier.align(androidx.compose.ui.BiasAlignment(1f, 0.35f)))
+    if (!app.isTv) org.phoenicx.nova.remote.AskWhichTv()
     org.phoenicx.nova.season.SeasonTrialNotice(nav, Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
         .padding(start = 16.dp, end = 16.dp, bottom = if (showBottom) 128.dp else 28.dp))
     }

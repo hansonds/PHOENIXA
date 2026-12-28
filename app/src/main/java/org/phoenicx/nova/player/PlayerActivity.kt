@@ -115,6 +115,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
 import org.phoenicx.nova.NovaApp
 import org.phoenicx.nova.immersiveOnPhone
 import org.phoenicx.nova.data.Item
@@ -176,6 +177,12 @@ class PlayerActivity : ComponentActivity() {
             this, pipReceiver, android.content.IntentFilter(PIP_TOGGLE), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         setContent {
+            // Phones: has this person's TV been switched on?
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                if (!NovaApp.instance.isTv) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                    while (true) { org.phoenicx.nova.remote.PhoneRemote.look(); delay(8000) }
+                }
+            }
             // Keep the small window's button showing the right symbol
             // Keep the TV / phone awake while a video plays or loads: no screensaver, no screen-off.
             // (Set on the whole window, which every device respects, Fire TV included.) Paused: sleeps as usual.
@@ -217,6 +224,7 @@ class PlayerActivity : ComponentActivity() {
                             androidx.compose.ui.Modifier.padding(top = 96.dp),
                         )
                     }
+                    if (!NovaApp.instance.isTv && !controller.inPip) org.phoenicx.nova.remote.AskWhichTv()
                     // TVs: messages from the server owner appear over the film without pausing it
                     if (!controller.inPip) org.phoenicx.nova.tv.ServerMessageBanner()
                     // TVs: paused for a minute → library pictures as a screensaver
@@ -225,6 +233,14 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         org.phoenicx.nova.tv.ServerMessages.watch(this)
+    }
+
+    // ---- The phone as this TV's remote ----
+    fun goTo(ms: Long) { if (::controller.isInitialized) controller.goTo(ms) }
+    fun tellPlace() { if (::controller.isInitialized && !isFinishing) controller.tellPlace() }
+    /** Another title (or the same from another place) was sent from the phone */
+    fun playInstead(id: String, ticks: Long, sel: org.phoenicx.nova.data.PlaySelection?) {
+        if (::controller.isInitialized) controller.load(id, ticks, StreamMode.Direct, sel)
     }
 
     /** Set by the player screen; puts the remote's highlight back somewhere sensible. */
@@ -842,6 +858,29 @@ private fun PlayerScreen(
                     locked = true; unlockShownAt = System.currentTimeMillis()
                 }) else null,
             )
+        }
+
+        // Phones: goes on on the TV, and this phone becomes its remote
+        if (touch && !locked && !c.inPip && panel == Panel.None && !showInfo && item != null && !org.phoenicx.nova.syncplay.SyncPlay.inGroup) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val scope = rememberCoroutineScope()
+            var sending by remember { mutableStateOf(false) }
+            org.phoenicx.nova.remote.ContinueOnTv(overlay, Modifier.align(Alignment.TopEnd).padding(top = 90.dp, end = 48.dp)) {
+                if (!sending) org.phoenicx.nova.remote.PhoneRemote.withTv { tv ->
+                    val id = c.nowId ?: return@withTv
+                    sending = true
+                    scope.launch {
+                        val was = c.player.playWhenReady
+                        c.player.pause()
+                        val ok = org.phoenicx.nova.remote.PhoneRemote.playOn(tv, id, (c.placeMs ?: 0) * 10_000, c.chosenNow())
+                        if (ok) onExit() else {
+                            sending = false
+                            c.player.playWhenReady = was
+                            android.widget.Toast.makeText(ctx, tr("The TV isn't answering"), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
         }
 
         AnimatedVisibility(
