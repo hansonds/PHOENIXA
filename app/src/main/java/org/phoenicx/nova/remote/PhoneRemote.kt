@@ -426,10 +426,8 @@ fun AskWhichTv() {
 @Composable
 fun ContinueOnTv(shown: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val list = PhoneRemote.tvs.value
-    // The TV has just been switched on: there for a moment by itself, later together with the player's buttons
-    var fresh by remember { mutableStateOf(false) }
-    LaunchedEffect(list.isNotEmpty()) { fresh = list.isNotEmpty(); if (fresh) { delay(12_000); fresh = false } }
-    AnimatedVisibility(list.isNotEmpty() && (shown || fresh), modifier, enter = fadeIn() + slideInHorizontally { it / 2 }, exit = fadeOut()) {
+    // Comes and goes with the player's other buttons, at the same pace
+    AnimatedVisibility(list.isNotEmpty() && shown, modifier, enter = fadeIn(androidx.compose.animation.core.tween(250)), exit = fadeOut(androidx.compose.animation.core.tween(400))) {
         val shape = RoundedCornerShape(24.dp)
         // In one line with the player's other buttons: the words take what those leave free (none on a very small screen)
         val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 500 - 48 - 12 - 60).coerceAtMost(240)
