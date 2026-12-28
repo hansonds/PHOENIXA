@@ -16,7 +16,7 @@ android {
         applicationId = "org.phoenicx.nova"
         minSdk = 24
         targetSdk = 36
-        versionCode = 166
+        versionCode = 167
         versionName = "2.9.0"
         // One app for TV and phone: "leanback" (TV) is not required, so phones and tablets can install it too.
         manifestPlaceholders["leanbackRequired"] = "false"
@@ -63,6 +63,11 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    packaging {
+        // The APK for GitHub and Amazon: the decoder library is packed, which makes the download a third smaller.
+        // (Google Play sends every device only its own part anyway)
+        jniLibs.useLegacyPackaging = !playStore
     }
     lint {
         checkReleaseBuilds = false
