@@ -474,7 +474,7 @@ private fun ChannelPanel(p: LivePlayer, onPick: (Int) -> Unit) {
     val here = remember { FocusRequester() }
     val start = remember { p.index }
     LaunchedEffect(Unit) { repeat(6) { delay(80); if (runCatching { here.requestFocus() }.isSuccess) return@LaunchedEffect } }
-    SideFrame(p.channel.group, tr("{0} channels", p.channels.size)) {
+    SideFrame(p.channel.group, channelCount(p.channels.size)) {
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(p.channels.size) { i ->
                 val c = p.channels[i]

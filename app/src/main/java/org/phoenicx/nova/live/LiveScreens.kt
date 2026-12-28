@@ -133,7 +133,7 @@ fun PlaylistsScreen(nav: Navigator) {
                             Text(p.name, style = NovaType.Section, color = Nova.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             // (Only the server: some links have a password in them)
                             Text(
-                                p.url.substringAfter("://").substringBefore('/').substringAfter('@') + if (active) LiveTv.groups?.let { g -> " · " + tr("{0} channels", g.sumOf { it.channels.size }) } ?: "" else "",
+                                p.url.substringAfter("://").substringBefore('/').substringAfter('@') + if (active) LiveTv.groups?.let { g -> " · " + channelCount(g.sumOf { it.channels.size }) } ?: "" else "",
                                 style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -227,7 +227,7 @@ fun LiveTvScreen(nav: Navigator) {
     GridFocusEffect(gf, !groups.isNullOrEmpty()) { grid.scrollToItem(it.coerceIn(0, (groups?.size ?: 1) - 1)) }
     Column(Modifier.fillMaxSize()) {
         TopNav(nav, Screen.LiveTv)
-        PageHeader(tr("Live TV"), LiveTv.active?.let { p -> p.name + (groups?.let { g -> " · " + tr("{0} channels", g.sumOf { it.channels.size }) } ?: "") }) {}
+        PageHeader(tr("Live TV"), LiveTv.active?.let { p -> p.name + (groups?.let { g -> " · " + channelCount(g.sumOf { it.channels.size }) } ?: "") }) {}
         when {
             LiveTv.active == null -> CenterMessage(tr("No playlist is active"), tr("Choose or add one under Settings → IPTV M3U")) {
                 NovaButton(tr("IPTV M3U"), primary = true) { nav.push(Screen.Playlists) }
@@ -260,7 +260,7 @@ fun LiveTvScreen(nav: Navigator) {
                             Icon(Icons.Outlined.LiveTv, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.align(Alignment.TopEnd).size(20.dp))
                             Column(Modifier.align(Alignment.BottomStart)) {
                                 Text(g.name, style = NovaType.Section, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(tr("{0} channels", g.channels.size), style = NovaType.Label, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+                                Text(channelCount(g.channels.size), style = NovaType.Label, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
                             }
                         }
                     }
@@ -297,7 +297,7 @@ fun LiveGroupScreen(nav: Navigator, name: String) {
     }
     Column(Modifier.fillMaxSize()) {
         TopNav(nav, Screen.LiveTv)
-        PageHeader(name, list?.let { tr("{0} channels", it.size) }) {}
+        PageHeader(name, list?.let { channelCount(it.size) }) {}
         if (list == null) {
             if (LiveTv.groups != null) CenterMessage(tr("This group isn't in the playlist any more"), null) { NovaButton(tr("Live TV"), primary = true) { nav.back() } }
             return@Column
@@ -337,3 +337,5 @@ fun ChannelLogo(c: Channel, modifier: Modifier = Modifier) {
         if (c.logo != null) AsyncImage(c.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(), onSuccess = { there = true })
     }
 }
+
+fun channelCount(n: Int): String = if (n == 1) tr("1 channel") else tr("{0} channels", n)
