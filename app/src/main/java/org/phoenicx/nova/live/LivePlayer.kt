@@ -392,7 +392,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
         fun mbit(n: Int) = if (n > 0) String.format(java.util.Locale.US, "%.1f Mbps", n / 1e6) else null
         return listOfNotNull(
             v?.let { listOfNotNull("${it.width}×${it.height}", it.frameRate.takeIf { r -> r > 0 }?.let { r -> "${Math.round(r)} fps" }, codec(it.sampleMimeType), mbit(it.bitrate)).joinToString(" · ") },
-            a?.let { listOfNotNull(codec(it.sampleMimeType), sound(it), it.sampleRate.takeIf { r -> r > 0 }?.let { r -> "${r / 1000} kHz" }).joinToString(" · ") },
+            a?.let { listOfNotNull(codec(it.sampleMimeType), sound(it), it.sampleRate.takeIf { r -> r > 0 }?.let { r -> "${r / 1000} kHz" }, audioBy).joinToString(" · ") },
             videoBy?.let { n -> tr("Decoder: {0}", n) + " · " + if (n.contains("ffmpeg", true) || n.startsWith("c2.android", true) || n.startsWith("OMX.google", true)) tr("in the app") else tr("in the device") },
             p.videoDecoderCounters?.let { c -> c.ensureUpdated(); tr("Pictures shown: {0}, lost: {1}", c.renderedOutputBufferCount, c.droppedBufferCount) },
             tr("Read ahead: {0} s", String.format(java.util.Locale.US, "%.1f", (p.bufferedPosition - p.currentPosition).coerceAtLeast(0) / 1000.0)) +
