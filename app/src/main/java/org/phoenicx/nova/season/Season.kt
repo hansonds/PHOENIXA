@@ -281,7 +281,7 @@ object Season {
 
     /**
      * Where this device is: from the phone network, or else (TVs, tablets) the time zone.
-     * Nothing is sent anywhere for it, and a VPN doesn't change it.
+     * No other service is asked for it, and a VPN doesn't change it.
      */
     private fun look(): Place {
         val tm = runCatching { NovaApp.instance.getSystemService(android.telephony.TelephonyManager::class.java) }.getOrNull()

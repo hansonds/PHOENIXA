@@ -30,7 +30,7 @@ The app removes old cached files by itself. Uninstalling the app, or clearing it
 
 ## Region for seasonal themes
 
-To show the right festivals, the app works out your country, and for India also the state where it can, from your mobile network and device settings. It does not use GPS and does not ask for your location. If you are signed in on a phone, this region is saved with your account on your own Jellyfin server, so your TV can use it too. You can choose another region, or turn this off, under **Settings → Seasonal themes**.
+To show the right festivals, the app works out your country from the mobile network, or from the time zone when there is none. For India it also works out whether to show Kerala's festivals, from the mobile network and the languages you use. It does not use GPS and does not ask for your location. On a phone in India, the region found is saved with your account on your own Jellyfin server, so your TV can use it too. You can choose another region, or turn seasonal themes off, under **Settings → Seasonal themes**.
 
 ## Permissions
 
