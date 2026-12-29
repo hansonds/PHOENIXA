@@ -1155,7 +1155,7 @@ private fun TorviaLibrary(st: TorviaEdit) {
                 ToggleRow(tr("Logos"), "", st.b("FillLogos")) { st.set("FillLogos", it) }
                 // (Torvia 3.0.1 and later)
                 if (st.cfg?.has("FillBestRated") == true) ToggleRow(
-                    tr("Indian titles: best rated picture in any language"),
+                    tr("Indian movies and series: best rated picture in any language"),
                     tr("For movies and series made in Malayalam, Tamil, Hindi, Telugu or Kannada, and the pictures switched on above. Other titles use English. New titles get it by themselves; for the ones you have, use Dashboard → Libraries → {0}.", tr("Refresh all details & pictures")),
                     st.b("FillBestRated"),
                 ) { st.set("FillBestRated", it) }

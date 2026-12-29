@@ -151,7 +151,7 @@ For server administrators, in **Settings → Dashboard**. It isn't shown to anyo
 - **Torvia:** every setting of the plugin, when it's installed, including:
   - **Live TV:** up to five M3U playlists, a check that they work, and who gets them (Torvia 2.0.0.6 or newer).
   - **Missing details:** trailers, posters, backdrops and logos Jellyfin didn't find are looked up on TMDB in the title's own language and others, with a button that does it for the titles you already have (Torvia 3.0.0 or newer).
-  - **Indian titles: best rated picture in any language**, for Malayalam, Tamil, Hindi, Telugu and Kannada (Torvia 3.0.1 or newer).
+  - **Indian movies and series: best rated picture in any language**, for Malayalam, Tamil, Hindi, Telugu and Kannada (Torvia 3.0.1 or newer).
 
 ### Comfort
 - **Quick Connect** sign-in, so there's no typing on the remote. You can also **approve another device's code** from PHOENIXA's Settings.
