@@ -1156,6 +1156,8 @@ private fun TorviaLibrary(st: TorviaEdit) {
                 if (st.s("TmdbApiKey").isBlank()) Note(tr("Needs the TMDB API key under Search & Add."), false)
                 Text(tr("Nothing you already have is replaced. New titles are done by themselves."), style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, modifier = Modifier.padding(start = 4.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // (Above the button: below it the phone's bar can cover the answer)
+                    StatusLine(missSt)
                     NovaButton(tr("Look for the titles you have"), Icons.Outlined.ImageSearch, compact = true) {
                         val mine = listOf("FillTrailers", "FillPosters", "FillBackdrops", "FillLogos", "TmdbApiKey")
                         if (mine.any { st.changes.containsKey(it) }) { missSt.note = tr("Save your changes first.") to false; return@NovaButton }
@@ -1163,7 +1165,6 @@ private fun TorviaLibrary(st: TorviaEdit) {
                             full.libraries().filter { it.type in setOf(null, "movies", "tvshows", "mixed") }.forEach { full.findMissing(it.itemId) }
                         }
                     }
-                    StatusLine(missSt)
                 }
             }
 
