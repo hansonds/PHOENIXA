@@ -27,15 +27,18 @@ import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -129,6 +132,7 @@ private fun turned(c: Color, degrees: Float): Color {
 /**
  * The tile behind a group's name: coloured light on the theme's own dark, the letter or picture glowing over its
  * reflection, and a glass shine that wanders as the page is scrolled (so it costs nothing while the page is still).
+ * All but the shine is painted once into a picture: the graphics chip only has to show it, whatever it can do.
  */
 @Composable
 fun Modifier.groupArt(look: GroupLook, focused: Boolean, index: Int, grid: LazyGridState): Modifier {
@@ -137,14 +141,14 @@ fun Modifier.groupArt(look: GroupLook, focused: Boolean, index: Int, grid: LazyG
     // The group's colour, with a little of the theme in it
     val c = lerp(look.color, Nova.Cyan, 0.14f)
     val deep = Nova.BgDeep; val surface = Nova.Surface; val second = Nova.Violet
-    val white = remember { Color.White }
+    val white = Color.White
+    val lit = rememberUpdatedState(focused)
     return drawWithCache {
         val w = size.width; val h = size.height
         val mark = h * 0.40f
         val at = Offset(w - h * 0.33f, h * 0.34f)
-        val strong = if (focused) 1.35f else 1f
-        val base = Brush.linearGradient(listOf(lerp(surface, c, 0.52f * strong), lerp(deep, c, 0.20f * strong)), Offset(w, 0f), Offset(0f, h))
-        val light = Brush.radialGradient(listOf(c.copy(alpha = (0.62f * strong).coerceAtMost(0.85f)), c.copy(alpha = 0.20f), Color.Transparent), at, h * 0.95f)
+        val base = Brush.linearGradient(listOf(lerp(surface, c, 0.52f), lerp(deep, c, 0.20f)), Offset(w, 0f), Offset(0f, h))
+        val light = Brush.radialGradient(listOf(c.copy(alpha = 0.62f), c.copy(alpha = 0.20f), Color.Transparent), at, h * 0.95f)
         val corner = Brush.radialGradient(listOf(lerp(c, second, 0.3f).copy(alpha = 0.26f), Color.Transparent), Offset(0f, h * 1.05f), h * 0.9f)
         val floor = Brush.radialGradient(listOf(c.copy(alpha = 0.55f), Color.Transparent), Offset.Zero, h * 0.34f)
         val edge = Brush.linearGradient(listOf(white.copy(alpha = 0.10f), c.copy(alpha = 0.65f)), Offset(0f, h), Offset(w, 0f))
@@ -160,7 +164,8 @@ fun Modifier.groupArt(look: GroupLook, focused: Boolean, index: Int, grid: LazyG
             if (letter != null) drawText(letter, topLeft = Offset(at.x - letter.size.width / 2f, at.y - letter.size.height / 2f), alpha = alpha)
             else translate(at.x - mark / 2, at.y - mark / 2) { with(painter) { draw(Size(mark, mark), alpha, ColorFilter.tint(ink)) } }
         }
-        onDrawBehind {
+        val art = ImageBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(art), size) {
             drawRect(base); drawRect(corner); drawRect(light)
             // Rings, as on the library's covers
             drawCircle(white.copy(alpha = 0.10f), h * 0.36f, at, style = Stroke(line))
@@ -173,6 +178,10 @@ fun Modifier.groupArt(look: GroupLook, focused: Boolean, index: Int, grid: LazyG
             translate(at.x, ground) { scale(1f, 0.22f, Offset.Zero) { drawCircle(floor, h * 0.34f, Offset.Zero) } }
             scale(1f, -0.8f, Offset(at.x, ground)) { emblem(0.13f) }
             emblem(1f)
+        }
+        onDrawBehind {
+            drawImage(art)
+            if (lit.value) drawRect(c.copy(alpha = 0.22f))
             // Glass: a slanted shine whose place follows the page
             val y = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset?.y ?: 0
             val view = grid.layoutInfo.viewportSize.height.coerceAtLeast(1)
