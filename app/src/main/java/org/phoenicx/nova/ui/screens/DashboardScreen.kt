@@ -1153,6 +1153,12 @@ private fun TorviaLibrary(st: TorviaEdit) {
                 ToggleRow(tr("Posters"), "", st.b("FillPosters")) { st.set("FillPosters", it) }
                 ToggleRow(tr("Backdrops"), "", st.b("FillBackdrops")) { st.set("FillBackdrops", it) }
                 ToggleRow(tr("Logos"), "", st.b("FillLogos")) { st.set("FillLogos", it) }
+                // (Torvia 3.0.1 and later)
+                if (st.cfg?.has("FillBestRated") == true) ToggleRow(
+                    tr("Indian titles: best rated picture in any language"),
+                    tr("For movies and series made in Malayalam, Tamil, Hindi, Telugu or Kannada, and the pictures switched on above. Other titles use English. New titles get it by themselves; for the ones you have, use Dashboard → Libraries → {0}.", tr("Refresh all details & pictures")),
+                    st.b("FillBestRated"),
+                ) { st.set("FillBestRated", it) }
                 if (st.s("TmdbApiKey").isBlank()) Note(tr("Needs the TMDB API key under Search & Add."), false)
                 Text(tr("Nothing you already have is replaced. New titles are done by themselves."), style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.TextFaint, modifier = Modifier.padding(start = 4.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

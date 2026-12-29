@@ -35,14 +35,14 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 
 ## ✨ Features
 
-**At a glance:** direct play with HDR and Dolby Vision · DTS and TrueHD sound · two subtitles at once · downloads for offline watching · watch parties · instant notifications · voice search · profiles · a full admin Dashboard · 11 themes
+**At a glance:** direct play with HDR and Dolby Vision · DTS and TrueHD sound · two subtitles at once · downloads for offline watching · watch parties · instant notifications · voice search · Live TV from your own playlists · your phone as the TV's remote and keyboard · profiles · a full admin Dashboard · 11 themes · 14 languages
 
 ### Home
 - **Featured carousel**: full-screen backdrops with title logos, rating, year, runtime and quality badges. It auto-rotates, and you can flip slides with left and right.
 - **Continue Watching**, **Next Up**, **Recently Added** for each library, and **My Favorites** rows.
 - On phones, a slim top strip with the **PHOENIXA** logo, the **time** and a small **battery** indicator (green, orange below 15%, red below 10%).
-- A simple top bar on TV (**Home · Library · Search · Add · Profile**) that always stays the same, plus a small clock. **Library** shows every library and Favorites on one page.
-- On phones, a **bottom bar** (Home · Library · Live TV · Search · Add · Profile) within reach of your thumb. **Library** shows every library and Favorites on one page.
+- A simple top bar on TV (**Home · Library · Live TV · Search · Add · Profile**; Live TV and Add only where they're available) that always stays the same, plus a small clock. **Library** shows every library and Favorites on one page.
+- On phones, a **bottom bar** (Home · Library · Live TV · Search · Add · Profile; Live TV and Add only where they're available) within reach of your thumb. **Library** shows every library and Favorites on one page.
 - **New titles appear by themselves** while the app is open. On phones, Home and the library update the moment a "new title" notification arrives. On TV, PHOENIXA checks the server once a minute.
 - A new episode or season in **Recently Added** is shown as its series.
 - Grey **placeholder cards** while pages load, and **pull down to refresh** on phones and tablets.
@@ -99,6 +99,7 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - **FFmpeg audio decoder** built in, so **DTS, DTS-HD, TrueHD, E-AC3** and other formats play even when the TV can't decode them. Passthrough to a soundbar or receiver is used when available.
 - Optional automatic transcode fallback, if you enable it on your server.
 - **HDR as it is:** HDR10, HDR10+, HLG and Dolby Vision are sent to screens that support them.
+- **Films fill the screen:** black bars that are part of the picture itself are found and cut away, without stretching anything. To see the film with its bars, choose **With its black bars** under Screen size.
 - **Match frame rate** (TV): the TV switches to the film's own rate for smoother camera moves, where the TV offers it.
 - **Your place is always kept**: after Back, Home, closing the app or losing the internet. It syncs to your server, so you can continue on any device.
 - Playback **speed** from 0.5× to 2×.
@@ -121,6 +122,24 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - **My adds** lists what you added, with Open and Remove. Admins can see everyone's. Daily limits and permissions come from the server.
 - Servers without the plugin don't show the tab at all.
 
+### Phone as the TV's remote
+- While PHOENIXA is open on a TV with the same profile, **Use as remote** appears at the side of every page on the phone. After three seconds it shrinks to a small icon; tap the icon to bring it back, and once more to open the remote.
+- Arrows and OK (hold to keep moving), Back, Home, Search, play controls, a bar to jump anywhere and, where the TV allows it, volume.
+- **Type with the phone's keyboard:** press OK on a text box on the TV (search, add a movie…), or Search on the remote, and the phone's keyboard comes up by itself. Every letter appears on the TV at once. The **Keyboard** button opens it any time a text box is chosen.
+- **Play on TV:** every film page on the phone has it (and every episode a small TV icon).
+- **Continue on TV:** watching on the phone when the TV is switched on? A small button in the player moves the film to the TV, from the same place, with the same sound and subtitles, and the phone turns into the remote.
+- With several TVs on, you choose which one. It works through your server, so phone and TV can be on different networks.
+
+### Live TV (your own M3U playlists)
+- Add as many playlist links as you like under **Settings → IPTV M3U** and choose the active one. **Live TV** then appears in the top menu on TV and in the bottom bar on phones.
+- **Colourful category tiles**, with an icon for the subject (news, music, sports, kids…) or a letter of the language. A new category in the playlist gets its tile by itself. Categories and channels keep the playlist's order, with the channels' logos.
+- In the player: previous / next channel (▲ ▼ on the remote), the channel list (◀), sound, subtitles, screen size and stream info.
+- **Steadier on weak connections:** it reads ahead and buffers more when a channel stalls, and a stream that drops is opened again by itself.
+- Old MPEG-2 satellite channels play too, also where the device has no decoder for them.
+- **Send to TV** gives the TV a playlist you added on the phone. Playlists belong to the device, so every profile on it sees the same ones.
+- The server owner can share playlists with chosen people through **Torvia** (2.0.0.6 or newer), and Jellyfin's own Live TV channels show there too.
+- PHOENIXA comes with no playlist and no channels; use only playlists you're entitled to use.
+
 ### Admin Dashboard
 For server administrators, in **Settings → Dashboard**. It isn't shown to anyone else.
 - **Overview:** your server at a glance, with who's watching right now.
@@ -129,7 +148,10 @@ For server administrators, in **Settings → Dashboard**. It isn't shown to anyo
 - **Playback, Server and Networking** settings, **scheduled tasks** and **plugins**.
 - **Devices** and **activity**, with exact times.
 - **API keys**, **logs**, and **backups** where the server supports them.
-- **Torvia:** every setting of the plugin, when it's installed.
+- **Torvia:** every setting of the plugin, when it's installed, including:
+  - **Live TV:** up to five M3U playlists, a check that they work, and who gets them (Torvia 2.0.0.6 or newer).
+  - **Missing details:** trailers, posters, backdrops and logos Jellyfin didn't find are looked up on TMDB in the title's own language and others, with a button that does it for the titles you already have (Torvia 3.0.0 or newer).
+  - **Indian titles: best rated picture in any language**, for Malayalam, Tamil, Hindi, Telugu and Kannada (Torvia 3.0.1 or newer).
 
 ### Comfort
 - **Quick Connect** sign-in, so there's no typing on the remote. You can also **approve another device's code** from PHOENIXA's Settings.
@@ -137,16 +159,13 @@ For server administrators, in **Settings → Dashboard**. It isn't shown to anyo
 - The keyboard opens only when you press OK on a text box.
 - **11 colour themes** (Phoenix Ember, Nova, Midnight Blue, Emerald, Royal Purple, Crimson Noir, Ocean Teal, Sunset Gold, Rose Quartz, Graphite, Cyber Neon), changed instantly from Settings.
 - Card size setting (Small, Medium or Large) and a streaming quality limit.
-- **Phone as the TV's remote:** while PHOENIXA is open on a TV with the same profile, a small **Use as remote** button appears at the side of every page on the phone. It opens a remote with arrows and OK (hold to keep moving), Back, Home, Search, play controls and, where the TV allows it, volume. **Type with the phone's keyboard:** open a text box on the TV (search, add a movie…) and the phone's keyboard comes up by itself; every letter appears on the TV at once. It works through your server, so both can be on different networks.
-- **Play on TV:** with PHOENIXA open on the TV, every film page on the phone has **Play on TV** (and every episode a small TV icon). Watching on the phone when the TV is switched on? A small **Continue on TV** button appears in the player: the film goes on on the TV from the same place, with the same sound and subtitles, and the phone turns into the remote, with a bar to jump anywhere, pause and stop.
-- **Live TV from your own M3U playlists:** add as many playlist links as you like under **Settings → IPTV M3U** and choose the active one. On the TV, **Live TV** then appears in the top menu after Library; on the phone it has its own button in the bottom bar. Groups and channels show in the playlist's own order with their logos. In the player: previous / next channel (▲ ▼ on the remote), the channel list (◀), sound, subtitles, screen size and stream info. A stream that drops is opened again by itself. Old MPEG-2 satellite channels play too, also where the device has no decoder for them. A playlist added on the phone can be sent to the TV with **Send to TV**. Playlists belong to the device, so every profile on it sees the same one. The server owner can also share playlists with chosen people through Torvia (2.0.0.6 or newer), and if the server has Jellyfin's own Live TV, its channels show there too. PHOENIXA comes with no playlist and no channels; use only playlists you're entitled to use.
 - **Languages:** the everyday screens are in **14 languages**: English, Malayalam, Hindi, Tamil, Telugu, Kannada, German, French, Italian, Spanish, Portuguese, Arabic, Chinese and Japanese. The app follows the device's language (English when PHOENIXA doesn't have it), or choose one in Settings. The admin Dashboard is translated too.
 - **Seasonal themes:** Home dresses up on festival days, then goes back by itself; your theme and colours stay as they are. **51 festivals in 14 regions**: International, Kerala, India, Germany, France, UK & Ireland, USA, Gulf countries, Italy, Spain, China & East Asia, Japan, Brazil and Portugal. A region's own festivals are greeted in its language, the worldwide ones in the language of the app. The region is chosen by the mobile network (or the time zone on a TV), without any location look-up, and you can switch it, for example to Kerala while living in Germany. Open a festival to see a preview, or try it on Home for 20 seconds.
 - A **glass highlight** on TV that glides from tile to tile, tinted with your theme colour.
 - Calm, snappy scrolling tuned for Fire TV Sticks: the screen stays still while the highlight moves, and right at the end of a row continues on the next row.
 - Your server's **Devices** page shows each device by its own name ("Hanson's S23") and the real PHOENIXA version.
 - On phones and tablets, playback settings **ask before they change**, so a stray touch can't switch them.
-- Small app size (about 11 MB) and a self-managing image cache.
+- Small app size (about 11 MB) and a cache that tidies itself once a day.
 
 ---
 
@@ -248,6 +267,7 @@ Google Play updates PHOENIXA by itself. For the APK, download and install the ne
 | **Second subtitle** | Shows a second language with every video that has it. |
 | **Auto-play next episode** | Starts the next episode when one ends. |
 | **Screensaver picture time** (TV) | How long each screensaver picture stays: 3 to 20 seconds. *5 seconds* is the default. |
+| **IPTV M3U** | Your own playlists for Live TV: add, choose the active one, send to the TV. |
 | **Theme** | Pick one of 11 colour themes. *Phoenix Ember* is the default. |
 | **Language** | *Automatic* follows the device's language, or choose one of 14. |
 | **Seasonal themes** | Decorates Home on festival days. *Automatic* uses the country the device is in; or choose a region, or *Off*. |
