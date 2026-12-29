@@ -1260,6 +1260,8 @@ def tiles():
             bc(l='en'); time.sleep(3); print('   ',texts()[:4],top()); tapon('Library',last=True); time.sleep(3); shot('t-lib'); tapon('Live TV',last=True); time.sleep(2); [swipe(W/2,H*.8,W/2,H*.2) or swipe(W/2,H*.2,W/2,H*.8) for _ in range(8)]; print('    after scrolling',texts()[:5])
         ok('SouthIndian' in ' '.join(texts()) or not TV,'tiles shown')
     finally: sh('shell','wm','density','reset'); subprocess.run(['pkill','-9','ffmpeg']); stop()
+def tilesold():
+    setapp('OLD 169','old.apk'); signin(NEWSRV); openapp(); tiles()
 def seasons():
     for f in (server3,): print('##',f.__name__); T(f)
     c=sh('logcat','-d','-s','AndroidRuntime:E'); ok('FATAL' not in c,f'No crash {c[-600:]}')
