@@ -1,6 +1,20 @@
 package org.phoenicx.nova.live
 
-import androidx.compose.foundation.lazy.grid.LazyGridState
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Checkroom
@@ -26,31 +40,23 @@ import androidx.compose.material.icons.outlined.TheaterComedy
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import org.phoenicx.nova.i18n.tr
 import org.phoenicx.nova.ui.theme.Nova
 
@@ -130,67 +136,64 @@ private fun turned(c: Color, degrees: Float): Color {
 }
 
 /**
- * The tile behind a group's name: coloured light on the theme's own dark, the letter or picture glowing over its
- * reflection, and a glass shine that wanders as the page is scrolled (so it costs nothing while the page is still).
- * All but the shine is painted once into a picture: the graphics chip only has to show it, whatever it can do.
+ * The tile behind a group's name: coloured light on the theme's own dark, rings and a glass shine, painted once into
+ * a small picture. Over it the letter or picture, with its reflection on the floor.
  */
 @Composable
-fun Modifier.groupArt(look: GroupLook, focused: Boolean, index: Int, grid: LazyGridState): Modifier {
-    val painter = rememberVectorPainter(look.icon)
-    val texts = rememberTextMeasurer()
+fun BoxScope.GroupArt(look: GroupLook, focused: Boolean, index: Int) {
     // The group's colour, with a little of the theme in it
     val c = lerp(look.color, Nova.Cyan, 0.14f)
-    val deep = Nova.BgDeep; val surface = Nova.Surface; val second = Nova.Violet
-    val white = Color.White
-    val lit = rememberUpdatedState(focused)
-    return drawWithCache {
-        val w = size.width; val h = size.height
-        val mark = h * 0.40f
-        val at = Offset(w - h * 0.33f, h * 0.34f)
-        val base = Brush.linearGradient(listOf(lerp(surface, c, 0.52f), lerp(deep, c, 0.20f)), Offset(w, 0f), Offset(0f, h))
-        val light = Brush.radialGradient(listOf(c.copy(alpha = 0.62f), c.copy(alpha = 0.20f), Color.Transparent), at, h * 0.95f)
-        val corner = Brush.radialGradient(listOf(lerp(c, second, 0.3f).copy(alpha = 0.26f), Color.Transparent), Offset(0f, h * 1.05f), h * 0.9f)
-        val floor = Brush.radialGradient(listOf(c.copy(alpha = 0.55f), Color.Transparent), Offset.Zero, h * 0.34f)
-        val edge = Brush.linearGradient(listOf(white.copy(alpha = 0.10f), c.copy(alpha = 0.65f)), Offset(0f, h), Offset(w, 0f))
-        val line = 1.dp.toPx()
-        val ink = lerp(white, c, 0.12f)
-        val letter = look.letter?.let { l ->
-            var t = texts.measure(l, TextStyle(fontSize = (mark * 0.98f).toSp(), fontWeight = FontWeight.Bold, color = ink), softWrap = false)
-            // (Two signs side by side: no wider than the ring)
-            if (t.size.width > mark * 1.15f) t = texts.measure(l, TextStyle(fontSize = (mark * 0.98f * mark * 1.15f / t.size.width).toSp(), fontWeight = FontWeight.Bold, color = ink), softWrap = false)
-            t
-        }
-        fun DrawScope.emblem(alpha: Float) {
-            if (letter != null) drawText(letter, topLeft = Offset(at.x - letter.size.width / 2f, at.y - letter.size.height / 2f), alpha = alpha)
-            else translate(at.x - mark / 2, at.y - mark / 2) { with(painter) { draw(Size(mark, mark), alpha, ColorFilter.tint(ink)) } }
-        }
-        val art = ImageBitmap(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))
-        CanvasDrawScope().draw(this, layoutDirection, Canvas(art), size) {
-            drawRect(base); drawRect(corner); drawRect(light)
-            // Rings, as on the library's covers
-            drawCircle(white.copy(alpha = 0.10f), h * 0.36f, at, style = Stroke(line))
-            drawCircle(white.copy(alpha = 0.05f), h * 0.50f, at, style = Stroke(line))
-            val ring = h * 0.36f
-            drawArc(ink.copy(alpha = 0.55f), 195f, 62f, false, Offset(at.x - ring, at.y - ring), Size(ring * 2, ring * 2), style = Stroke(line * 1.4f))
-            drawArc(ink.copy(alpha = 0.30f), 20f, 34f, false, Offset(at.x - ring, at.y - ring), Size(ring * 2, ring * 2), style = Stroke(line * 1.4f))
-            // The light on the floor, the reflection in it, and the emblem itself
-            val ground = at.y + mark * 0.56f
-            translate(at.x, ground) { scale(1f, 0.22f, Offset.Zero) { drawCircle(floor, h * 0.34f, Offset.Zero) } }
-            scale(1f, -0.8f, Offset(at.x, ground)) { emblem(0.13f) }
-            emblem(1f)
-        }
-        onDrawBehind {
-            drawImage(art)
-            if (lit.value) drawRect(c.copy(alpha = 0.22f))
-            // Glass: a slanted shine whose place follows the page
-            val y = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset?.y ?: 0
-            val view = grid.layoutInfo.viewportSize.height.coerceAtLeast(1)
-            val x = w * (-0.15f + 1.1f * (y.toFloat() / view).coerceIn(-0.2f, 1.1f))
-            drawRect(Brush.linearGradient(
-                0f to Color.Transparent, 0.42f to white.copy(alpha = 0.03f), 0.5f to white.copy(alpha = 0.15f), 0.53f to white.copy(alpha = 0.05f), 1f to Color.Transparent,
-                start = Offset(x - h * 0.55f, 0f), end = Offset(x + h * 0.55f, h * 0.5f),
-            ))
-            drawRoundRect(edge, Offset(line / 2, line / 2), Size(w - line, h - line), CornerRadius(16.dp.toPx() - line / 2), style = Stroke(line))
+    val surface = Nova.Surface; val deep = Nova.BgDeep; val second = Nova.Violet
+    val art = remember(c, surface, deep, second, index % 3) { paint(c, surface, deep, second, index % 3).asImageBitmap() }
+    Image(art, null, contentScale = ContentScale.FillBounds, modifier = Modifier.matchParentSize())
+    if (focused) Box(Modifier.matchParentSize().background(c.copy(alpha = 0.22f)))
+    val ink = lerp(Color.White, c, 0.12f)
+    // (The emblem stands in the middle of the rings: 0.33 of the height from the right, 0.34 from the top)
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val h = maxHeight; val mark = h * 0.40f
+        Emblem(look, ink, mark, Modifier.align(Alignment.TopEnd).offset(x = -(h * 0.13f), y = h * 0.51f).graphicsLayer { scaleY = -0.8f; alpha = 0.13f })
+        Emblem(look, ink, mark, Modifier.align(Alignment.TopEnd).offset(x = -(h * 0.13f), y = h * 0.14f))
+    }
+}
+
+@Composable
+private fun Emblem(look: GroupLook, ink: Color, size: Dp, modifier: Modifier) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        if (look.letter == null) Icon(look.icon, null, tint = ink, modifier = Modifier.size(size))
+        else {
+            val sp = with(LocalDensity.current) { (size * if (look.letter.length > 1) 0.8f else 0.96f).toSp() }
+            Text(look.letter, style = TextStyle(fontSize = sp, lineHeight = sp * 1.3f, fontWeight = FontWeight.Bold), color = ink, maxLines = 1, softWrap = false,
+                modifier = Modifier.wrapContentSize(unbounded = true))
         }
     }
+}
+
+private fun paint(c: Color, surface: Color, deep: Color, second: Color, turn: Int): Bitmap {
+    val w = 384f; val h = 216f
+    val b = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(b)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    val x = w - h * 0.33f; val y = h * 0.34f
+    val clear = 0
+    fun fill(s: Shader) { p.style = Paint.Style.FILL; p.shader = s; canvas.drawRect(0f, 0f, w, h, p) }
+    fill(LinearGradient(w, 0f, 0f, h, lerp(surface, c, 0.52f).toArgb(), lerp(deep, c, 0.20f).toArgb(), Shader.TileMode.CLAMP))
+    fill(RadialGradient(0f, h * 1.05f, h * 0.9f, lerp(c, second, 0.3f).copy(alpha = 0.26f).toArgb(), clear, Shader.TileMode.CLAMP))
+    fill(RadialGradient(x, y, h * 0.95f, intArrayOf(c.copy(alpha = 0.62f).toArgb(), c.copy(alpha = 0.20f).toArgb(), c.copy(alpha = 0f).toArgb()), null, Shader.TileMode.CLAMP))
+    // The light on the floor
+    canvas.save(); canvas.translate(x, y + h * 0.224f); canvas.scale(1f, 0.22f)
+    p.shader = RadialGradient(0f, 0f, h * 0.34f, c.copy(alpha = 0.55f).toArgb(), c.copy(alpha = 0f).toArgb(), Shader.TileMode.CLAMP)
+    canvas.drawCircle(0f, 0f, h * 0.34f, p); canvas.restore()
+    // Rings, as on the library's covers
+    p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 2f
+    val r = h * 0.36f; val ring = RectF(x - r, y - r, x + r, y + r)
+    p.color = Color.White.copy(alpha = 0.10f).toArgb(); canvas.drawCircle(x, y, r, p)
+    p.color = Color.White.copy(alpha = 0.05f).toArgb(); canvas.drawCircle(x, y, h * 0.5f, p)
+    p.strokeWidth = 3f; p.strokeCap = Paint.Cap.ROUND
+    p.color = Color.White.copy(alpha = 0.55f).toArgb(); canvas.drawArc(ring, 195f, 62f, false, p)
+    p.color = Color.White.copy(alpha = 0.30f).toArgb(); canvas.drawArc(ring, 20f, 34f, false, p)
+    // Glass: a slanted shine, in another place on each of three neighbours
+    val m = w * (0.18f + 0.2f * turn)
+    fill(LinearGradient(m - h * 0.55f, 0f, m + h * 0.55f, h * 0.5f,
+        intArrayOf(0x00FFFFFF, 0x08FFFFFF, 0x26FFFFFF, 0x0DFFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.42f, 0.5f, 0.53f, 1f), Shader.TileMode.CLAMP))
+    return b
 }

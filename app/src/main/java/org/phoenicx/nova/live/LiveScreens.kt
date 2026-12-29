@@ -267,8 +267,9 @@ fun LiveTvScreen(nav: Navigator) {
                         onClick = { nav.gridPos.remove("live:" + g.name); nav.push(Screen.LiveGroup(g.name)) }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                         shape = RoundedCornerShape(16.dp), focusRequester = gf.req(i), onFocused = { gf.focused(i) },
                     ) { focused ->
-                        Box(Modifier.fillMaxSize().groupArt(looks[i], focused, i, grid).padding(12.dp)) {
-                            Column(Modifier.align(Alignment.BottomStart)) {
+                        Box(Modifier.fillMaxSize().border(1.dp, looks[i].color.copy(alpha = 0.4f), RoundedCornerShape(16.dp))) {
+                            GroupArt(looks[i], focused, i)
+                            Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
                                 Text(g.name, style = NovaType.Section, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(channelCount(g.channels.size), style = NovaType.Label, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
                             }
