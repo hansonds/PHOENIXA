@@ -143,9 +143,9 @@ fun Modifier.groupArt(look: GroupLook, focused: Boolean, index: Int, grid: LazyG
         val mark = h * 0.40f
         val at = Offset(w - h * 0.33f, h * 0.34f)
         val strong = if (focused) 1.35f else 1f
-        val base = Brush.linearGradient(listOf(lerp(surface, c, 0.42f * strong), lerp(deep, c, 0.15f * strong)), Offset(w, 0f), Offset(0f, h))
+        val base = Brush.linearGradient(listOf(lerp(surface, c, 0.52f * strong), lerp(deep, c, 0.20f * strong)), Offset(w, 0f), Offset(0f, h))
         val light = Brush.radialGradient(listOf(c.copy(alpha = (0.62f * strong).coerceAtMost(0.85f)), c.copy(alpha = 0.20f), Color.Transparent), at, h * 0.95f)
-        val corner = Brush.radialGradient(listOf(lerp(c, second, 0.6f).copy(alpha = 0.30f), Color.Transparent), Offset(0f, h * 1.05f), h * 0.9f)
+        val corner = Brush.radialGradient(listOf(lerp(c, second, 0.3f).copy(alpha = 0.26f), Color.Transparent), Offset(0f, h * 1.05f), h * 0.9f)
         val floor = Brush.radialGradient(listOf(c.copy(alpha = 0.55f), Color.Transparent), Offset.Zero, h * 0.34f)
         val edge = Brush.linearGradient(listOf(white.copy(alpha = 0.10f), c.copy(alpha = 0.65f)), Offset(0f, h), Offset(w, 0f))
         val line = 1.dp.toPx()
