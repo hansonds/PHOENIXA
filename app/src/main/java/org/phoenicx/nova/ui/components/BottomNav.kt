@@ -73,7 +73,7 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
     Box(Modifier.matchParentSize().pointerInput(Unit) {
         awaitPointerEventScope { while (true) awaitPointerEvent() }
     })
-    Row(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
@@ -89,32 +89,51 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
                 )) else Modifier.background(Nova.BgDeep.copy(alpha = 0.97f))
             )
             .border(1.dp, Color(0x1FFFFFFF), shape)
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 6.dp),
     ) {
-        Tab(tr("Home"), Icons.Filled.Home, Icons.Outlined.Home, current == Screen.Home) { nav.tab(Screen.Home) }
+        // Every place in the bar has the same width, and every name the same size: the one at which the longest fits
+        val names = listOfNotNull(tr("Home"), tr("Library"), tr("Live TV").takeIf { org.phoenicx.nova.live.LiveTv.source != null }, tr("Search"), tr("Add").takeIf { torvia != null }, tr("Profile"))
+        val texts = androidx.compose.ui.text.rememberTextMeasurer()
+        val room = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth / names.size - 5.dp).toPx() }
+        val style = remember(names, room) {
+            val s = TabText.copy(fontSize = if (names.size > 5) 10.5.sp else 11.sp)
+            val widest = names.maxOf { texts.measure(it, s, softWrap = false).size.width }
+            if (widest <= room) s else s.copy(fontSize = s.fontSize * (room / widest).coerceAtLeast(0.7f))
+        }
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Tab(tr("Home"), Icons.Filled.Home, Icons.Outlined.Home, current == Screen.Home, style) { nav.tab(Screen.Home) }
         // Every library (and Favorites) on one page
-        Tab(tr("Library"), Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary, inLibrary) {
+        Tab(tr("Library"), Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary, inLibrary, style) {
             if (current != Screen.Libraries) nav.tab(Screen.Libraries)
         }
         // Live TV, only when there are channels (as in the TV's menu)
         if (org.phoenicx.nova.live.LiveTv.source != null) {
-            Tab(tr("Live TV"), Icons.Filled.LiveTv, Icons.Outlined.LiveTv, inLive) { if (current != Screen.LiveTv) nav.tab(Screen.LiveTv) }
+            Tab(tr("Live TV"), Icons.Filled.LiveTv, Icons.Outlined.LiveTv, inLive, style) { if (current != Screen.LiveTv) nav.tab(Screen.LiveTv) }
         }
-        Tab(tr("Search"), Icons.Filled.Search, Icons.Outlined.Search, current == Screen.Search) { if (current != Screen.Search) nav.tab(Screen.Search) }
+        Tab(tr("Search"), Icons.Filled.Search, Icons.Outlined.Search, current == Screen.Search, style) { if (current != Screen.Search) nav.tab(Screen.Search) }
         // "Add", right after Search: only on servers with the Torvia plugin
         if (torvia != null) {
-            Tab(tr("Add"), Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, inAdd) { if (current != Screen.Torvia) nav.tab(Screen.Torvia) }
+            Tab(tr("Add"), Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, inAdd, style) { if (current != Screen.Torvia) nav.tab(Screen.Torvia) }
         }
-        ProfileTab(current == Screen.Settings || current == Screen.Profiles) { if (current != Screen.Settings) nav.tab(Screen.Settings) }
+        ProfileTab(current == Screen.Settings || current == Screen.Profiles, style) { if (current != Screen.Settings) nav.tab(Screen.Settings) }
+        }
     }
     }
 }
 
+/** (Exactly as high as its letters, so icon and name together stand in the middle of the bar) */
+private val TabText = NovaType.Label.copy(
+    letterSpacing = 0.sp, lineHeight = 14.sp, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+)
+
+@Composable
+private fun TabName(label: String, style: androidx.compose.ui.text.TextStyle, color: Color) =
+    Text(label, style = style, color = color, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Tab(
-    label: String, on: ImageVector, off: ImageVector, selected: Boolean, onClick: () -> Unit,
+    label: String, on: ImageVector, off: ImageVector, selected: Boolean, style: androidx.compose.ui.text.TextStyle, onClick: () -> Unit,
 ) {
     val tint by animateColorAsState(if (selected) Nova.Cyan else Nova.TextDim, label = "tab")
     Column(
@@ -125,19 +144,19 @@ private fun androidx.compose.foundation.layout.RowScope.Tab(
     ) {
         Box(
             // (Six of them on a narrow phone: a little closer together)
-            Modifier.padding(horizontal = 1.dp).widthIn(max = 56.dp).fillMaxWidth().height(30.dp).clip(RoundedCornerShape(15.dp))
+            Modifier.padding(horizontal = 1.dp).widthIn(max = 52.dp).fillMaxWidth().height(30.dp).clip(RoundedCornerShape(15.dp))
                 .background(if (selected) Nova.Cyan.copy(alpha = 0.16f) else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
             Icon(if (selected) on else off, label, tint = tint, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(3.dp))
-        FitText(label, NovaType.Label.copy(fontSize = if (label.length > 8) 10.sp else 11.sp), tint)
+        TabName(label, style, tint)
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.ProfileTab(selected: Boolean, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.ProfileTab(selected: Boolean, style: androidx.compose.ui.text.TextStyle, onClick: () -> Unit) {
     val prefs = NovaApp.instance.prefs
     val tint by animateColorAsState(if (selected) Nova.Cyan else Nova.TextDim, label = "tab")
     Column(
@@ -148,15 +167,15 @@ private fun androidx.compose.foundation.layout.RowScope.ProfileTab(selected: Boo
     ) {
         Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(26.dp).clip(CircleShape).background(Nova.AccentBrush)
+                Modifier.size(23.dp).clip(CircleShape).background(Nova.AccentBrush)
                     .border(if (selected) 2.dp else 0.dp, Nova.Cyan, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text((prefs.userName ?: "?").take(1).uppercase(), style = NovaType.Label.copy(fontSize = 12.sp), color = Nova.OnFocus)
+                Text((prefs.userName ?: "?").take(1).uppercase(), style = NovaType.Label.copy(fontSize = 11.sp), color = Nova.OnFocus)
                 AsyncImage(NovaApp.instance.api.userImage(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
         Spacer(Modifier.height(3.dp))
-        FitText(tr("Profile"), NovaType.Label.copy(fontSize = 11.sp), tint)
+        TabName(tr("Profile"), style, tint)
     }
 }
