@@ -365,7 +365,7 @@ class PlayerActivity : ComponentActivity() {
         super.onPause()
         // Keep playing in the floating window; pause otherwise
         val pip = android.os.Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode
-        if (::controller.isInitialized && !pip) controller.player.pause()
+        if (::controller.isInitialized && !pip && !closed) controller.player.pause()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -376,7 +376,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // The floating window was closed, or the app went to the background: pause, and save the place
-        if (::controller.isInitialized) {
+        if (::controller.isInitialized && !closed) {
             controller.player.pause()
             controller.onBackground()
         }
@@ -388,12 +388,18 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** The player itself ends, once: its place is saved and the server told */
+    private var closed = false
+    private fun close() {
+        if (closed || !::controller.isInitialized) return
+        closed = true
+        org.phoenicx.nova.syncplay.SyncPlay.detach(controller)
+        controller.release()
+    }
+
     override fun onDestroy() {
         runCatching { unregisterReceiver(pipReceiver) }
-        if (::controller.isInitialized) {
-            org.phoenicx.nova.syncplay.SyncPlay.detach(controller)
-            controller.release()
-        }
+        close()
         // Android TV: refresh "Continue watching" once the server has the new position
         val app = applicationContext
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ org.phoenicx.nova.tv.WatchNext.sync(app) }, 2500)
@@ -404,7 +410,12 @@ class PlayerActivity : ComponentActivity() {
         private const val EXTRA_ID = "id"
         private var last = java.lang.ref.WeakReference<PlayerActivity>(null)
         /** Leaves the film (as Back does, its place is kept), also when another page is already in front of it */
-        fun end() { last.get()?.finish(); last.clear() }
+        fun end() {
+            val a = last.get() ?: return
+            last.clear(); a.finish()
+            // (Android can take many seconds to clear a page away; the film ends as soon as the other page is there)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ a.close() }, 400)
+        }
         private const val STATE_ID = "now"
         private const val EXTRA_TICKS = "ticks"
         private const val EXTRA_SOURCE = "source"
