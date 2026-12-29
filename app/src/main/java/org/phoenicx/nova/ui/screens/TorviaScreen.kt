@@ -153,8 +153,8 @@ private fun TorviaSearchTab(nav: Navigator) {
     LaunchedEffect(query, runs) {
         TorviaMemory.query = query
         val q = query.trim()
-        if (q.length < 2) { results = emptyList(); error = null; return@LaunchedEffect }
-        if (q == TorviaMemory.lastSearched && results.isNotEmpty() && runs == 0) return@LaunchedEffect
+        if (q.length < 2) { loading = false; results = emptyList(); error = null; return@LaunchedEffect }
+        if (q == TorviaMemory.lastSearched && results.isNotEmpty() && runs == 0) { loading = false; return@LaunchedEffect }
         delay(600)
         loading = true
         error = null
@@ -284,7 +284,7 @@ private fun TorviaAddLinkTab(nav: Navigator, openMyAdds: () -> Unit) {
     // Search for the title (same search as the Search tab)
     LaunchedEffect(query) {
         val q = query.trim()
-        if (q.length < 2) { results = emptyList(); searchError = null; return@LaunchedEffect }
+        if (q.length < 2) { searching = false; results = emptyList(); searchError = null; return@LaunchedEffect }
         delay(600)
         searching = true; searchError = null
         attempt { torvia.search(q) }

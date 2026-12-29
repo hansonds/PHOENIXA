@@ -1165,7 +1165,7 @@ private fun TorviaLibrary(st: TorviaEdit) {
                     // (Above the button: below it the phone's bar can cover the answer)
                     StatusLine(missSt)
                     NovaButton(tr("Look for the titles you have"), Icons.Outlined.ImageSearch, compact = true) {
-                        val mine = listOf("FillTrailers", "FillPosters", "FillBackdrops", "FillLogos", "TmdbApiKey")
+                        val mine = listOf("FillTrailers", "FillPosters", "FillBackdrops", "FillLogos", "FillBestRated", "TmdbApiKey")
                         if (mine.any { st.changes.containsKey(it) }) { missSt.note = tr("Save your changes first.") to false; return@NovaButton }
                         scope.act(missSt, tr("Started. With many titles it can take a while.")) {
                             full.libraries().filter { it.type in setOf(null, "movies", "tvshows", "mixed") }.forEach { full.findMissing(it.itemId) }

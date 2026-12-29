@@ -94,9 +94,10 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
         // Every place in the bar has the same width, and every name the same size: the one at which the longest fits
         val names = listOfNotNull(tr("Home"), tr("Library"), tr("Live TV").takeIf { org.phoenicx.nova.live.LiveTv.source != null }, tr("Search"), tr("Add").takeIf { torvia != null }, tr("Profile"))
         val scale = remember(names, maxWidth) { androidx.compose.runtime.mutableFloatStateOf(1f) }
-        val style = TabText.copy(fontSize = (if (names.size > 5) 10.5.sp else 11.sp) * scale.floatValue)
-        // (A name that doesn't fit makes all of them a little smaller)
-        val fit: (androidx.compose.ui.text.TextLayoutResult) -> Unit = { if (scale.floatValue > 0.66f && (it.hasVisualOverflow || it.isLineEllipsized(0))) scale.floatValue -= 0.05f }
+        val now = scale.floatValue
+        val style = TabText.copy(fontSize = (if (names.size > 5) 10.5.sp else 11.sp) * now)
+        // (A name that doesn't fit makes all of them a little smaller: one step at a time, however many don't fit)
+        val fit: (androidx.compose.ui.text.TextLayoutResult) -> Unit = { if (scale.floatValue == now && now > 0.66f && (it.hasVisualOverflow || it.isLineEllipsized(0))) scale.floatValue = now - 0.05f }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Tab(tr("Home"), Icons.Filled.Home, Icons.Outlined.Home, current == Screen.Home, style, fit) { nav.tab(Screen.Home) }
         // Every library (and Favorites) on one page

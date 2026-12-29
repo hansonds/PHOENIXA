@@ -82,8 +82,9 @@ fun SearchScreen(nav: Navigator) {
     LaunchedEffect(Unit) { if (!fromNav && gf.target < 0) { delay(120); runCatching { fieldRequester.requestFocus() } } }
     LaunchedEffect(query) {
         nav.searchQuery = query
-        if (query == searched && results.isNotEmpty()) return@LaunchedEffect   // already showing these
-        if (query.trim().length < 2) { results = emptyList(); nav.searchResults = emptyList(); return@LaunchedEffect }
+        // (A search given up half way doesn't count as one still going on)
+        if (query == searched && results.isNotEmpty()) { loading = false; return@LaunchedEffect }   // already showing these
+        if (query.trim().length < 2) { loading = false; results = emptyList(); nav.searchResults = emptyList(); return@LaunchedEffect }
         delay(450)
         loading = true
         results = org.phoenicx.nova.data.attempt { api.search(query.trim()) }.getOrDefault(emptyList())
@@ -117,7 +118,7 @@ fun SearchScreen(nav: Navigator) {
         }
         when {
             loading && results.isEmpty() -> org.phoenicx.nova.ui.components.SkeletonGrid()
-            query.trim().length >= 2 && results.isEmpty() && !loading -> CenterMessage(tr("No results"), tr("Try a different title"))
+            query.trim().length >= 2 && results.isEmpty() && !loading && searched == query -> CenterMessage(tr("No results"), tr("Try a different title"))
             results.isEmpty() -> CenterMessage(tr("Find something to watch"), tr("Start typing a title, actor or genre"))
             else -> { val shown = results // (fewer results than before: the old tiles must not look for theirs in the new list)
             LazyVerticalGrid(

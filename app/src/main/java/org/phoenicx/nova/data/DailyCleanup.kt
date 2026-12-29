@@ -2,7 +2,6 @@ package org.phoenicx.nova.data
 
 import android.content.Context
 import org.json.JSONArray
-import org.phoenicx.nova.NovaApp
 import java.io.File
 
 /**
