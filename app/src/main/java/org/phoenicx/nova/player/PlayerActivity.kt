@@ -138,6 +138,7 @@ class PlayerActivity : ComponentActivity() {
         // Draw behind the system bars and camera cut-out (Android 15+ default), handled with insets
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        last = java.lang.ref.WeakReference(this)
         // Phones: videos play sideways (tablets, foldables and TVs follow the screen)
         if (!NovaApp.instance.isTv && !NovaApp.instance.isTablet) {
             requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -401,6 +402,9 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_ID = "id"
+        private var last = java.lang.ref.WeakReference<PlayerActivity>(null)
+        /** Leaves the film (as Back does, its place is kept), also when another page is already in front of it */
+        fun end() { last.get()?.finish(); last.clear() }
         private const val STATE_ID = "now"
         private const val EXTRA_TICKS = "ticks"
         private const val EXTRA_SOURCE = "source"

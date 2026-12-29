@@ -54,6 +54,11 @@ object VoiceSearch {
                         (if (from is Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK))
             )
         }
+        // TV: what was playing is left, not kept waiting behind the search
+        if (org.phoenicx.nova.NovaApp.instance.isTv) {
+            org.phoenicx.nova.player.PlayerActivity.end()
+            org.phoenicx.nova.live.LivePlayerActivity.end()
+        }
     }
 }
 
