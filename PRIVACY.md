@@ -22,7 +22,7 @@ The app removes old cached files by itself. Uninstalling the app, or clearing it
 
 ## Who the app talks to
 
-- **Your Jellyfin server.** The app sends your sign-in details, your requests to browse and play, your watch progress and favourites, and the device's name and app version. The server is run by you or by whoever invited you, and its own privacy practices apply. The developer of PHOENIXA has no access to it.
+- **Your Jellyfin server.** The app sends your sign-in details, your requests to browse and play, your watch progress and favourites, and the device's name and app version. The server is run by you or by whoever invited you, and its own privacy practices apply. The developer of PHOENIXA has no access to it. When a phone is used as the TV's remote, its button presses, what you type for the TV and which text box is open there also pass through this server.
 - **Services your server uses.** Some servers play videos directly from a storage service (for example TorBox), or show pictures from a film database (for example TMDB). Your device then connects to that service, which can see your IP address, as with any website.
 - **IPTV playlists and channels.** If you use Live TV, the device connects to the addresses in the playlist and to the channels' servers. They can see your IP address. PHOENIXA comes with no playlists and no channels. A playlist you send from your phone to your TV goes through your own Jellyfin server.
 - **Notifications (phones and tablets, if your server has them turned on).** The app gets a notification ID from Google's Firebase Cloud Messaging and sends it to your server with the device's name and app version. Google delivers the notifications under [Google's privacy policy](https://policies.google.com/privacy).
