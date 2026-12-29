@@ -119,6 +119,7 @@ class PlayerController(private val context: Context) : org.phoenicx.nova.syncpla
     val barsOff: Bars? get() = bars.takeIf { videoFit != 3 }
 
     fun setFit(mode: Int) {
+        android.util.Log.i("PXBAR", "fit $mode " + Throwable().stackTrace.take(5).joinToString { it.toString().takeLast(60) })
         videoFit = mode.coerceIn(0, 3)
     }
 

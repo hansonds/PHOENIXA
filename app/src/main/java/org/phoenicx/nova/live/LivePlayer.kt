@@ -265,6 +265,7 @@ class LivePlayer(private val context: Context, val channels: List<Channel>, star
             override fun onVideoDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, at: Long, took: Long) { if (player === p) videoBy = name }
             override fun onAudioDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, at: Long, took: Long) { if (player === p) audioBy = name }
         })
+        p.addAnalyticsListener(androidx.media3.exoplayer.util.EventLogger("PXLOG"))
         player = p
     }
     private var videoBy: String? = null

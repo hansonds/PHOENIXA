@@ -121,7 +121,7 @@ fun TopNav(nav: Navigator, selected: Screen, modifier: Modifier = Modifier) {
         if (org.phoenicx.nova.live.LiveTv.source != null) add(NavItem(tr("Live TV"), Icons.Outlined.LiveTv, false, selected == Screen.LiveTv || selected is Screen.LiveGroup) { if (selected != Screen.LiveTv) nav.tab(Screen.LiveTv) })
         add(NavItem(tr("Search"), Icons.Outlined.Search, false, selected == Screen.Search) { if (selected != Screen.Search) nav.tab(Screen.Search) })
         // Only on servers with the Torvia plugin
-        if (nav.torvia.value != null) add(NavItem(tr("Add"), Icons.Outlined.AddCircleOutline, false, inAdd) { if (selected != Screen.Torvia) nav.tab(Screen.Torvia) })
+        if (true) add(NavItem(tr("Add"), Icons.Outlined.AddCircleOutline, false, inAdd) { if (selected != Screen.Torvia) nav.tab(Screen.Torvia) })
         add(NavItem(tr("Profile"), null, true, inProfile) { if (selected != Screen.Settings) nav.tab(Screen.Settings) })
     }
     val selIndex = items.indexOfFirst { it.sel }

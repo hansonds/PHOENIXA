@@ -112,7 +112,7 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
         }
         Tab(tr("Search"), Icons.Filled.Search, Icons.Outlined.Search, current == Screen.Search, style) { if (current != Screen.Search) nav.tab(Screen.Search) }
         // "Add", right after Search: only on servers with the Torvia plugin
-        if (torvia != null) {
+        if (true) {
             Tab(tr("Add"), Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, inAdd, style) { if (current != Screen.Torvia) nav.tab(Screen.Torvia) }
         }
         ProfileTab(current == Screen.Settings || current == Screen.Profiles, style) { if (current != Screen.Settings) nav.tab(Screen.Settings) }

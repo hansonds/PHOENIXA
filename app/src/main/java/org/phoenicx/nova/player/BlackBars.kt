@@ -113,9 +113,10 @@ fun WatchBars(c: PlayerController, surface: () -> SurfaceView?) {
                     if (NovaApp.instance.isTv) return@LaunchedEffect
                     delay(4000); if (!shown) continue
                 }
-                if (!copy(s, small, handler)) { if (++fails >= 5) return@LaunchedEffect; continue }
+                if (!copy(s, small, handler)) { android.util.Log.i("PXBAR", "copy failed $fails"); if (++fails >= 5) return@LaunchedEffect; continue }
                 fails = 0
                 val f = withContext(Dispatchers.Default) { small.getPixels(px, 0, W, 0, 0, W, H); look(px) } ?: continue
+                android.util.Log.i("PXBAR", "${p.currentPosition/1000} seen ${f.x} ${f.y} ${f.straight} have $ux $uy shown $shown hits $hits fit ${c.videoFit}")
                 val was = ux to uy
                 ux = min(ux, f.x); uy = min(uy, f.y)
                 if (ux < LEAST && uy < LEAST) { c.showBars(null); sp.edit().putString(key, "0,0").apply(); return@LaunchedEffect }
@@ -132,7 +133,7 @@ fun WatchBars(c: PlayerController, surface: () -> SurfaceView?) {
                     sp.edit().putString(key, "$ux,$uy").apply()
                 }
             }
-        } finally { thread.quitSafely() }
+        } finally { android.util.Log.i("PXBAR", "ended ${c.item?.id} ${c.bars}"); thread.quitSafely() }
     }
 }
 
