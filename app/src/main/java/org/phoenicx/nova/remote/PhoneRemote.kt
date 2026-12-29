@@ -40,18 +40,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeDown
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FastRewind
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Search
@@ -112,9 +112,13 @@ object PhoneRemote {
         val session: String, val name: String, val can: Set<String>, val playing: String?, val paused: Boolean,
         /** What plays there, its picture and its length */
         val item: org.phoenicx.nova.data.Item? = null,
+        val typing: Typing? = null,
     ) {
         val durationMs: Long get() = (item?.runTimeTicks ?: 0) / 10_000
     }
+
+    /** The text box that is chosen on the TV; [open]: it was opened for typing */
+    data class Typing(val label: String, val password: Boolean, val open: Boolean)
 
     /** TVs with PHOENIXA on the screen, signed in as this person */
     val tvs = mutableStateOf<List<Tv>>(emptyList())
@@ -194,6 +198,8 @@ object PhoneRemote {
             val t = Tv(
                 s.optString("Id"), s.optString("DeviceName").ifBlank { "TV" }, can, title, state?.optBoolean("IsPaused") == true,
                 now?.let { runCatching { org.phoenicx.nova.data.Item.parse(it) }.getOrNull() },
+                s.optJSONObject("Capabilities")?.optString("AppStoreUrl")?.split('|', limit = 4)?.takeIf { it.size == 4 && it[0] == "phoenixa-typing" }
+                    ?.let { Typing(it[3], it[2] == "1", it[1] == "1") },
             )
             t to (state?.optLong("PositionTicks", 0) ?: 0) / 10_000
         }
@@ -234,6 +240,9 @@ object PhoneRemote {
         val t = tv ?: return
         if (held && waiting.get() > 0) return
         send("/Sessions/${t.session}/Command/$command")
+        // It may be on a text box now: seen here soon after
+        if (command.startsWith("Volume") || command == "ToggleMute") return
+        soon?.cancel(); soon = scope.launch { delay(700); look(); delay(1000); look() }
     }
 
     private var soon: kotlinx.coroutines.Job? = null
@@ -249,9 +258,18 @@ object PhoneRemote {
         play("Seek?seekPositionTicks=${ms * 10_000}")
     }
 
-    fun type(text: String) {
+    /** What stands in the text box here goes into the one on the TV; only the newest matters */
+    private val typed = Channel<Ask>(Channel.CONFLATED)
+    init { scope.launch { for (a in typed) { val code = runCatching { api.raw("POST", a.path, a.body).first }.getOrDefault(-1); failed.value = code !in 200..299; delay(120) } } }
+
+    /** No [text]: nothing was typed here, what stands on the TV stays */
+    fun type(text: String?, done: Boolean) {
         val t = tv ?: return
-        send("/Sessions/${t.session}/Command", JSONObject().put("Name", "SendString").put("Arguments", JSONObject().put("String", text)))
+        val args = JSONObject().put("String", "")
+        if (text != null) args.put("PhoenixaText", text)
+        if (done) args.put("PhoenixaDone", "true")
+        typed.trySend(Ask("/Sessions/${t.session}/Command", JSONObject().put("Name", "SendString").put("Arguments", args)))
+        if (done) { soon?.cancel(); soon = scope.launch { delay(900); look() } }
     }
 }
 
@@ -260,9 +278,11 @@ object PhoneRemote {
 fun RemoteTab(nav: Navigator, modifier: Modifier = Modifier) {
     val show = PhoneRemote.tvs.value.isNotEmpty() && nav.current !in listOf(Screen.Login, Screen.Profiles, Screen.Remote)
     var up by rememberSaveable { mutableFloatStateOf(0f) }
+    val on = PhoneRemote.tvs.value.isNotEmpty()
     var words by remember { mutableStateOf(true) }
-    // The words are there for a moment, then only the picture stays, out of the way
-    LaunchedEffect(show) { if (show) { words = true; delay(15_000); words = false } }
+    var asked by remember { mutableStateOf(0) }
+    // The words are there for three seconds, when the TV comes on and when the small one is tapped; then only the picture stays
+    LaunchedEffect(on, asked) { if (on) { words = true; delay(3_000); words = false } }
     val view = LocalView.current
     AnimatedVisibility(
         show, modifier.offset { IntOffset(0, up.toInt()) },
@@ -275,7 +295,8 @@ fun RemoteTab(nav: Navigator, modifier: Modifier = Modifier) {
                 .pointerInput(Unit) {
                     detectVerticalDragGestures { change, dy -> change.consume(); up = (up + dy).coerceIn(-view.height * 0.38f, view.height * 0.2f) }
                 }
-                .clickable { nav.push(Screen.Remote) }
+                // Small: a tap brings the words back. With its words: it opens the remote
+                .clickable { if (words) { words = false; nav.push(Screen.Remote) } else asked++ }
                 .padding(start = 13.dp, end = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -293,6 +314,19 @@ fun RemoteScreen(nav: Navigator) {
     val tv = PhoneRemote.tv
     var pick by remember { mutableStateOf(false) }
     val on = tv != null
+    // The keyboard opens by itself when a text box is opened on the TV, or the Search button here brought it to one
+    val ctx = LocalContext.current
+    val box = tv?.typing
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var wanted by remember { mutableStateOf(0L) }
+    LaunchedEffect(box, wanted) {
+        if (box == null) return@LaunchedEffect
+        if (box.open || android.os.SystemClock.elapsedRealtime() - wanted < 6_000) typing = true
+        wanted = 0
+    }
+    // (Closed there: a moment's patience, the TV's box changes while it opens)
+    LaunchedEffect(box == null) { if (box == null) { delay(2500); typing = false } }
+    if (typing) TypeOnTv(box ?: PhoneRemote.Typing("", false, false)) { typing = false }
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -318,7 +352,11 @@ fun RemoteScreen(nav: Navigator) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Named(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back")) { PhoneRemote.press("Back") }
                 Named(Icons.Outlined.Home, tr("Home")) { PhoneRemote.press("GoHome") }
-                Named(Icons.Outlined.Search, tr("Search")) { PhoneRemote.press("GoToSearch") }
+                Named(Icons.Outlined.Search, tr("Search")) { wanted = android.os.SystemClock.elapsedRealtime(); PhoneRemote.press("GoToSearch") }
+                Named(Icons.Outlined.Keyboard, tr("Keyboard")) {
+                    if (box != null) typing = true
+                    else android.widget.Toast.makeText(ctx, tr("Go to a text box on the TV first"), android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
             Spacer(Modifier.height(18.dp))
             // What plays there
@@ -363,8 +401,6 @@ fun RemoteScreen(nav: Navigator) {
                     Round(Icons.AutoMirrored.Outlined.VolumeUp, tr("Louder"), 52.dp, repeats = true) { PhoneRemote.press("VolumeUp") }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Find()
             Spacer(Modifier.height(20.dp))
         }
     }
@@ -447,25 +483,33 @@ fun ContinueOnTv(shown: Boolean, modifier: Modifier = Modifier, onClick: () -> U
     }
 }
 
-/** Type or say a title here, and it's searched on the TV */
+/** The phone's keyboard for the text box that is chosen on the TV: every letter appears there at once */
 @Composable
-private fun Find() {
-    val ctx = LocalContext.current
+private fun TypeOnTv(box: PhoneRemote.Typing, onClose: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    fun go() { val q = text.trim(); if (q.isNotEmpty()) { PhoneRemote.type(q); text = "" } }
-    val listen = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { text = it; go() }
-    }
-    val canListen = remember { org.phoenicx.nova.search.VoiceSearch.canListen(ctx) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        NovaTextField(
-            text, { text = it }, label = "", modifier = Modifier.weight(1f), placeholder = tr("Search on the TV…"),
-            icon = Icons.Outlined.Search, imeAction = ImeAction.Search, onDone = { go() },
-        )
-        Spacer(Modifier.width(10.dp))
-        if (text.isBlank() && canListen) Round(Icons.Outlined.Mic, tr("Voice"), 52.dp) {
-            runCatching { listen.launch(org.phoenicx.nova.search.VoiceSearch.listenIntent()) }
-        } else Round(Icons.AutoMirrored.Outlined.Send, tr("Send"), 52.dp) { go() }
+    var touched by rememberSaveable { mutableStateOf(false) }
+    fun done() { PhoneRemote.type(text.takeIf { touched }, true); onClose() }
+    val here = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        LaunchedEffect(Unit) { delay(150); runCatching { here.requestFocus() }; delay(100); kb?.show() }
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } }.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Nova.Surface).border(1.dp, Nova.Cyan.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
+                    .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
+            ) {
+                Text(tr("Type here. It appears on the TV"), style = NovaType.Button, color = Nova.Text)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NovaTextField(
+                        text, { if (it != text) { text = it; touched = true; PhoneRemote.type(it, false) } }, label = "", modifier = Modifier.weight(1f), placeholder = box.label, password = box.password,
+                        imeAction = ImeAction.Done, focusRequester = here, onDone = { done() },
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Round(Icons.Outlined.Check, tr("Done"), 52.dp, strong = true) { done() }
+                }
+            }
+        }
     }
 }
 
@@ -506,7 +550,7 @@ private fun Round(icon: ImageVector, name: String, size: Dp, strong: Boolean = f
 
 @Composable
 private fun Named(icon: ImageVector, name: String, onClick: () -> Unit) {
-    Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Round(icon, name, 58.dp, onClick = onClick)
         Spacer(Modifier.height(6.dp))
         Text(name, style = NovaType.Label, color = Nova.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)

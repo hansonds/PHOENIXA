@@ -69,6 +69,8 @@ fun SearchScreen(nav: Navigator) {
         val a = ask ?: return@LaunchedEffect
         org.phoenicx.nova.search.VoiceSearch.pending.value = null
         if (a.query != null) query = a.query
+        // The remote's Search button: to the box, also when the results are being looked through
+        if (a.query == null && !a.listen) { delay(150); runCatching { fieldRequester.requestFocus() } }
         if (a.listen) { delay(150); startListening() }
     }
 
@@ -114,7 +116,8 @@ fun SearchScreen(nav: Navigator) {
             loading && results.isEmpty() -> org.phoenicx.nova.ui.components.SkeletonGrid()
             query.trim().length >= 2 && results.isEmpty() && !loading -> CenterMessage(tr("No results"), tr("Try a different title"))
             results.isEmpty() -> CenterMessage(tr("Find something to watch"), tr("Start typing a title, actor or genre"))
-            else -> LazyVerticalGrid(
+            else -> { val shown = results // (fewer results than before: the old tiles must not look for theirs in the new list)
+            LazyVerticalGrid(
                 state = grid,
                 columns = GridCells.Adaptive(UiScale.posterWidth.dp),
                 contentPadding = PaddingValues(start = Lay.side, end = Lay.side, top = 24.dp, bottom = Lay.listBottom(60.dp)),
@@ -122,12 +125,12 @@ fun SearchScreen(nav: Navigator) {
                 verticalArrangement = Arrangement.spacedBy(22.dp),
                 modifier = Modifier.fillMaxSize().wrapRowFocus(),
             ) {
-                items(results.size, key = { results[it].id }) { i ->
-                    val item = results[i]
+                items(shown.size, key = { shown[it].id }) { i ->
+                    val item = shown[i]
                     PosterCard(item, onClick = { nav.push(Screen.Detail(item.id)) }, width = UiScale.posterWidth, showTitle = true,
                         focusRequester = gf.req(i), onFocused = { gf.focused(i) })
                 }
-            }
+            } }
         }
         org.phoenicx.nova.ui.components.GridFocusEffect(gf, results.isNotEmpty()) { grid.scrollToItem(it.coerceAtMost(results.size - 1)) }
     }

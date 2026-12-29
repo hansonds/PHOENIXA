@@ -147,6 +147,18 @@ fun NovaTextField(
         }
     }
 
+    // TV: the phone that is its remote can type here
+    if (tv) {
+        val set = androidx.compose.runtime.rememberUpdatedState { t: String -> if (editing) kb?.hide(); onValueChange(t) }
+        val done = androidx.compose.runtime.rememberUpdatedState { if (editing) finish(next = false); onDone() }
+        val open = displayFocused || editing
+        androidx.compose.runtime.DisposableEffect(open, editing) {
+            val f = if (open) org.phoenicx.nova.remote.TvRemote.Field(label.ifBlank { placeholder }, password, editing, { set.value(it) }, { done.value() }) else null
+            f?.let { org.phoenicx.nova.remote.TvRemote.chosen(it) }
+            onDispose { f?.let { org.phoenicx.nova.remote.TvRemote.left(it) } }
+        }
+    }
+
     val shape = RoundedCornerShape(14.dp)
     val boxModifier = Modifier
         .fillMaxWidth()

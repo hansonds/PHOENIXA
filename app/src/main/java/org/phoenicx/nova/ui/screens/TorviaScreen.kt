@@ -191,8 +191,9 @@ private fun TorviaSearchTab(nav: Navigator) {
             verticalArrangement = Arrangement.spacedBy(22.dp),
             modifier = Modifier.fillMaxSize().wrapRowFocus(),
         ) {
-            items(results.size, key = { "${results[it].type}-${results[it].tmdbId}" }) { i ->
-                val t = results[i]
+            val shown = results // (fewer than before: old tiles must not look in the new list)
+            items(shown.size, key = { "${shown[it].type}-${shown[it].tmdbId}" }) { i ->
+                val t = shown[i]
                 TmdbPosterCard(t.title, t.year, t.poster, if (t.isTv) tr("Series") else tr("Movie"), gf.req(i), { gf.focused(i) }) {
                     nav.push(Screen.TorviaTitle(t.type, t.tmdbId, t.title))
                 }

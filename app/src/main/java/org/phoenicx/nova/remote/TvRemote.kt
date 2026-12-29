@@ -110,11 +110,25 @@ object TvRemote {
 
     /** Tells the server which buttons this TV understands */
     private fun introduce() {
+        main.removeCallbacks(tellField)
         val can = mutableListOf("MoveUp", "MoveDown", "MoveLeft", "MoveRight", "Select", "Back", "GoHome", "GoToSearch", "SendString", "DisplayContent")
         if (audio?.isVolumeFixed == false) can += listOf("VolumeUp", "VolumeDown", "ToggleMute")
         val body = JSONObject().put("PlayableMediaTypes", JSONArray(listOf("Video"))).put("SupportedCommands", JSONArray(can)).put("SupportsMediaControl", true)
-        Thread { runCatching { kotlinx.coroutines.runBlocking { NovaApp.instance.api.raw("POST", "/Sessions/Capabilities/Full", body) } } }.start()
+            // (The one free text of a device that others see: which text box is chosen here, never what's in it)
+            .put("AppStoreUrl", field?.let { "phoenixa-typing|" + (if (it.editing) "1" else "0") + "|" + (if (it.password) "1" else "0") + "|" + it.label } ?: "")
+        posts.execute { runCatching { kotlinx.coroutines.runBlocking { NovaApp.instance.api.raw("POST", "/Sessions/Capabilities/Full", body) } } }
     }
+
+    // ---- Typing with the phone's keyboard ----
+
+    /** A text box the highlight is on; [editing]: OK was pressed and it's open for typing */
+    class Field(val label: String, val password: Boolean, val editing: Boolean, val set: (String) -> Unit, val done: () -> Unit)
+    private var field: Field? = null
+    private val posts = Executors.newSingleThreadExecutor()
+    private val tellField = Runnable { if (ws != null) introduce() }
+
+    fun chosen(f: Field) { field = f; main.removeCallbacks(tellField); main.postDelayed(tellField, 150) }
+    fun left(f: Field) { if (field === f) { field = null; main.removeCallbacks(tellField); main.postDelayed(tellField, 250) } }
 
     private fun heard(m: JSONObject, text: String) {
         when (m.optString("MessageType")) {
@@ -187,6 +201,11 @@ object TvRemote {
             "GoToSearch" -> top?.let { org.phoenicx.nova.search.VoiceSearch.open(it, null, listen = false) }
             // A playlist sent from the phone (Settings → IPTV M3U)
             "SendString" -> if (args.optString("PhoenixaPlaylist").isNotBlank()) org.phoenicx.nova.live.LiveTv.fromPhone(args.optString("PhoenixaPlaylist"), args.optString("PhoenixaPlaylistName"))
+            // Typed on the phone: into the text box that's chosen here
+            else if (args.has("PhoenixaText") || args.has("PhoenixaDone")) field?.let { f ->
+                if (args.has("PhoenixaText")) f.set(args.optString("PhoenixaText").take(4000))
+                if (args.optString("PhoenixaDone") == "true") main.post { f.done() }
+            }
             else args.optString("String").trim().take(120).takeIf { it.isNotEmpty() }?.let { q ->
                 top?.let { org.phoenicx.nova.search.VoiceSearch.open(it, q) }
             }
