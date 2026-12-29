@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.phoenicx.nova.ui.Navigator
 import org.phoenicx.nova.ui.Screen
 import org.phoenicx.nova.ui.components.CenterMessage
@@ -65,13 +66,15 @@ fun SearchScreen(nav: Navigator) {
     }
     // Asked by the remote's mic key or the TV assistant
     val ask = org.phoenicx.nova.search.VoiceSearch.pending.value
+    val asks = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(ask) {
         val a = ask ?: return@LaunchedEffect
+        // (Taking it changes [ask] and ends this effect: what needs a moment runs beside it)
         org.phoenicx.nova.search.VoiceSearch.pending.value = null
         if (a.query != null) query = a.query
-        // The remote's Search button: to the box, also when the results are being looked through
-        if (a.query == null && !a.listen) { delay(150); runCatching { fieldRequester.requestFocus() } }
-        if (a.listen) { delay(150); startListening() }
+        if (a.listen) asks.launch { delay(150); startListening() }
+        // The remote's Search button: to the box, also from among the results
+        else if (a.query == null) asks.launch { repeat(4) { delay(150); if (runCatching { fieldRequester.requestFocus() }.isSuccess) return@launch } }
     }
 
     val fromNav = remember { nav.focusNavOnEnter }
