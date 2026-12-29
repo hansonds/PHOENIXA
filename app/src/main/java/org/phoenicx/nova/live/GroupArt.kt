@@ -182,14 +182,6 @@ fun Modifier.groupArt(look: GroupLook, focused: Boolean, index: Int, grid: LazyG
         onDrawBehind {
             drawImage(art)
             if (lit.value) drawRect(c.copy(alpha = 0.22f))
-            // Glass: a slanted shine whose place follows the page
-            val y = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset?.y ?: 0
-            val view = grid.layoutInfo.viewportSize.height.coerceAtLeast(1)
-            val x = w * (-0.15f + 1.1f * (y.toFloat() / view).coerceIn(-0.2f, 1.1f))
-            drawRect(Brush.linearGradient(
-                0f to Color.Transparent, 0.42f to white.copy(alpha = 0.03f), 0.5f to white.copy(alpha = 0.15f), 0.53f to white.copy(alpha = 0.05f), 1f to Color.Transparent,
-                start = Offset(x - h * 0.55f, 0f), end = Offset(x + h * 0.55f, h * 0.5f),
-            ))
             drawRoundRect(edge, Offset(line / 2, line / 2), Size(w - line, h - line), CornerRadius(16.dp.toPx() - line / 2), style = Stroke(line))
         }
     }
