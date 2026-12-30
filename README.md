@@ -42,7 +42,7 @@ The official Jellyfin TV app works, but it looks dated and can be awkward with a
 - **Continue Watching**, **Next Up**, **Recently Added** for each library, and **My Favorites** rows.
 - On phones, a slim top strip with the **PHOENIXA** logo, the **time** and a small **battery** indicator (green, orange below 15%, red below 10%).
 - A simple top bar on TV (**Home · Library · Live TV · Search · Add · Profile**; Live TV and Add only where they're available) that always stays the same, plus a small clock. **Library** shows every library and Favorites on one page.
-- On phones, a **bottom bar** (Home · Library · Live TV · Search · Add · Profile; Live TV and Add only where they're available) within reach of your thumb. **Library** shows every library and Favorites on one page.
+- On phones, a **bottom bar** (Home · Library · Live TV · Add · Profile; Live TV and Add only where they're available) within reach of your thumb. **Search** is the round button on the Library page, just above the bar. **Library** shows every library and Favorites on one page.
 - **New titles appear by themselves** while the app is open. On phones, Home and the library update the moment a "new title" notification arrives. On TV, PHOENIXA checks the server once a minute.
 - A new episode or season in **Recently Added** is shown as its series.
 - Grey **placeholder cards** while pages load, and **pull down to refresh** on phones and tablets.
