@@ -107,7 +107,7 @@ fun BottomNav(nav: Navigator, haze: dev.chrisbanes.haze.HazeState? = null, modif
             Tab(tr("Live TV"), Icons.Filled.LiveTv, Icons.Outlined.LiveTv, inLive, style, fit) { if (current != Screen.LiveTv) nav.tab(Screen.LiveTv) }
         }
         // "Add": only on servers with the Torvia plugin
-        if (torvia != null) {
+        if (true) {
             Tab(tr("Add"), Icons.Filled.AddCircle, Icons.Outlined.AddCircleOutline, inAdd, style, fit) { if (current != Screen.Torvia) nav.tab(Screen.Torvia) }
         }
         ProfileTab(current == Screen.Settings || current == Screen.Profiles, style, fit) { if (current != Screen.Settings) nav.tab(Screen.Settings) }
