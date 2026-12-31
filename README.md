@@ -19,11 +19,11 @@ Built for the couch: big artwork, calm navigation, and a player that plays your 
 
 <a href="https://play.google.com/store/apps/details?id=org.phoenicx.nova"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80" /></a>
 <a href="https://www.amazon.com/gp/product/B0HNQRJXZG"><img src="docs/amazon-appstore-badge.png" alt="Available at Amazon Appstore" height="80" /></a>
+<a href="https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-Setup.exe"><img src="docs/windows-download-badge.png" alt="Download PHOENIXA for Windows PC (Setup .exe)" height="80" /></a>
 
 <a href="https://github.com/hansonds/PHOENIXA/releases/latest/download/PHOENIXA.apk"><img src="https://img.shields.io/badge/Download%20APK-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Download the APK from GitHub" height="48" /></a>
 <a href="https://github.com/hansonds/PHOENIXA/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess"><img src="https://img.shields.io/badge/Latest%20AAB-Google%20Play%20bundle-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Latest AAB (Google Play bundle)" height="48" /></a>
 
-<a href="https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-Setup.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-Setup%20.exe-0078D4?style=for-the-badge&logoColor=white" alt="Download PHOENIXA for Windows (Setup .exe)" height="48" /></a>
 <a href="https://github.com/hansonds/PHOENIXA-Windows"><img src="https://img.shields.io/badge/Windows%20version-GitHub%20page-181717?style=for-the-badge&logo=github&logoColor=white" alt="PHOENIXA for Windows on GitHub" height="48" /></a>
 
 **Google Play** for Android TV, Google TV and phones · **Amazon Appstore** for Fire TV · **APK** for Android boxes and sideloading (Downloader code **`4563854`**) · **Setup .exe** for Windows 10 and 11 PCs and laptops · **AAB** for uploading to Google Play Console ([how to get it](#latest-aab-google-play-bundle))
@@ -213,7 +213,8 @@ Get it from **[Google Play](https://play.google.com/store/apps/details?id=org.ph
 On a phone the app uses the same design in **portrait**, made for touch (videos open in landscape). On a **tablet** it rotates freely: the wide TV-style layout when held sideways, the portrait layout when held upright. Touch controls: tap anything to open it, swipe the home banner to change the featured title, tap the video to show or hide the controls, double-tap the left or right side to skip 10 s, and drag the seek bar to jump.
 
 ### Windows 10 / 11 (PC and laptop)
-<a href="https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-Setup.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-Setup%20.exe-0078D4?style=for-the-badge&logoColor=white" alt="Download PHOENIXA for Windows (Setup .exe)" height="48" /></a>
+<a href="https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-Setup.exe"><img src="docs/windows-download-badge.png" alt="Download PHOENIXA for Windows PC (Setup .exe)" height="60" /></a>
+
 <a href="https://github.com/hansonds/PHOENIXA-Windows"><img src="https://img.shields.io/badge/Windows%20version-GitHub%20page-181717?style=for-the-badge&logo=github&logoColor=white" alt="PHOENIXA for Windows on GitHub" height="48" /></a>
 
 PHOENIXA for Windows is a separate app with its own GitHub page: **[PHOENIXA-Windows](https://github.com/hansonds/PHOENIXA-Windows)**. Features, shortcuts and help for the Windows version are there.
