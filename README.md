@@ -23,7 +23,10 @@ Built for the couch: big artwork, calm navigation, and a player that plays your 
 <a href="https://github.com/hansonds/PHOENIXA/releases/latest/download/PHOENIXA.apk"><img src="https://img.shields.io/badge/Download%20APK-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Download the APK from GitHub" height="48" /></a>
 <a href="https://github.com/hansonds/PHOENIXA/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess"><img src="https://img.shields.io/badge/Latest%20AAB-Google%20Play%20bundle-34A853?style=for-the-badge&logo=android&logoColor=white" alt="Latest AAB (Google Play bundle)" height="48" /></a>
 
-**Google Play** for Android TV, Google TV and phones · **Amazon Appstore** for Fire TV · **APK** for Android boxes and sideloading (Downloader code **`4563854`**) · **AAB** for uploading to Google Play Console ([how to get it](#latest-aab-google-play-bundle))
+<a href="https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-Setup.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-Setup%20.exe-0078D4?style=for-the-badge&logoColor=white" alt="Download PHOENIXA for Windows (Setup .exe)" height="48" /></a>
+<a href="https://github.com/hansonds/PHOENIXA-Windows"><img src="https://img.shields.io/badge/Windows%20version-GitHub%20page-181717?style=for-the-badge&logo=github&logoColor=white" alt="PHOENIXA for Windows on GitHub" height="48" /></a>
+
+**Google Play** for Android TV, Google TV and phones · **Amazon Appstore** for Fire TV · **APK** for Android boxes and sideloading (Downloader code **`4563854`**) · **Setup .exe** for Windows 10 and 11 PCs and laptops · **AAB** for uploading to Google Play Console ([how to get it](#latest-aab-google-play-bundle))
 
 </div>
 
@@ -208,6 +211,18 @@ Install **Downloader** from the Play Store and enter the same code **`4563854`**
 Get it from **[Google Play](https://play.google.com/store/apps/details?id=org.phoenicx.nova)**, or download the same **[PHOENIXA.apk](https://github.com/hansonds/PHOENIXA/releases/latest/download/PHOENIXA.apk)** on your phone from GitHub and open it to install (allow "Install unknown apps" for your browser when asked).
 
 On a phone the app uses the same design in **portrait**, made for touch (videos open in landscape). On a **tablet** it rotates freely: the wide TV-style layout when held sideways, the portrait layout when held upright. Touch controls: tap anything to open it, swipe the home banner to change the featured title, tap the video to show or hide the controls, double-tap the left or right side to skip 10 s, and drag the seek bar to jump.
+
+### Windows 10 / 11 (PC and laptop)
+<a href="https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-Setup.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-Setup%20.exe-0078D4?style=for-the-badge&logoColor=white" alt="Download PHOENIXA for Windows (Setup .exe)" height="48" /></a>
+<a href="https://github.com/hansonds/PHOENIXA-Windows"><img src="https://img.shields.io/badge/Windows%20version-GitHub%20page-181717?style=for-the-badge&logo=github&logoColor=white" alt="PHOENIXA for Windows on GitHub" height="48" /></a>
+
+PHOENIXA for Windows is a separate app with its own GitHub page: **[PHOENIXA-Windows](https://github.com/hansonds/PHOENIXA-Windows)**. Features, shortcuts and help for the Windows version are there.
+
+1. Download **[PHOENIXA-Windows-Setup.exe](https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-Setup.exe)** (64-bit) and open it. No admin rights are needed.
+2. The first time, Windows may say **"Windows protected your PC"**, because the app isn't signed yet: click **More info → Run anyway**.
+3. Open **PHOENIXA** and sign in to your Jellyfin server.
+
+Don't want to install it? Use the **[portable version](https://github.com/hansonds/PHOENIXA-Windows/releases/latest/download/PHOENIXA-Windows-portable.zip)**: unzip it anywhere and run `PHOENIXA.exe`. To update, run the newest installer: your sign-ins and settings stay.
 
 ### Latest AAB (Google Play bundle)
 The `.aab` is the file you upload to **Google Play Console**. It can't be installed on a phone or TV: use the APK for that.
